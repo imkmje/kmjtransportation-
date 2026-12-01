@@ -10,6 +10,7 @@ import { specError, withRequired } from './dev';
 import { addNews, chargingInfra, eraNow, marketMult, requiredOptions, rivalHitAdd, trendOf } from './events';
 import { diffOf } from './difficulty';
 import { josa } from './josa';
+import { futureDemandMult } from './future';
 import { basePriceOf, bodyKey, carBasePrice, cellMonthly, currentEdition, interp, monthlyDemand, regionRivalPull, rivalA, rivalBase, subPull, subSalesMult, toSaleCar } from './market';
 import { fxNow, openRegions, quotaNow, regionMarket, regionOf, tariffNow } from './world';
 import { recommendedEquip, stdOf } from './equip';
@@ -119,7 +120,7 @@ function subDemand(s: CarState, sub: Subsidiary, md: SubModel, m: number): numbe
   const t = monthTime(m), n = eraNow(s.seed, m), pt = ptOf(md), e = config.market.shareExp, rm = diffOf(s).rivalMult;
   const size = cellMonthly(md.body, t) * (n.body[md.body] ?? 1) * marketMult(n) * trendOf(md.body, t, n) * trendOf(pt, t, n) * (n.pt[pt] ?? 1) * (pt === EV ? chargingInfra(s.seed, m) : 1);
   const rivals = s.rivals.reduce((a, r) => a + (((r.cells[md.body] ?? 0) + rivalHitAdd(s, r.id, md.body, m)) * rm) ** e, 0), tot = rivals + subPull(s, md.body);
-  return tot > 0 ? size * (1 - myCellShare(s, md.body)) * md.a ** e / tot * brandDef(sub.kind as BrandKind).vol * fx(sub, m, 'vol') * ((md.awardUntil ?? -1) > m ? 1 + config.rivalry.awards.salesBoost : 1) * luxVol(s, sub, md, m) : 0; // 3.5.0 수상 판매 보너스, 5.7.0 고급 브랜드
+  return tot > 0 ? size * (1 - myCellShare(s, md.body)) * md.a ** e / tot * brandDef(sub.kind as BrandKind).vol * fx(sub, m, 'vol') * ((md.awardUntil ?? -1) > m ? 1 + config.rivalry.awards.salesBoost : 1) * luxVol(s, sub, md, m) * (s.future ? futureDemandMult(s, { body: md.body, powertrain: pt, ...(md.car ? { options: specOpts(md.car.spec) } : {}) }, m) : 1) : 0; // 5.8.0 미래 기술 과제는 자회사·고급 브랜드·인수 브랜드도 쓴다 // 3.5.0 수상 판매 보너스, 5.7.0 고급 브랜드
 }
 /** 추정 방식 모델 하나의 월 개발비 */
 export const subModelDev = (s: CarState, sub: Subsidiary, md: Pick<SubModel, 'body' | 'plat'>, m: number): number => basePriceOf(s, md.body) * S.dev * fx(sub, m, 'dev') * S.shareFx[sub.share].dev * platDev(md.plat, sub);

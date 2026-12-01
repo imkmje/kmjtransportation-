@@ -312,3 +312,17 @@ details.rfield[open]>summary{margin-bottom:10px}
 .ms-tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#FFC94A;color:#0B1F3A;font-size:12px;font-weight:800;vertical-align:middle;white-space:nowrap}
 @media (max-width:560px){.ms-steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:899px){.ms-h{font-size:22px}}
+/* 5.8.0 미래 기술 대형 과제(연구 화면) */
+.r-fut{display:flex;flex-direction:column;gap:8px}
+.fut-it .prog{margin:4px 0 0;height:8px}
+.fut-steps button{min-height:56px}
+.fut-steps button small+small{color:var(--ink)}
+.fut-sheet{display:flex;flex-direction:column;gap:10px}
+.fut-st td,.fut-st th{vertical-align:top;padding:6px}
+.fut-st tr.done td:first-child b{color:var(--pos)}
+.fut-acts{flex-wrap:wrap;align-items:center;gap:8px}
+.fut-acts .btn{min-height:46px;max-width:100%}
+.fut-lab{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}
+.fut-labbtn{min-height:46px;align-self:flex-start;max-width:100%;flex-wrap:wrap}
+@media (max-width:560px){.fut-st{font-size:12.5px}.fut-st td,.fut-st th{padding:4px}}
+.fut-steps{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}

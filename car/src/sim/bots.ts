@@ -22,6 +22,7 @@ import { buyableTechs, listError, rivalRelations } from './rivalry';
 import { SUB_KINDS, autoSpec, badgeCost, foundError, isDirect, newModelName, slotError, subFunds, subPlanPreview, areaBodies } from './subs';
 import { monthOf, monthTime, yearOf } from './time';
 import { SERIES, budgetOf, carChoices, motorState, seriesError } from './motor';
+import { FUTURE, eta, futureOpenError, labError } from './future';
 import { autoIdent as Q_autoIdent, luxCritic as Q_luxCritic } from './lux';
 import type { Battery, Budget, CarState, Equip, Difficulty, ExecRole, Generation, Role, Staff } from './types';
 
@@ -55,6 +56,7 @@ export interface SteadyOptions {
   subDirect?: boolean; // 3.1.0: 브랜드 자회사를 직접 운영(빈 차급에 본사 차 배지 또는 직접 기획, subs와 함께)
   autoDecide?: boolean; // 3.7.0: 결정 자동 승인을 모두 켜고 결정 창에 답하지 않는다(안전선에 걸린 것은 4주 뒤 기본 선택)
   rivalry?: boolean; // 3.5.0: 경쟁사 인재 영입·기술 제휴(기술 구매)·자회사 상장·경쟁사 인수를 쓴다(선택, 기존 균형 봇은 쓰지 않는다)
+  future?: 'low' | 'full' | 'delegate' | 'boost'; // 5.8.0 측정용: 열린 미래 기술 과제를 달마다 낮음 / 전력으로, delegate = 연구소장 '미래 기술 투자 자동 조정' 위임(steadyExec), boost = 전력 + 전용 연구소(현금이 건설비 + 운영비 12개월 치 이상이면 다음 등급) + 직속 전담팀 배치(elite와 함께, 남은 진척이 가장 큰 과제) + 공동 개발(기술 제휴가 있으면, rivalry와 함께)
   motorElite?: boolean; // 5.6.1: motor와 함께. 직속 전담팀을 나가는 급 중 가장 비싼 급에 배치(elite와 함께 써야 전담팀이 있다)
   motor?: 'touring' | 'all' | 'allWarn' | 'delegate'; // 5.6.1 delegate: 시장 조사 임원을 두고 '모터스포츠 예산 자동 조정' 위임(steadyExec) // 5.6.0: 해마다 1월에 모터스포츠 계획(투어링만 / 나갈 수 있는 모든 급 / 모든 급이되 연 예산 합이 경고선(현금의 warnShare) 안)을 전력 단계로(allWarn은 넘으면 비싼 급부터 낮춤), 출전 차는 평론이 가장 높은 차. 우승 기념 한정판은 자동 승인(규칙대로)
   world2?: boolean; // 5.5.0: world와 함께. 현지 공장(지난달 수출이 다음 등급 생산의 60% 이상이고 아끼는 관세·운송비가 유지비보다 클 때), 해외 담당 임원(steadyExec), 무역 협정 자동 승인(규칙대로)
@@ -93,6 +95,7 @@ export function steady(opts: Partial<SteadyOptions> = {}): Bot {
       if (o.world && g.state.week % config.time.weeksPerMonth === 0) { manageWorld(g); if (o.world2) manageWorld2(g); }
       if (o.elite && g.state.week % config.time.weeksPerMonth === 0) manageElite(g);
       if (o.motor && g.state.week % config.time.weeksPerMonth === 0) manageMotor(g, o.motor, !!o.motorElite);
+      if (o.future && o.future !== 'delegate' && g.state.week % config.time.weeksPerMonth === 0) manageFuture(g, o.future);
       if (g.state.week % config.time.weeksPerMonth === 0) monthly(g, o); // 달 첫 주(전달 결산을 본 뒤, 개발 배치 다음에: 쉬는 직원만 교육)
     },
   };
@@ -122,10 +125,10 @@ export const noResearch = (opts: Partial<SteadyOptions> = {}): Bot => ({ ...stea
  *  켤 수 있는 위임을 모두 켜고, 교체 고용 제안은 승인한다. 그 밖의 제안(보고)은 읽기만 한다 */
 export const steadyExec = (opts: Partial<SteadyOptions> = {}): Bot => {
   const base = steady(opts), order: ExecRole[] = [...EXEC_ORDER, ...(opts.world2 ? ['world' as const] : []), ...(opts.motor === 'delegate' ? ['market' as const] : [])]; // 5.5.0 2부 봇은 해외 담당도 채운다
-  return { name: 'steadyExec', step(g) { base.step(g); if (g.state.week % config.time.weeksPerMonth === 0) manageExecs(g, order); } };
+  return { name: 'steadyExec', step(g) { base.step(g); if (g.state.week % config.time.weeksPerMonth === 0) manageExecs(g, order, opts.future === 'delegate'); } }; // 5.8.0 미래 기술 위임은 future: 'delegate'일 때만 켠다(기존 봇 결과 그대로)
 };
 const EXEC_ORDER: ExecRole[] = ['hr', 'production', 'research']; // 봇은 제안을 읽지 않으므로 위임이 있는 자리만 채운다
-function manageExecs(g: Game, order = EXEC_ORDER): void {
+function manageExecs(g: Game, order = EXEC_ORDER, future = false): void {
   const s = g.state, X = config.exec;
   for (const role of order) {
     const yearProfit = s.ledger.slice(-config.time.monthsPerYear).reduce((a, e) => a + e.profit, 0);
@@ -137,7 +140,7 @@ function manageExecs(g: Game, order = EXEC_ORDER): void {
     const best = (s.execs?.candidates ?? []).filter((c) => c.role === role).sort((a, b) => b.skill - a.skill || a.id - b.id)[0];
     if (best) g.command({ type: 'hireExec', role, candidateId: best.id });
   }
-  for (const role of order) if (s.execs?.seats[role]) for (const d of DELEGATIONS[role]) if (!s.execs.delegations[role]?.includes(d.key)) g.command({ type: 'setDelegation', role, key: d.key, on: true });
+  for (const role of order) if (s.execs?.seats[role]) for (const d of DELEGATIONS[role]) if ((future || d.key !== 'autoFuture') && !s.execs.delegations[role]?.includes(d.key)) g.command({ type: 'setDelegation', role, key: d.key, on: true });
   for (const r of s.execs?.replacements ?? []) if (r.status === 'proposed') g.command({ type: 'approveReplacement', id: r.id });
 }
 
@@ -256,6 +259,17 @@ function manageMotor(g: Game, which: 'touring' | 'all' | 'allWarn' | 'delegate',
   }
   const top = Object.keys(steps).sort((a, b) => budgetOf(s, SERIES.find((x) => x.id === b)!, steps[b]) - budgetOf(s, SERIES.find((x) => x.id === a)!, steps[a]))[0];
   if (elite && top && eliteMembers(s).length) g.command({ type: 'setMotor', series: top, step: steps[top], elite: true });
+}
+/** 5.8.0 미래 기술 봇: 열린 과제를 low = 낮음, full·boost = 전력으로(현금 보호가 낮추면 다음 달 다시 올린다). boost는 연구소·전담팀·공동 개발도 */
+function manageFuture(g: Game, mode: 'low' | 'full' | 'boost'): void {
+  const s = g.state, F = config.future, want = mode === 'low' ? 0 : F.levels.length - 1;
+  const open = FUTURE.filter((d) => !futureOpenError(s, d.id) && (s.future?.p[d.id]?.stage ?? 0) < d.stages.length);
+  for (const d of open) if (s.future?.p[d.id]?.lv !== want) g.command({ type: 'setFuture', project: d.id, level: want });
+  if (mode !== 'boost' || !open.length) return;
+  for (const d of open) if (s.rivalry?.alliances.length && !s.future?.p[d.id]?.joint) g.command({ type: 'setFutureJoint', project: d.id, on: true });
+  const L = F.lab.levels[s.future?.lab ?? 0];
+  if (L && !labError(s) && s.cash >= L.cost + fixedCost(s) * 12) g.command({ type: 'buildFutureLab' });
+  if (!s.future?.elite && eliteMembers(s).length && !eliteBusy(s)) { const big = [...open].sort((a, b) => eta(s, b.id, 0).left - eta(s, a.id, 0).left)[0]; g.command({ type: 'setFutureElite', project: big.id }); }
 }
 function manageRivalry(g: Game): void {
   const s = g.state, BR = B.rivalry, floor = fixedCost(s) * BR.cashMonths;

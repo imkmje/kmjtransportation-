@@ -228,6 +228,7 @@ export interface LedgerEntry {
   profit: number; cash: number; sold: number;
   world?: Record<string, LedgerWorld>; tariff?: number; ship?: number; worldUpkeep?: number; worldInv?: number; // 4.0.0 권역별 몫(revenue·cogs에 들어 있음), 관세·운송비·판매 법인 유지비(profit에서 뺌), 진출비·법인 투자(oneOff에 들어 있음). 해외가 없던 달에는 없다
   subDiv?: number; subInv?: number; // 3.0.0 자회사 배당(profit에 더한다)·자회사 설립·투자(oneOff에 들어 있음). 자회사가 없던 달에는 없다
+  future?: number; // 5.8.0 미래 기술 과제 투자 + 연구소 유지비(profit에서 뺌). 쓰지 않은 달에는 없다
   motor?: number; motorRev?: number; // 5.6.0 모터스포츠 예산(profit에서 뺌)·우승 기념 한정판 판매(profit에 더함). 모터스포츠를 쓰지 않은 달에는 없다
   cars?: LedgerCar[]; execPay?: number; research?: number; // 0.9.0 월 결산 창용(예전 장부에는 없다): 차종별 한 줄, salaries 중 임원 몫, oneOff 중 연구 시작 비용
 }
@@ -405,8 +406,15 @@ export interface MotorBoost { kind: 'sales' | 'brand' | 'aw' | 'research'; serie
 export interface MotorLimited { name: string; series: string; year: number; units: number; left: number; price: number; per: number; rev: number }
 export interface MotorState { plan: Record<string, MotorPlan>; planned?: number; seen?: number; season: { year: number; entries: MotorEntry[] } | null; exp: Record<string, number>; history: MotorRecord[]; boosts: MotorBoost[]; limited: MotorLimited[]; spent: number; earned: number }
 
+// ---------- 5.8.0 미래 기술 대형 과제(설계서 10.5) ----------
+/** 과제 하나: lv 투자 단계(0~3, null = 멈춤·시작 전), stage 끝낸 단계 수, prog 지금 단계의 쌓인 진척(만원), spent 낸 돈, doneAt 단계별 완료 달, first 단계별 경쟁사보다 먼저 끝냈는가(공동 개발이면 false),
+ *  joint 공동 개발(기술 제휴), ack 플레이어가 본 단계 수(열림 = 0), cut 현금 보호로 단계를 낮춘 마지막 달 */
+export interface FutureProj { lv: number | null; stage: number; prog: number; spent: number; doneAt: number[]; first: boolean[]; joint?: true; ack?: number; cut?: number }
+/** lab 전용 연구소 등급(0 = 없음), labBuild 공사, elite 직속 전담팀을 배치한 과제, spent 과제 투자 합, labSpent 연구소 건설비 + 유지비 */
+export interface FutureState { p: Record<string, FutureProj>; lab: number; labBuild: { level: number; doneMonth: number } | null; elite: string | null; spent: number; labSpent: number }
+
 export interface CarState {
-  saveVersion: 16;
+  saveVersion: 17;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -442,13 +450,14 @@ export interface CarState {
   world?: WorldState; // 4.0.0 세계 시장(형식 11). 없으면 해외 진출 전
   elite?: EliteState; // 4.1.0 직속 전담팀(형식 12). 없으면 아직 쓰지 않음
   former?: FormerStaff[]; // 4.1.0 전 직원(형식 12). 없으면 없음
+  future?: FutureState; // 5.8.0 미래 기술 대형 과제(형식 17). 없으면 아직 쓰지 않음(결과가 5.7.5와 같다)
   motor?: MotorState; // 5.6.0 모터스포츠(형식 14). 없으면 아직 쓰지 않음(결과가 5.5.1과 같다)
   pendingWorldInv?: number; // 4.0.0 이번 달 진출비·판매 법인 투자(pendingOneOff에 들어 있음)
   pendingSubInv?: number; // 3.0.0 이번 달 자회사 설립·투자(pendingOneOff에 들어 있음, 장부의 subInv 칸용)
   years?: Record<string, YearLog>; // 0.8.0 연 보고서용 해마다의 기록(연도 → 기록). 없으면(예전 저장) 장부·차 기록으로 계산할 수 있는 것만 보인다. 저장 형식은 그대로 4
 }
 /** 한 해의 기록(0.8.0): 평판 이유별 합, 세대 ID별 이익, 연구 완료, 월 결산 합계(months개월), 연말(12월 결산) 현금·직원 수·임원 */
-export interface YearLog { rep: Record<string, number>; cars: Record<string, number>; research: string[]; revenue: number; profit: number; sold: number; months: number; cash?: number; staff?: number; execs?: string[]; repEnd?: number; world?: Record<string, { sold: number; revenue: number; profit: number }> } // world(4.0.0): 권역별 합 // repEnd(1.5.0): 12월 결산 뒤 평판
+export interface YearLog { rep: Record<string, number>; cars: Record<string, number>; research: string[]; revenue: number; profit: number; sold: number; months: number; cash?: number; staff?: number; execs?: string[]; repEnd?: number; world?: Record<string, { sold: number; revenue: number; profit: number }>; future?: number } // future(5.8.0): 미래 기술 지출 합(과제 투자 + 연구소 유지비) // world(4.0.0): 권역별 합 // repEnd(1.5.0): 12월 결산 뒤 평판
 
 // ---------- 명령 ----------
 export type Command =
@@ -556,6 +565,12 @@ export type Command =
   | { type: 'setMotor'; series: string; step: number | null; car?: number | null; elite?: boolean } // 다음 확정 시즌 계획(step null = 불참). car·elite를 빼면 그대로
   | { type: 'confirmMotor' } // 지금 계획대로 확정(오늘 탭의 정할 일을 닫는다)
   | { type: 'ackMotor' } // 지난 시즌 결과를 봤다
+  // ---------- 5.8.0 미래 기술 대형 과제 ----------
+  | { type: 'setFuture'; project: string; level: number | null } // 투자 단계(0~3, null = 멈춤)
+  | { type: 'setFutureJoint'; project: string; on: boolean } // 공동 개발(기술 제휴가 있을 때)
+  | { type: 'setFutureElite'; project: string | null } // 직속 전담팀 배치(null = 빼기)
+  | { type: 'buildFutureLab' } // 전용 연구소 다음 등급
+  | { type: 'ackFuture'; project: string } // 열림·단계 완료를 봤다
   | { type: 'devCheat'; kind: DevCheatKind }; // 개발자 메뉴(개발 단계용). 쓰면 상태에 devUsed가 선다
 /** 개발자 메뉴: 현금 추가 / 평판 추가 / 진행 중 연구 완료 / 진행 중 개발을 결함 0·출시 대기로 / 전 직원 컨디션 최대 */
 export type DevCheatKind = 'cash' | 'reputation' | 'finishResearch' | 'finishDev' | 'restStaff';
