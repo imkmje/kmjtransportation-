@@ -14,6 +14,7 @@ import { ptCostAdd } from './research';
 import { hash01 } from './rng';
 import { monthOf, yearOf, yearOfMonth } from './time';
 import { won } from './won';
+import { luxMotorWin } from './lux';
 import type { CarState, CommandResult, GameEvent, Generation, MotorBoost, MotorEntry, MotorPlan, MotorState, PendingChoice } from './types';
 
 const M = config.motorsport, MPY = config.time.monthsPerYear;
@@ -232,7 +233,7 @@ function finishSeason(s: CarState, ev: GameEvent[], year: number): { value: numb
     if (win) add({ kind: 'research', series: x.id, value: M.research.mult, until: m + 1 + M.research.months, fields: [...x.fields] });
     const wins = st.history.filter((h) => h.series === x.id && h.rank === 1).length;
     addNews(s, ev, `[모터스포츠] ${year} ${x.name} 최종 ${rank}위(${of}팀 중, ${e.pts.me ?? 0}점)${win ? `. 우승입니다(통산 ${wins}회)` : ''}. ${f > 0 ? `${bodies.map((b) => bodyById(b).name).join('·')} 판매가 ${x.salesMonths}개월 동안 ${Math.round(x.sales * f * 1000) / 10}% 늘어납니다.` : '이번 시즌 보상은 없습니다. 쓴 예산 말고 잃는 것은 없습니다.'}`, 'other', 'news', undefined, 'market');
-    if (win) limitedOffer(s, ev, x, e);
+    if (win) { limitedOffer(s, ev, x, e); luxMotorWin(s, x.name, year); } // 5.7.0 고급 브랜드 유산
   }
   return rep;
 }

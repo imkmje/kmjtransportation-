@@ -5,6 +5,14 @@ import { config } from '../config';
 
 /** 게임 용어 */
 export const TERMS: Record<string, string> = {
+  // 5.7.0 고급 브랜드 운영
+  '브랜드 격': `고급 브랜드의 이름값 단계(${config.lux.tiers.join(' → ')}). 격 점수(0~100)가 달마다 목표 점수 쪽으로 ${Math.round(config.lux.drift * 100)}%씩 다가가고, 점수 문턱(${config.lux.pts.slice(1).join('·')})·유산(최고급 ${config.lux.her[2]}, 초고급 ${config.lux.her[3]})·격 상한을 모두 채우면 한 단계 오른다. 격이 높을수록 같은 수요에 더 비싸게 팔고(판매가 ×${config.lux.price.join('·×')}), 부유층이 더 찾으며(수요 ×${config.lux.vol.join('·×')}), 해마다 본사 평판이 오른다. 목표 점수는 평판·주문 대기·기함·유산·정체성에서 오르고, 많이 풀기·할인에서만 깎인다.`,
+  '희소성': `연 생산 상한을 수요보다 낮게 두어 차를 귀하게 파는 일. 상한에 막힌 주문은 대기로 남아 다음 달 판매에 더해지고, 달마다 ${Math.round(config.lux.leave * 100)}%가 떠난다. 대기가 ${config.lux.wait.peak}~${config.lux.wait.long}개월이면 격 목표 점수가 가장 많이 오르고 대기 웃돈(한 달에 판매가 +${Math.round(config.lux.waitPrice.per * 100)}%, 최대 ${config.lux.waitPrice.max}%)이 붙는다. 상한을 두지 않으면 판매가 늘고, 국내 판매가 모델 차급 규모의 ${Math.round(config.lux.mass.from * 100)}%를 넘으면 격 목표 점수가 깎인다.`,
+  '기함': `브랜드를 대표하는 모델 하나. 기함의 평론이 높을수록 격 목표 점수가 오르고(최대 +${config.lux.flag.max}) 다른 모델이 더 팔린다(최대 +${Math.round(config.lux.flag.vol * 100)}%). 본사 직속 전담팀이 만든 차를 배지로 낸 기함은 효과 ×${config.lux.flag.elite}, 수작이면 ×${config.lux.flag.opus}. 위임하면 평론이 가장 높은 모델이 기함이다.`,
+  '브랜드 유산': `고급 브랜드에 쌓이는 이력 점수. 자회사 모델 수상 +${config.lux.heritage.award}, 본사 모터스포츠 우승 +${config.lux.heritage.motor}, 수작(평론 ${config.lux.heritage.opusCritic} 이상·수작 배지) +${config.lux.heritage.opus}, ${config.lux.heritage.longGen}세대부터 이어 가는 모델 +${config.lux.heritage.long}. 줄지 않으며, 격 목표 점수(최대 +${config.lux.herMax})와 높은 격의 조건이 된다.`,
+  '브랜드 플랫폼': `고급 브랜드 모델이 쓰는 차대. 본사 공유는 지금까지와 같고, 브랜드 전용은 개발비 ×${config.lux.plat.dev}·대당 원가 ×${config.lux.plat.cost}이다. 격 상한은 공유 범위가 넓게면 고급, 그 밖은 최고급이고, 모델 절반 이상이 브랜드 전용이면 한 단계 오른다. 신차 기획·제작 지시 때 고르고, 판매 중인 모델은 다음 세대부터 바꿀 수 있다.`,
+  '브랜드 정체성': `고급 브랜드가 내세우는 성격(스포츠·안락·기술·장인). 정체성에 맞는 모델은 수요 ×${config.lux.ident.vol}, 맞는 모델 비중만큼 격 목표 점수 최대 +${config.lux.ident.pts}. 맞지 않는 모델에 벌칙은 없다. 바꾸면 ${config.lux.ident.ramp}개월에 걸쳐 효과가 돌아오고, 위임하면 맞는 모델이 가장 많은 정체성을 쓰되 효과는 ${Math.round(config.lux.ident.auto * 100)}%다.`,
+  '할인 정책': `고급 브랜드 차값을 깎아 파는 정도. ${config.lux.disc.names.map((n, i) => `${n}(값 ×${config.lux.disc.price[i]}, 격 목표 ${config.lux.disc.pts[i]})`).join(', ')}. 값이 내려가면 수요가 늘고 할인 행사로 조금 더 팔린다.`,
   // 5.6.0 모터스포츠
   '모터스포츠': `해마다 큰돈을 들여 자동차 경주에 나가는 일. 국내 투어링(본사 ${config.motorsport.series[0].hq}등급), 세계 랠리·내구(본사 ${config.motorsport.series[1].hq}등급 + 해외 권역 1곳 이상 진출), 최상위 포뮬러(본사 ${config.motorsport.series[2].hq}등급) 세 급이 있고 여러 급에 함께 나갈 수 있다. 시즌은 1년이며 2월 결산에 그해 계획이 확정되고, 3~12월 월 결산마다 경기를 한 번(모두 ${config.motorsport.races}경기) 치러 12월에 최종 순위가 나온다. 성적이 나빠도 평판이 깎이지 않고, 잃는 것은 쓴 예산뿐이다.`,
   '모터스포츠 예산': `급마다 고르는 연 예산 단계(${config.motorsport.stepNames.join('·')}). 연 예산을 경기 수로 나눠 3~12월 월 결산마다 내며, 월 결산의 '모터스포츠' 지출로 보인다. 현금이 모자라면 남은 현금까지만 내고 낸 비율만큼 전력이 줄어든다(예산 때문에 파산하지는 않는다). 2월 결산 뒤에 바꾼 계획은 다음 시즌부터 적용된다.`,

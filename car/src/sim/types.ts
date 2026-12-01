@@ -297,7 +297,7 @@ export type SubKind = 'premium' | 'value' | 'parts' | 'finance' | 'acquired'; //
 /** 자회사 전략 9가지(사업 자회사는 growth·profit·stable만) */
 export type SubStrategy = 'growth' | 'share' | 'profit' | 'rival' | 'tech' | 'stable' | 'niche' | 'prestige' | 'ev';
 /** 자회사 모델 한 대(차급 하나): 경쟁 모델(RivalModel)과 같은 n·start·cycle·base에 이름·동력·이번 달 점유 점수(a, 본사 판매의 제 살 깎기에 쓴다)·지난달 판매 */
-export interface SubModel extends RivalModel { body: string; name: string; ev?: true; keep?: true; a: number; sold: number; car?: SubCar; price?: number; awardUntil?: number; awards?: string[] } // awardUntil·awards(3.5.0): 수상 판매 보너스가 끝나는 달, 수상 이력 // car(3.1.0): 실제 사양(없으면 추정 방식), price(3.1.0): 직접 운영에서 정한 가격 배수(없으면 전략) // keep: 플레이어가 추가를 지시한 모델(전략이 줄이지 않는다)
+export interface SubModel extends RivalModel { body: string; name: string; ev?: true; keep?: true; a: number; sold: number; car?: SubCar; price?: number; awardUntil?: number; awards?: string[]; plat?: 'own'; platNext?: 'own' | 'hq' } // plat·platNext(5.7.0): 브랜드 전용 플랫폼(없으면 본사 공유), 다음 세대부터 쓸 플랫폼 // awardUntil·awards(3.5.0): 수상 판매 보너스가 끝나는 달, 수상 이력 // car(3.1.0): 실제 사양(없으면 추정 방식), price(3.1.0): 직접 운영에서 정한 가격 배수(없으면 전략) // keep: 플레이어가 추가를 지시한 모델(전략이 줄이지 않는다)
 // ---------- 3.1.0 자회사 직접 운영(설계서 9.9) ----------
 /** 제작 지시의 성격·가격대 */
 export type SubCharacter = 'luxury' | 'sport' | 'value';
@@ -310,7 +310,7 @@ export interface SubCar {
   character?: SubCharacter; band?: PriceBand; fromGen?: number; // fromGen: 배지의 본사 원본 세대 ID
 }
 /** 개발 중인 자회사 차(직접 기획·제작 지시·배지). doneMonth 월말에 출시. 같은 차급에 모델이 있으면 그 다음 세대가 된다 */
-export interface SubOrder { id: number; body: string; how: SubCar['how']; start: number; doneMonth: number; cost: number; name?: string; spec?: ProjectSpec; character?: SubCharacter; band?: PriceBand; fromGen?: number; chassisSeed?: number; faceSeed?: number }
+export interface SubOrder { id: number; body: string; how: SubCar['how']; start: number; doneMonth: number; cost: number; name?: string; spec?: ProjectSpec; character?: SubCharacter; band?: PriceBand; fromGen?: number; chassisSeed?: number; faceSeed?: number; plat?: 'own' }
 /** 연간 목표(판매 대수 또는 이익, 만원) */
 export interface SubTarget { kind: 'sold' | 'profit'; value: number }
 /** 자회사 월 기록(최근 24개월) */
@@ -338,6 +338,21 @@ export interface Subsidiary {
   cost?: number; // 3.5.0 인수 브랜드의 투자 기준(인수 때 자본, 없으면 종류의 설립비)
   regions?: Record<string, boolean>; // 5.5.0 해외 판매 켜기·끄기(권역 → 값). 없는 권역: 전반 위임은 자동(대당 이익이 남는 모델만), 직접 운영은 끔
   abroad?: Record<string, { sold: number; revenue: number; profit: number }>; // 5.5.0 지난달 권역별 판매·매출·이익(관세·운송비 뺀 값)
+  lux?: LuxBrand; // 5.7.0 고급 브랜드 운영(고급 브랜드와 고급 성격 인수 브랜드만)
+}
+// ---------- 5.7.0 고급 브랜드 운영(설계서 9.9, 계산은 sim/lux.ts) ----------
+export type LuxIdent = 'sport' | 'comfort' | 'tech' | 'craft';
+/** 유산 연표 한 줄 */
+export interface LuxHeritage { m: number; kind: 'award' | 'motor' | 'opus' | 'long' | 'origin'; text: string; pts: number }
+/** 고급 브랜드 운영 상태. null인 칸은 사장에게 위임(사장이 정한 값을 쓴다) */
+export interface LuxBrand {
+  pts: number; tier: number; // 격 점수(0~100), 격(0 대중 고급 ~ 3 초고급)
+  cap: number | null; backlog: number; wait: number; // 연 생산 상한(대), 주문 대기(대), 지난달 대기 개월
+  flag: string | null; // 기함 차급
+  ident: LuxIdent | null; identAt: number; slogan: string; // 정체성, 정한 달(효과가 ramp개월에 걸쳐 돌아온다), 슬로건(표시용)
+  price: number | null; disc: 0 | 1 | 2 | null; // 가격 수준(%), 할인 정책
+  her: number; hist: LuxHeritage[]; // 유산 점수, 연표(최근 histMax건)
+  parts?: { key: string; label: string; value: number }[]; target?: number; // 지난달 목표 점수 구성(화면용)
 }
 // ---------- 3.5.0 경쟁 2부(설계서 7.4) ----------
 /** 대응 신차: 플레이어가 점유율 상위인 차급에 경쟁사가 맞불 모델을 예고하고 launch 달에 낸다 */
@@ -379,7 +394,7 @@ export interface MotorLimited { name: string; series: string; year: number; unit
 export interface MotorState { plan: Record<string, MotorPlan>; planned?: number; seen?: number; season: { year: number; entries: MotorEntry[] } | null; exp: Record<string, number>; history: MotorRecord[]; boosts: MotorBoost[]; limited: MotorLimited[]; spent: number; earned: number }
 
 export interface CarState {
-  saveVersion: 14;
+  saveVersion: 15;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -489,12 +504,15 @@ export type Command =
   | { type: 'sellSubsidiary'; subId: number }
   // ---------- 3.1.0 자회사 직접 운영 ----------
   | { type: 'setSubMode'; subId: number; mode: 'delegate' | 'direct' }
-  | ({ type: 'subPlanModel'; subId: number; chassisSeed?: number; faceSeed?: number } & ProjectSpec)
-  | { type: 'subOrderModel'; subId: number; body: string; character: SubCharacter; priceBand: PriceBand; name?: string }
+  | ({ type: 'subPlanModel'; subId: number; chassisSeed?: number; faceSeed?: number; platform?: 'own' | 'hq' } & ProjectSpec)
+  | { type: 'subOrderModel'; subId: number; body: string; character: SubCharacter; priceBand: PriceBand; name?: string; platform?: 'own' | 'hq' }
   | { type: 'subBadgeModel'; subId: number; modelId: number } // modelId: 본사 판매 중인 세대 ID
   | { type: 'subCancelOrder'; subId: number; orderId: number }
   | { type: 'setSubModelPrice'; subId: number; body: string; pct: number | null } // pct: 브랜드 기준 가격의 %(null = 전략대로)
   | { type: 'setSubTarget'; subId: number; target: SubTarget | null }
+  // ---------- 5.7.0 고급 브랜드 운영 ----------
+  | { type: 'setLux'; subId: number; key: 'cap' | 'flag' | 'ident' | 'price' | 'disc' | 'slogan'; value: number | string | null } // null = 사장에게 위임(슬로건은 빈 글자)
+  | { type: 'setLuxPlatform'; subId: number; body: string; platform: 'own' | 'hq' } // 다음 세대부터
   // ---------- 3.5.0 경쟁 2부 ----------
   | { type: 'hireRivalTalent'; talentId: number }
   | { type: 'allyRival'; rivalId: string }

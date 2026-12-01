@@ -22,6 +22,7 @@ import { buyableTechs, listError, rivalRelations } from './rivalry';
 import { SUB_KINDS, autoSpec, badgeCost, foundError, isDirect, newModelName, slotError, subFunds, subPlanPreview, areaBodies } from './subs';
 import { monthOf, monthTime, yearOf } from './time';
 import { SERIES, budgetOf, carChoices, motorState, seriesError } from './motor';
+import { autoIdent as Q_autoIdent } from './lux';
 import type { Battery, Budget, CarState, Equip, Difficulty, ExecRole, Generation, Role, Staff } from './types';
 
 export interface Bot { name: string; step(g: Game): void }
@@ -49,6 +50,7 @@ export interface SteadyOptions {
   rescue: boolean; // 0.10.0: 수습 대상(혹평·판매 부진)인 차에 긴급 개선, 후속 풀체인지를 개발 중인 혹평 차는 가격 인하 판매
   ptPick: 'auto' | 'gasoline' | 'newest';
   optPick: 'fit' | 'none' | 'misfit';
+  lux?: 'none' | 'rare' | 'mass'; // 5.7.0 측정용(subs와 함께): none = 고급 브랜드를 세우지 않음, rare = 귀하게 팔기(해마다 1월: 연 상한 = 지난해 수요의 75%, 정체성 고정, 가격 수준 105%(격 상한 안), 할인 없음, 공유 범위 넓게면 보통으로, 모든 모델 다음 세대부터 전용 플랫폼), mass = 많이 팔기(상한 없음, 상시 할인, 공유 범위 넓게). 생략하면 위임
   subDirect?: boolean; // 3.1.0: 브랜드 자회사를 직접 운영(빈 차급에 본사 차 배지 또는 직접 기획, subs와 함께)
   autoDecide?: boolean; // 3.7.0: 결정 자동 승인을 모두 켜고 결정 창에 답하지 않는다(안전선에 걸린 것은 4주 뒤 기본 선택)
   rivalry?: boolean; // 3.5.0: 경쟁사 인재 영입·기술 제휴(기술 구매)·자회사 상장·경쟁사 인수를 쓴다(선택, 기존 균형 봇은 쓰지 않는다)
@@ -85,7 +87,7 @@ export function steady(opts: Partial<SteadyOptions> = {}): Bot {
       if (turn) hireBest(g);
       if (o.research && turn) research(g, o.sloppy);
       if (o.rescue) rescue(g);
-      if (o.subs && g.state.week % config.time.weeksPerMonth === 0) { manageSubs(g); if (o.subDirect) manageSubsDirect(g); }
+      if (o.subs && g.state.week % config.time.weeksPerMonth === 0) { manageSubs(g, o.lux === 'none'); if (o.lux === 'rare' || o.lux === 'mass') manageLux(g, o.lux); if (o.subDirect) manageSubsDirect(g); }
       if (o.rivalry && g.state.week % config.time.weeksPerMonth === 0) manageRivalry(g);
       if (o.world && g.state.week % config.time.weeksPerMonth === 0) { manageWorld(g); if (o.world2) manageWorld2(g); }
       if (o.elite && g.state.week % config.time.weeksPerMonth === 0) manageElite(g);
@@ -158,14 +160,32 @@ function rescue(g: Game): void {
 
 /** 3.0.0 자회사(선택): 지난 1년 흑자이고 설립비 + 고정비 cashMonths개월 치가 있으면 고급 → 보급형 → 부품 → 금융 순으로 한 달에 하나 세운다(전략은 기본값: 브랜드 성장·사업 안정).
  *  해마다 1월에 남는 현금(keepCash와 고정비 cashMonths개월 치를 넘는 몫)의 investShare를 본사 투자가 가장 적은(설립비 대비) 브랜드 자회사에 넣는다 */
-function manageSubs(g: Game): void {
+function manageSubs(g: Game, noPremium = false): void {
   const s = g.state, BS = B.subs, floor = fixedCost(s) * BS.cashMonths;
   if (s.ledger.slice(-config.time.monthsPerYear).reduce((a, e) => a + e.profit, 0) <= 0) return;
-  for (const kind of SUB_KINDS) if (!foundError(s, kind) && s.cash >= config.subs.kinds[kind].cost + floor) { g.command({ type: 'foundSubsidiary', kind }); break; }
+  for (const kind of SUB_KINDS) if (!(noPremium && kind === 'premium') && !foundError(s, kind) && s.cash >= config.subs.kinds[kind].cost + floor) { g.command({ type: 'foundSubsidiary', kind }); break; }
   const spare = Math.floor((s.cash - Math.max(BS.keepCash, floor)) * BS.investShare);
   if (spare <= 0 || monthOf(s.week) % config.time.monthsPerYear !== 0) return;
   const to = (s.subs ?? []).filter((x) => x.kind === 'premium' || x.kind === 'value').sort((a, b) => a.total.invested / config.subs.kinds[a.kind].cost - b.total.invested / config.subs.kinds[b.kind].cost || a.id - b.id)[0];
   if (to) g.command({ type: 'investSub', subId: to.id, amount: spare });
+}
+/** 5.7.0 고급 브랜드 봇(측정용, 해마다 1월): rare 귀하게 팔기, mass 많이 팔기 */
+function manageLux(g: Game, how: 'rare' | 'mass'): void {
+  const s = g.state;
+  if (monthOf(s.week) % config.time.monthsPerYear !== 0) return;
+  for (const sub of [...(s.subs ?? [])].filter((x) => x.lux).sort((a, b) => a.id - b.id)) {
+    const x = sub.lux!, dem = sub.months.slice(-12).reduce((a, y) => a + y.demand, 0);
+    if (how === 'mass') {
+      if (x.disc !== 2) g.command({ type: 'setLux', subId: sub.id, key: 'disc', value: 2 });
+      if (sub.share !== 2) g.command({ type: 'setSubShare', subId: sub.id, share: 2 });
+      continue;
+    }
+    if (sub.share === 2) g.command({ type: 'setSubShare', subId: sub.id, share: 1 });
+    if (!x.ident && sub.models.length) { const id = Q_autoIdent(sub); if (id) g.command({ type: 'setLux', subId: sub.id, key: 'ident', value: id }); }
+    if (dem > 0) g.command({ type: 'setLux', subId: sub.id, key: 'cap', value: Math.max(config.lux.auto.capStep, Math.round(dem * 0.75 / 100) * 100) });
+    g.command({ type: 'setLux', subId: sub.id, key: 'price', value: Math.min(105, config.lux.priceMax[x.tier]) });
+    for (const md of sub.models) if ((md.platNext ?? md.plat ?? 'hq') !== 'own' && md.car?.how !== 'badge') g.command({ type: 'setLuxPlatform', subId: sub.id, body: md.body, platform: 'own' });
+  }
 }
 /** 3.5.0 경쟁 2부 봇(선택, 달 첫 주): 지난 1년 흑자일 때만. 경쟁사 인재는 같은 직무 최고 능력보다 높으면 영입, 기술 제휴는 사 올 기술이 가장 많은 곳과 맺고 가장 싼 기술을 한 달에 하나 산다,
  *  브랜드 자회사는 상장할 수 있으면 다음 단계 지분까지 판다, 인수는 가장 싼 경쟁사를 값 + 고정비 acquireMonths개월 치가 있을 때. 여유 현금 기준은 config.bots.rivalry */

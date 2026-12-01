@@ -7,8 +7,9 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const PORT = Number(process.env.CAR_SMOKE_PORT) || 4191;
 const server = await preview({ preview: { port: PORT, strictPort: true }, ...(process.env.CAR_SMOKE_DIST ? { build: { outDir: process.env.CAR_SMOKE_DIST } } : {}) });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// 5.7.0 기다림 한도 30 → 60초(이 환경에서 저장 파일 불러오기가 5.6.1 코드로도 약 28초라 30초에 걸려 멈췄다)
 // 1.0.0 출시 공개 장면(약 5초)은 기본으로 끄고(기기 저장소 car-company-reveal = '0'), 공개 장면 점검에서만 켠다
-{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); await c.addInitScript(() => { try { if (localStorage.getItem('car-company-reveal') === null) localStorage.setItem('car-company-reveal', '0'); } catch { /* 저장 불가 */ } }); return c; }; }
+{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); c.setDefaultTimeout(60000); await c.addInitScript(() => { try { if (localStorage.getItem('car-company-reveal') === null) localStorage.setItem('car-company-reveal', '0'); } catch { /* 저장 불가 */ } }); return c; }; }
 const ctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
 const page = await ctx.newPage();
 const URL0 = `http://localhost:${PORT}/car/`;
@@ -2171,7 +2172,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await A.p.fill('#sy-token', TOKEN); await A.p.click('[data-act="syncOn"]');
   const up1 = await until(() => meta()?.rev === 1);
   const wA1 = await where(A.p), m1 = meta();
-  check('1.6.0 A 연동 켜기: 비밀 보관함을 만들고 지금 판을 올림(rev 1, 기기·회사·날짜·형식·버전)', up1 && gists.size === 1 && m1.device === 'PC' && m1.company === '연동 모터스' && m1.saveVersion === 14 && /^\d+\.\d+\.\d+$/.test(m1.gameVersion) && m1.date.includes('1970'), JSON.stringify(m1));
+  check('1.6.0 A 연동 켜기: 비밀 보관함을 만들고 지금 판을 올림(rev 1, 기기·회사·날짜·형식·버전)', up1 && gists.size === 1 && m1.device === 'PC' && m1.company === '연동 모터스' && m1.saveVersion === 15 && /^\d+\.\d+\.\d+$/.test(m1.gameVersion) && m1.date.includes('1970'), JSON.stringify(m1));
   await until(async () => (await A.p.locator('.sync-line').innerText()).includes('마지막으로 올린 시각'));
   check('1.6.0 A 상태 줄: 마지막으로 올린 시각, [지금 올리기]·[서버에서 불러오기]·[연동 끄기]', (await A.p.locator('.sync-line').innerText()).includes('마지막으로 올린 시각') && (await A.p.locator('.sync-box [data-act="syncUp"],.sync-box [data-act="syncDown"],.sync-box [data-act="syncOff"]').count()) === 3);
   await shotS(A.p, 'menu-on-1366x1024');
@@ -2997,7 +2998,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await wp.waitForSelector('#title', { state: 'hidden' });
   await WG(() => { const c = window.__car, g = c.game, s = g.state; c.setSpeed(0); s.events.pending.length = 0; document.getElementById('toasts').innerHTML = '';
     if (s.execs?.delegations.production?.includes('autoAlloc')) g.command({ type: 'setDelegation', role: 'production', key: 'autoAlloc', on: false }); c.render(); });
-  check('5.5.0 형식 12 저장(5.2.0으로 만든 판)을 불러오면 형식 14(5.6.0), 세 권역 진출', (await WG(() => [window.__car.game.state.saveVersion, window.__car.game.state.world.regions.length].join())) === '14,3');
+  check('5.5.0 형식 12 저장(5.2.0으로 만든 판)을 불러오면 형식 15(5.7.0), 세 권역 진출', (await WG(() => [window.__car.game.state.saveVersion, window.__car.game.state.world.regions.length].join())) === '15,3');
   await WG(() => window.__car.goCo('world')); await wp.waitForSelector('.wmap');
   await wp.locator('.wmap [data-act="wSel"][data-v="na"]').click(); await wp.waitForTimeout(150);
   check('5.5.0 북미 상세: 현지 공장 구역(법인 2등급이라 건설 단추)·순위에 현지 경쟁사 쉐보래(주력 모델)·현지 경쟁사 소개', (await wp.locator('.w-reg .w-plant [data-act="wPlant"]').count()) === 1 && (await wp.locator('.w-reg .w-rank .w-bar.mk').count()) === 1 && (await wp.locator('.w-reg .w-rank').innerText()).includes('쉐보래') && (await wp.locator('.w-reg .w-mk').count()) === 1);
@@ -3106,7 +3107,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await pp.locator('#side [data-act="devTab"]').first().click(); await pp.waitForSelector('#panel .sub-work');
   check('5.5.1 운영 전환 차 탭 [개발 현황]: 개발 화면(왼쪽 목록 그대로)', await pp.locator('#side [data-act="subCarSel"]').count() >= 1);
   await pp.click('#tabs button[data-tab="group"]'); await pp.waitForTimeout(200);
-  check('5.5.1 운영 전환 그룹 탭: 머리 + 두 칸(전략 / 운영 방식·목표·설정·사장·매각)', (await pp.locator('#panel .sub-ops .sub-head').count()) === 1 && (await pp.locator('#panel .sub-ops .pcols .pcol').nth(1).locator('.sub-mode,.sub-target,.sub-sell').count()) === 3);
+  check('5.5.1 운영 전환 그룹 탭: 머리 + 두 칸(전략 / 운영 방식·목표·설정·사장·매각)', (await pp.locator('#panel .sub-ops .sub-head').count()) === 1 && (await pp.locator('#panel .sub-ops > .pcols > .pcol').nth(1).locator('.sub-mode,.sub-target,.sub-sell').count()) === 3);
   await pp.click('#tabs button[data-tab="fin"]'); await pp.waitForTimeout(200);
   check('5.5.1 운영 전환 재무 탭: 머리(자본·판매·이익·배당) + 실적·분기 보고', (await pp.locator('#panel .sub-fhead .kpi').count()) >= 3 && (await pp.locator('#panel .sub-res').count()) === 1);
   for (const [w, h] of [[1194, 834], [834, 1194], [1024, 768], [800, 1280], [640, 900]]) for (const t of ['car', 'group', 'fin']) { await pp.setViewportSize({ width: w, height: h }); await pp.click(`#tabs button[data-tab="${t}"]`); await pp.waitForTimeout(120); const o = await overflowOf(pp); check(`5.5.1 운영 전환 ${t} ${w}×${h}: 가로 넘침 없음`, o <= 0, String(o)); if (S551 && (w === 1194 || w === 834)) await pp.screenshot({ path: `${S551}/sub-${t}-${w}x${h}.png` }); }
@@ -3123,7 +3124,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   const [fc] = await Promise.all([mp.waitForEvent('filechooser'), mp.click('[data-act="import"]')]); await fc.setFiles('car/tests/fixtures/save-v13.json');
   await mp.waitForSelector('#title', { state: 'hidden' });
   await MG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; c.tick(4); c.game.state.events.pending.length = 0; document.getElementById('toasts').innerHTML = ''; c.render(); });
-  check('5.6.0 형식 13 저장(5.5.1로 만든 판)을 불러오면 형식 14, 모터스포츠는 아직 없음', (await MG(() => [window.__car.game.state.saveVersion, window.__car.game.state.motor === undefined].join())) === '14,true');
+  check('5.6.0 형식 13 저장(5.5.1로 만든 판)을 불러오면 형식 15, 모터스포츠는 아직 없음', (await MG(() => [window.__car.game.state.saveVersion, window.__car.game.state.motor === undefined].join())) === '15,true');
   await toMotor();
   check('5.6.0 시장 › 모터스포츠: 머리(상태 한 줄 + 참가 급·올해 예산·현재 순위·통산 우승), 급 목록 3개, 오른쪽 상세(예산 단계 5개·출전 차·전력·예상 순위)', (await mp.locator('#panel .ms-head .kpi').count()) === 4 && (await mp.locator('#panel .ms-head .th-line').innerText()).includes('2005 시즌 계획')
     && (await mp.locator('#panel .ms-list [data-act="msSel"]').count()) === 3 && (await mp.locator('.ms-det [data-act="msStep"]').count()) === 5 && (await mp.locator('.ms-det .ms-car').count()) >= 1 && (await mp.locator('[data-act="msSel"][data-v="formula"]').innerText()).includes('6등급'));
@@ -3237,6 +3238,53 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   const news = await MG(() => { const c = window.__car, s = c.game.state; c.tick(12); s.events.pending.length = 0; return s.events.news.filter((x) => x.text.startsWith('[모터스포츠] 2005 시즌 경기 결과')).length; });
   check('5.6.1 경기 결과 뉴스는 시즌당 한 건(3경기 뒤에도 1건)', news === 1, `${news}`);
   await mctx.close(); }
+
+// ---- 5.7.0 고급 브랜드 운영: 그룹 탭의 고급 브랜드 전용 화면(격·생산 상한·가격과 할인·유산·정체성·기함·플랫폼), 위임 표시, 신차 기획·제작 지시의 플랫폼 선택(CAR_SMOKE_570=폴더면 가로·세로 캡처) ----
+for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+  const lctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
+  const lp = await lctx.newPage(); lp.on('pageerror', (e) => errors.push(String(e))); lp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const LG = (fn, a) => lp.evaluate(fn, a), S570 = process.env.CAR_SMOKE_570 ?? '', tag = vw > vh ? 'land' : 'port';
+  const s70 = async (n) => { if (S570) { await lp.evaluate(() => { document.getElementById('toasts').innerHTML = ''; }); await lp.screenshot({ path: `${S570}/${n}-${tag}.png` }); } };
+  await lp.goto(URL0); await lp.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([lp.waitForEvent('filechooser'), lp.click('[data-act="import"]')]); await ch.setFiles('car/tests/fixtures/save-v14.json'); }
+  await lp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await LG(() => { const c = window.__car; c.setSpeed(0); c.tick(4); c.game.state.events.pending.length = 0; document.getElementById('toasts').innerHTML = ''; c.goCo('sub'); });
+  const pid = await LG(() => window.__car.game.state.subs.find((x) => x.kind === 'premium').id), aid = await LG(() => window.__car.game.state.subs.find((x) => x.kind === 'acquired').id);
+  await lp.locator(`#panel [data-act="subSel"][data-id="${aid}"]`).tap(); await lp.waitForSelector('#panel .sub-strat');
+  check(`5.7.0 고급 성격이 아닌 인수 브랜드는 전용 화면이 없다(${tag})`, (await lp.locator('#panel .lux-wrap').count()) === 0);
+  await LG(() => { window.__car.goCo('sub'); }); await lp.locator('#panel [data-act="subBack"]').tap().catch(() => {});
+  await lp.locator(`#panel [data-act="subSel"][data-id="${pid}"]`).tap(); await lp.waitForSelector('#panel .lux-wrap');
+  check(`5.7.0 고급 브랜드 전용 화면: 격 4단계·다음 격 조건·목표 점수 구성·생산 상한·가격과 할인·유산·정체성·기함·플랫폼(${tag})`,
+    (await lp.locator('#panel .lux-ladder li').count()) === 4 && (await lp.locator('#panel .lux-need li').count()) === 3 && (await lp.locator('#panel .lux-parts tr').count()) >= 9
+    && (await lp.locator('#panel .lux-cap, #panel .lux-price, #panel .lux-her, #panel .lux-ident, #panel .lux-flag, #panel .lux-models').count()) === 6);
+  check(`5.7.0 변환한 판은 모두 위임 표시, 격은 고급(${tag})`, (await lp.locator('#panel .lux-title .lux-tier-tag').innerText()) === '고급' && (await lp.locator('#panel .lux-wrap .lux-dele:not(.own)').count()) >= 5);
+  check(`5.7.0 전용 화면 단추 44px 이상, 가로 넘침 없음(${tag})`, await LG(() => [...document.querySelectorAll('#panel .lux-wrap button')].every((b) => b.getBoundingClientRect().height >= 44) && document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#panel .lux-wrap .card')].every((c) => c.scrollWidth <= c.clientWidth + 1)));
+  await lp.locator('#panel .lux-title').scrollIntoViewIfNeeded(); await lp.evaluate(() => { const t = document.querySelector('#panel .lux-title'); t.scrollIntoView({ block: 'start' }); }); await s70('lux-before');
+  await lp.locator('#panel .lux-capseg button').first().tap(); await lp.waitForTimeout(100);
+  const cap = await LG((id) => window.__car.game.state.subs.find((x) => x.id === id).lux.cap, pid);
+  await LG(() => { const c = window.__car; c.tick(12); c.game.state.events.pending.length = 0; c.render(); });
+  const lx = await LG((id) => window.__car.game.state.subs.find((x) => x.id === id).lux, pid);
+  check(`5.7.0 생산 상한을 정하면 주문 대기가 쌓이고 화면에 대기 개월(${tag})`, cap > 0 && lx.backlog > 0 && lx.wait > 0 && (await lp.locator('#panel .lux-cap').innerText()).includes('주문 대기'), `${cap} ${Math.round(lx.backlog)} ${lx.wait.toFixed(1)}`);
+  await lp.locator('#panel .lux-cap').scrollIntoViewIfNeeded(); await s70('lux-cap');
+  await lp.locator('#panel .lux-iopts .opt').nth(2).tap(); await lp.waitForTimeout(100);
+  check(`5.7.0 정체성을 직접 고르면 '직접 정함'과 효과 회복 중(${tag})`, (await lp.locator('#panel .lux-ident').innerText()).includes('효과 회복 중'));
+  await lp.locator('#panel .lux-slogan input').fill('길 위의 응접실'); await lp.locator('#panel [data-act="luxSlogan"]').tap(); await lp.waitForTimeout(100);
+  check(`5.7.0 슬로건 저장·머리 표시(${tag})`, (await lp.locator('#panel .lux-title').innerText()).includes('길 위의 응접실'));
+  await lp.locator('#panel .lux-plat button[data-v="own"]').first().tap(); await lp.waitForTimeout(100);
+  check(`5.7.0 플랫폼을 바꾸면 다음 세대부터(${tag})`, (await lp.locator('#panel .lux-plat').first().innerText()).includes('다음 세대부터'));
+  await LG((id) => { const c = window.__car, x = c.game.state.subs.find((y) => y.id === id); Object.assign(x.lux, { pts: 70, her: 12 }); c.tick(4); c.game.state.events.pending.length = 0; c.render(); }, pid);
+  check(`5.7.0 격이 오르면 머리·사다리가 최고급, 가격 수준 단추가 115%까지(${tag})`, (await lp.locator('#panel .lux-title .lux-tier-tag').innerText()) === '최고급' && (await lp.locator('#panel .lux-pseg button[data-v="115"]').count()) === 1);
+  await lp.locator('#panel .lux-tier').scrollIntoViewIfNeeded(); await s70('lux-tier');
+  await LG((id) => { const c = window.__car; c.game.command({ type: 'setSubMode', subId: id, mode: 'direct' }); c.render(); }, pid);
+  await lp.locator('#panel [data-act="subOrderOpen"]').first().tap(); await lp.waitForSelector('#sheet:not([hidden]) .sub-order');
+  check(`5.7.0 제작 지시 창의 플랫폼 선택(${tag})`, (await lp.locator('#sheet .sub-order [data-act="ordPick"][data-k="plat"]').count()) === 2);
+  await lp.locator('#sheet .sub-order [data-act="ordPick"][data-k="plat"][data-v="own"]').tap(); await lp.waitForTimeout(100); await s70('lux-order');
+  await lp.locator('#sheet [data-act="closeSheet"]').first().tap();
+  await lp.locator('#panel [data-act="subPlanNew"]').first().tap(); await lp.waitForSelector('#panel .plan-plat');
+  check(`5.7.0 신차 기획의 플랫폼 선택(${tag})`, (await lp.locator('#panel .plan-plat button').count()) === 2);
+  await lp.locator('#panel .plan-plat').scrollIntoViewIfNeeded(); await s70('lux-plan');
+  await lctx.close();
+}
 
 check('콘솔 오류 0건', errors.length === 0, errors.slice(0, 3).join(' | '));
 console.log(fails.length ? `FAIL ${fails.length}건 / ${checks}항목: ${fails.join(' / ')}` : `ALL PASS ${checks}항목`); // 실패한 항목 이름을 로그 끝에
