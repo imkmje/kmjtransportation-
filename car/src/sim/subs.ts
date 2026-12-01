@@ -19,6 +19,7 @@ import { isOut, myCellShare, rivalModelName } from './rivals';
 import { levelForTier, ptCostAdd, unlockedBodies, unlockedPowertrains } from './research';
 import { hash01, hash32 } from './rng';
 import { capYear, luxCommand, luxLaunch, luxPlatformCommand, luxPriceFx, luxSellMult, luxSettle, luxView, luxVol, luxHqRep, newLux, platCost, platDev } from './lux';
+import { doYear, flagModel, luxChiefCommand, luxCriticAdd, luxLeave, luxOrgCommand, luxRungCommand, mktRate, orgUpkeep, platMonths, releaseChief, specialError, specialMonth, startSpecial, yearError } from './lux'; // 5.7.5
 import { monthOf, monthTime, yearOf, yearOfMonth } from './time';
 import { STATS, type Budget, type CarState, type Command, type CommandResult, type GameEvent, type Generation, type PriceBand, type ProjectSpec, type Staff, type Stats, type SubCar, type SubCharacter, type SubKind, type SubModel, type SubMonth, type SubOrder, type SubStrategy, type Subsidiary } from './types';
 
@@ -70,13 +71,13 @@ export function rivalFocus(s: CarState, sub: Subsidiary): string[] {
 }
 
 /** 새 세대의 기본 A = 그때 경쟁 차 기본 A + 종류 + 전략 + 공유 범위 + 사장 + 본사 기술 + 본사 투자 + 브랜드 평판 ± 해시 */
-function newBase(s: CarState, sub: Subsidiary, body: string, n: number, m: number): number {
+function newBase(s: CarState, sub: Subsidiary, body: string, n: number, m: number, plat?: 'own' | 'hq'): number {
   const k = brandDef(sub.kind as BrandKind), w = stratWeights(sub, m), focus = w.some(([x]) => x === 'rival') ? rivalFocus(s, sub) : [];
   const strat = w.reduce((a, [x, v]) => a + v * (x === 'rival' && !focus.includes(body) ? 0 : S.strat[x].a), 0);
   const noiseMult = w.reduce((a, [x, v]) => a + v * ('noise' in S.strat[x] ? (S.strat[x] as { noise: number }).noise : 1), 0);
   const invest = investA(sub);
   return rivalBase(m) + k.a + strat + S.shareFx[sub.share].a + S.presA * (presQ(sub) - 0.5) + S.techA * (techLevel(s) - 1) + invest
-    + repA(sub) + fromA(sub, body) + (hash01(s.seed, 30, sub.id, bodyKey(body), n) * 2 - 1) * S.noise * noiseMult;
+    + repA(sub) + fromA(sub, body) + (hash01(s.seed, 30, sub.id, bodyKey(body), n) * 2 - 1) * S.noise * noiseMult + luxCriticAdd(sub, plat) / config.rivals.view.criticPer; // 5.7.5 전용 조직(평론 가산)
 }
 /** 3.5.0 인수 브랜드는 그 경쟁사의 차급별 강약(rivals.json cells)을 물려받는다 */
 const fromA = (sub: Subsidiary, body: string): number => (sub.from ? RIVALS.find((r) => r.id === sub.from)?.cells[body] ?? 0 : 0);
@@ -106,10 +107,12 @@ export function subUnitCost(s: CarState, sub: Subsidiary, md: Pick<SubModel, 'bo
 const specOpts = (x: Pick<ProjectSpec, 'options' | 'equip'>): string[] => (x.equip ? stdOf(x.equip) : x.options);
 /** 브랜드 인지도(0~1): 브랜드 평판이 높을수록 */
 export const subAwareness = (sub: Subsidiary): number => Math.min(1, S.aw.base + Math.min(sub.rep, S.repCap) / S.aw.repDiv);
+/** 5.7.5 연식 변경으로 되돌린 노후만큼 출시 달을 늦춰 본 모델(노후 계산용) */
+const aged = (md: SubModel): SubModel => (md.my ? { ...md, start: md.start + md.my } : md);
 /** 이번 달 점유 점수 a = 세기(경쟁 차와 같은 노화) × 고객층 궁합 × 가격 효과 × 브랜드 인지도 */
 function effA(sub: Subsidiary, md: SubModel, m: number): number {
   const seg = md.car?.spec.segment ?? sub.segment ?? brandDef(sub.kind as BrandKind).segment;
-  return rivalA(md, m) * (sub.from ? 1 : COMPAT[md.body]?.[seg] ?? 1) * priceFx(sub, md, m) ** -S.pricePe * subAwareness(sub); // 3.5.0 인수 브랜드는 경쟁사 때처럼 모든 고객층에 판다(궁합 1)
+  return rivalA(aged(md), m) * (sub.from ? 1 : COMPAT[md.body]?.[seg] ?? 1) * priceFx(sub, md, m) ** -S.pricePe * subAwareness(sub); // 3.5.0 인수 브랜드는 경쟁사 때처럼 모든 고객층에 판다(궁합 1)
 }
 /** 한 모델의 이번 달 수요(생산 한도 전): 칸 규모(시대 사건·유행·동력) × (1 − 본사 몫) × a^지수 ÷ (경쟁 차 + 자회사 모델) × 종류·전략 물량 */
 function subDemand(s: CarState, sub: Subsidiary, md: SubModel, m: number): number {
@@ -119,7 +122,7 @@ function subDemand(s: CarState, sub: Subsidiary, md: SubModel, m: number): numbe
   return tot > 0 ? size * (1 - myCellShare(s, md.body)) * md.a ** e / tot * brandDef(sub.kind as BrandKind).vol * fx(sub, m, 'vol') * ((md.awardUntil ?? -1) > m ? 1 + config.rivalry.awards.salesBoost : 1) * luxVol(s, sub, md, m) : 0; // 3.5.0 수상 판매 보너스, 5.7.0 고급 브랜드
 }
 /** 추정 방식 모델 하나의 월 개발비 */
-export const subModelDev = (s: CarState, sub: Subsidiary, md: Pick<SubModel, 'body' | 'plat'>, m: number): number => basePriceOf(s, md.body) * S.dev * fx(sub, m, 'dev') * S.shareFx[sub.share].dev * platDev(md.plat);
+export const subModelDev = (s: CarState, sub: Subsidiary, md: Pick<SubModel, 'body' | 'plat'>, m: number): number => basePriceOf(s, md.body) * S.dev * fx(sub, m, 'dev') * S.shareFx[sub.share].dev * platDev(md.plat, sub);
 /** 월 생산 한도(대) */
 export const subCapacity = (sub: Subsidiary): number => Math.floor(sub.capital / S.capPerCar);
 /** 모델 수 상한(자본, 맡은 차급 수 이내) */
@@ -161,6 +164,8 @@ function pickBody(s: CarState, sub: Subsidiary, m: number): string | null {
 /** 모델 이름: 자료 목록을 시드 해시로 섞어 본사 차종·다른 자회사 모델과 겹치지 않는 첫 이름 */
 export function newModelName(s: CarState, sub: Subsidiary, body: string): string {
   const used = new Set([...s.nameplates.map((n) => n.name), ...(s.subs ?? []).flatMap((x) => [...x.models.map((md) => md.name), ...(x.orders ?? []).flatMap((o) => (o.name ? [o.name] : []))])]);
+  const N = config.lux.naming, an = `${N.letter[body] ?? 'M'}${N.num[body] ?? 5}`; // 5.7.5 이름 규칙 글자 + 숫자(겹치면 끝에 0을 붙인다)
+  if (sub.lux?.naming === 'alnum') for (const nm of [an, `${an}0`, `${an}00`]) if (!used.has(nm)) return nm;
   const order = SUB_DATA.models.map((nm, i) => [hash01(s.seed, 32, sub.id, i), nm] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   return order.find((nm) => !used.has(nm)) ?? `${sub.name} ${bodyById(body).name}`;
 }
@@ -203,7 +208,7 @@ export function autoSpec(s: CarState, sub: Subsidiary, body: string, character: 
 }
 /** 개발비(가상 팀으로 본사 신차와 같은 계산 × 공유 범위 개발비 배수)와 개발 개월(설계 + 최소 시험) */
 export const planCost = (s: CarState, sub: Subsidiary, spec: ProjectSpec, plat?: 'own' | 'hq'): { cost: number; months: number } =>
-  ({ cost: planPreview(s, spec, subTeam(s, sub)).cost * S.planCost * S.shareFx[sub.share].dev * platDev(plat), months: Math.ceil((spec.designWeeks + config.dev.minTestWeeks) / WPM) });
+  ({ cost: planPreview(s, spec, subTeam(s, sub)).cost * S.planCost * S.shareFx[sub.share].dev * platDev(plat, sub), months: Math.max(1, Math.ceil((spec.designWeeks + config.dev.minTestWeeks) / WPM) - platMonths(sub, plat)) }); // 5.7.5 개발 센터
 /** 배지 개발비·개월: 원본 세대 개발비 × costShare, 원본 개발 기간 × timeShare */
 export const badgeCost = (g: Generation): { cost: number; months: number } =>
   ({ cost: g.devCost * S.badge.costShare, months: Math.max(1, Math.ceil(Math.ceil(((g.plan?.designWeeks ?? config.dev.designWeeks[1]) + config.dev.minTestWeeks) / WPM) * S.badge.timeShare)) });
@@ -221,7 +226,7 @@ function buildCar(s: CarState, sub: Subsidiary, spec: ProjectSpec, how: SubCar['
 export function subPlanPreview(s: CarState, sub: Subsidiary, spec: ProjectSpec, plat?: 'own' | 'hq') {
   const team = subTeam(s, sub), pv = planPreview(s, spec, team), y = yearOf(s.week);
   const bp = carBasePrice(s, { ...spec, options: withRequired(s, specOpts(spec)) }) * brandDef(sub.kind as BrandKind).price;
-  const reviews = criticScores(pv.stats, y, bp, bp, 0, () => 0, diffOf(s).manyDefects), { cost, months } = planCost(s, sub, spec, plat);
+  const add = luxCriticAdd(sub, plat), reviews = criticScores(pv.stats, y, bp, bp, 0, () => 0, diffOf(s).manyDefects).map((r) => Math.min(10, r + add)), { cost, months } = planCost(s, sub, spec, plat); // 5.7.5 전용 조직
   const K = brandDef(sub.kind as BrandKind), seg = K.segments.includes(spec.segment) ? null : `${K.name}${josa(K.name, '이/가')} 맡을 수 있는 고객층은 ${K.segments.map((x) => segmentById(x).name).join('·')}입니다.`;
   return { stats: pv.stats, grades: pv.grades, avg: pv.avg, reviews, critic: r1(mean(reviews)), cost, months, team: team[0].ability, teamSize: team.length, price: bp,
     error: slotError(s, sub, spec.body) ?? seg ?? specError(s, spec) ?? shareTechError(s, sub, spec), fundError: fundError(sub, cost) };
@@ -237,6 +242,8 @@ function badgeCar(s: CarState, g: Generation): SubCar {
 function putCar(s: CarState, ev: GameEvent[], sub: Subsidiary, body: string, car: SubCar, name: string | undefined, m: number, plat?: 'own' | 'hq'): void {
   const old = sub.models.find((x) => x.body === body), n = old ? old.n + 1 : 0;
   const md: SubModel = old ?? { body, name: '', n: 0, start: m, cycle: 0, base: 0, a: 0, sold: 0, keep: true };
+  const add = car.how === 'badge' ? 0 : luxCriticAdd(sub, plat); // 5.7.5 전용 조직: 평론가 4명 모두에 더한다
+  if (add) { car.reviews = car.reviews.map((r) => Math.min(10, r + add)); car.critic = r1(mean(car.reviews)); }
   Object.assign(md, { n, start: m, cycle: cycleOf(s, sub, body, n), base: carBase(sub, car.critic, m), car, name: name || old?.name || newModelName(s, sub, body) });
   if (car.spec.powertrain === EV) md.ev = true; else delete md.ev;
   if (plat === 'own' && car.how !== 'badge') md.plat = 'own'; else delete md.plat; // 5.7.0 플랫폼(배지는 본사 플랫폼)
@@ -295,8 +302,8 @@ export function subsMonthStart(s: CarState, ev: GameEvent[], m: number): void {
         continue;
       }
       const n = md.n + 1;
-      Object.assign(md, { n, start: m, cycle: cycleOf(s, sub, md.body, n), base: newBase(s, sub, md.body, n, m) });
       if (md.platNext) { if (md.platNext === 'own') md.plat = 'own'; else delete md.plat; delete md.platNext; } // 5.7.0 다음 세대 플랫폼
+      Object.assign(md, { n, start: m, cycle: cycleOf(s, sub, md.body, n), base: newBase(s, sub, md.body, n, m, md.plat) });
       if (evNext(s, sub, m, md)) md.ev = true; else if (sub.strategy !== 'ev') delete md.ev;
       launchModel(s, ev, sub, md, false);
     }
@@ -308,8 +315,15 @@ export function subsMonthStart(s: CarState, ev: GameEvent[], m: number): void {
         launchModel(s, ev, sub, md, true);
       }
     }
+    if (sub.lux && !sub.lux.prod) luxProd(s, ev, sub, m); // 5.7.5 위임: 특별판·연식 변경
     for (const md of sub.models) md.a = effA(sub, md, m);
   }
+}
+/** 5.7.5 위임된 특별판·연식 변경: 간격이 되면 기함에 특별판, 세대 나이가 주기의 year.at이면 연식 변경(자본이 있을 때) */
+function luxProd(s: CarState, ev: GameEvent[], sub: Subsidiary, m: number): void {
+  const f = flagModel(sub), Y = config.lux.year;
+  if (f && !specialError(sub, f, m)) startSpecial(s, sub, f, m, subPrice(s, sub, f), subUnitCost(s, sub, f), (t) => news(s, ev, sub, t));
+  for (const md of sub.models) { const k = md.myN ?? 0; if (k < Y.max && m - md.start >= md.cycle * Y.at[k] && !yearError(s, sub, md, subFunds(sub))) doYear(s, sub, md); }
 }
 // ---------- 5.5.0 자회사 해외 판매(본사가 진출한 권역, 본사 판매 법인을 함께 쓴다) ----------
 const WS = config.world.sub;
@@ -340,7 +354,7 @@ const subRegionUnit = (s: CarState, sub: Subsidiary, md: SubModel, rid: string, 
   return { price: subPrice(s, sub, md) * regionById(rid).priceMult * fxNow(s, rid, m), uc, land: uc * tariffNow(s, rid, md.body, m) + regionById(rid).ship };
 };
 /** 브랜드 자회사 한 달 판매·매출·원가(개발비 포함, 유지비·사장 월급 제외). 월 결산과 3.5.0 인수 창 예상 실적이 같이 쓴다. 5.5.0 해외 판매(abroad)는 생산 한도를 국내와 나눠 쓴다 */
-export function brandMonth(s: CarState, sub: Subsidiary, m: number): { each: number[]; sold: number; demand: number; revenue: number; cost: number; abroad: Record<string, { sold: number; revenue: number; profit: number }>; backlog: number } {
+export function brandMonth(s: CarState, sub: Subsidiary, m: number): { each: number[]; sold: number; demand: number; revenue: number; cost: number; abroad: Record<string, { sold: number; revenue: number; profit: number }>; backlog: number; mkt: number } {
   const d = sub.models.map((md) => subDemand(s, sub, md, m)), rows: { i: number; rid: string; d: number; price: number; uc: number; land: number }[] = [];
   for (const r of [...openRegions(s)].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const mode = subRegionMode(sub, r.id); if (mode === false) continue;
@@ -350,9 +364,9 @@ export function brandMonth(s: CarState, sub: Subsidiary, m: number): { each: num
     for (const x of one) { x.d *= k; rows.push(x); }
   }
   // 5.7.0 고급 브랜드 생산 상한: 상한에 막힌 주문은 대기로 남고(달마다 leave만큼 떠난다) 다음 달 수요에 더해진다(모델·권역에 수요 비율대로)
-  const capM = (capYear(sub) ?? Infinity) / config.time.monthsPerYear, B0 = sub.lux ? sub.lux.backlog * (1 - config.lux.leave) : 0;
+  const capM = (capYear(sub) ?? Infinity) / config.time.monthsPerYear, B0 = sub.lux ? sub.lux.backlog * (1 - luxLeave(sub)) : 0; // 5.7.5 오너 행사가 이탈을 줄인다
   const tot0 = d.reduce((a, x) => a + x, 0) + rows.reduce((a, x) => a + x.d, 0), tot = tot0 + B0, u = tot0 > 0 ? tot / tot0 : 1, cap = Math.min(subCapacity(sub), capM), k = (tot > cap ? cap / tot : 1) * u;
-  const out = { each: [] as number[], sold: 0, demand: 0, revenue: 0, cost: 0, abroad: {} as Record<string, { sold: number; revenue: number; profit: number }>, backlog: 0 };
+  const out = { each: [] as number[], sold: 0, demand: 0, revenue: 0, cost: 0, abroad: {} as Record<string, { sold: number; revenue: number; profit: number }>, backlog: 0, mkt: 0 };
   sub.models.forEach((md, i) => {
     const n = Math.floor(d[i] * k);
     out.each.push(n); out.sold += n; out.demand += d[i];
@@ -365,6 +379,7 @@ export function brandMonth(s: CarState, sub: Subsidiary, m: number): { each: num
     out.sold += n; out.demand += x.d; out.revenue += n * x.price; out.cost += n * (x.uc + x.land);
   }
   if (capM <= subCapacity(sub)) out.backlog = Math.max(0, tot - out.sold); // 생산 한도에 막힌 몫은 예전처럼 잃는다
+  out.mkt = out.revenue * mktRate(sub); out.cost += out.mkt; // 5.7.5 브랜드 마케팅(매출 비례)
   return out;
 }
 /** 브랜드 자회사 월 유지비(쓰는 설비만큼) + 사장 월급 */
@@ -396,6 +411,11 @@ export function subsSettle(s: CarState, ev: GameEvent[], m: number, hq: { revenu
       sub.models.forEach((md, i) => { md.sold = b.each[i]; });
       if (Object.keys(b.abroad).length) sub.abroad = b.abroad; else delete sub.abroad; // 5.5.0
       ({ sold, demand, revenue, cost } = b);
+      if (sub.lux) { // 5.7.5 특별판 판매, 마케팅·전용 조직 지출
+        const sp = specialMonth(sub, m), up = orgUpkeep(sub);
+        sold += sp.n; revenue += sp.revenue; cost += sp.cost + up;
+        sub.lux.spent.mkt += b.mkt; sub.lux.spent.org += up;
+      }
     } else {
       const B = sub.kind === 'parts' ? S.parts.margin : S.finance.financed * S.finance.spread;
       revenue = (sub.kind === 'parts' ? hq.cogs : hq.revenue) * B * bizScale(sub) * S.bizFx[sub.strategy].margin;
@@ -596,7 +616,7 @@ export function subCommand(c: SubCtx, cmd: Command, ev: GameEvent[]): CommandRes
     case 'sellSubsidiary': {
       const sub = subOf(s, cmd.subId); if (typeof sub === 'string') return fail(sub);
       const price = sellPrice(sub);
-      c.spend(-price); releasePresident(s, sub);
+      c.spend(-price); releasePresident(s, sub); releaseChief(s, sub); // 5.7.5 수석 디자이너도 본사로
       s.subs = s.subs!.filter((x) => x !== sub);
       // 3.6.0 인수 브랜드를 팔면 그 회사는 경쟁사로 돌아온다(인수됨 표시 해제). 라인업은 인수 뒤에도 s.rivals에서 이어 온 그 회사 것 그대로
       const back = sub.from && s.rivalry?.out.includes(sub.from) ? s.rivals.find((r) => r.id === sub.from) : undefined;
@@ -692,6 +712,32 @@ export function subCommand(c: SubCtx, cmd: Command, ev: GameEvent[]): CommandRes
       const sub = subOf(s, cmd.subId); if (typeof sub === 'string') return fail(sub);
       return luxPlatformCommand(sub, cmd.body, cmd.platform);
     }
+    case 'setLuxRung': { // 5.7.5
+      const sub = subOf(s, cmd.subId); if (typeof sub === 'string') return fail(sub);
+      return luxRungCommand(sub, cmd.body, cmd.rung);
+    }
+    case 'luxOrg': {
+      const sub = subOf(s, cmd.subId); if (typeof sub === 'string') return fail(sub);
+      return luxOrgCommand(s, sub, cmd.org, c.spend, (t) => news(s, ev, sub, t));
+    }
+    case 'luxChief': {
+      const sub = subOf(s, cmd.subId); if (typeof sub === 'string') return fail(sub);
+      return luxChiefCommand(s, sub, cmd.staffId);
+    }
+    case 'luxSpecial': {
+      const sub = subOf(s, cmd.subId); if (typeof sub === 'string') return fail(sub);
+      const md = sub.models.find((x) => x.body === cmd.body); if (!md) return fail('그 차급에 모델이 없습니다.');
+      const e = specialError(sub, md, m); if (e) return fail(e);
+      startSpecial(s, sub, md, m, subPrice(s, sub, md), subUnitCost(s, sub, md), (t) => news(s, ev, sub, t));
+      return { ok: true, events: ev };
+    }
+    case 'luxYear': {
+      const sub = subOf(s, cmd.subId); if (typeof sub === 'string') return fail(sub);
+      const md = sub.models.find((x) => x.body === cmd.body); if (!md) return fail('그 차급에 모델이 없습니다.');
+      const e = yearError(s, sub, md, subFunds(sub)); if (e) return fail(e);
+      doYear(s, sub, md); md.a = effA(sub, md, m);
+      return OK;
+    }
     default: return null;
   }
 }
@@ -742,9 +788,9 @@ function addOrder(s: CarState, sub: Subsidiary, o: { body: string; how: SubCar['
 const SHAPE = SUB_DATA.shape as Record<BrandKind, Stats>;
 /** 자회사 모델 한 대의 겉으로 보이는 값(경쟁 모델 RivalModelView와 같은 이름의 값 + 내 자회사 표시) */
 export interface SubModelView { own: true; subId: number; company: string; color: string; body: string; bodyName: string; name: string; n: number; number: number; start: number; year: number; critic: number; grades: Stats; price: number; unitCost: number; share: number; sold: number; ev: boolean; keep: boolean; seed: number;
-  how: SubCar['how'] | null; powertrain: string; tier: number; segment: string; chassisSeed: number; faceSeed: number; pricePct: number | null; stdPrice: number; fromName: string | null; reviews: number[] | null; cycleLeft: number; awards: string[]; awardLeft: number } // awards·awardLeft(3.6.0): 수상 이력, 수상 판매 보너스 남은 개월. 3.1.0 실제 사양(how null = 추정 방식), 직접 정한 가격(%), 브랜드 기준 가격, 배지 원본 이름, 다음 세대교체까지 개월
+  how: SubCar['how'] | null; powertrain: string; tier: number; segment: string; chassisSeed: number; faceSeed: number; pricePct: number | null; stdPrice: number; fromName: string | null; reviews: number[] | null; cycleLeft: number; awards: string[]; awardLeft: number; paint: string; face: { lamp: string; grille: string } | null } // awards·awardLeft(3.6.0): 수상 이력, 수상 판매 보너스 남은 개월. 3.1.0 실제 사양(how null = 추정 방식), 직접 정한 가격(%), 브랜드 기준 가격, 배지 원본 이름, 다음 세대교체까지 개월
 export function subModelView(s: CarState, sub: Subsidiary, md: SubModel): SubModelView {
-  const m = monthOf(s.week), V = config.rivals.view, c0 = criticOf(md), now = c0 - (1 - rivalA(md, m) / (md.base * (1 + config.rivals.fresh))) * V.criticPer;
+  const m = monthOf(s.week), V = config.rivals.view, c0 = criticOf(md), now = c0 - (1 - rivalA(aged(md), m) / (md.base * (1 + config.rivals.fresh))) * V.criticPer;
   const c = md.car, grades = c ? Object.fromEntries(STATS.map((k) => [k, r1(grade(c.stats[k], yearOf(s.week)))])) as Stats
     : Object.fromEntries(STATS.map((k, i) => [k, r1(clamp(now + (sub.from ? RIVALS.find((r) => r.id === sub.from)!.shape : SHAPE[sub.kind as BrandKind])[k] + (hash01(s.seed, 33, sub.id, bodyKey(md.body), md.n, i) * 2 - 1) * V.statJitter, 0, 10))])) as Stats;
   const size = cellMonthly(md.body, monthTime(m)), seed = Math.floor(hash01(s.seed, 34, sub.id, bodyKey(md.body), md.n) * 2 ** 31), std = carBase0(s, md) * brandDef(sub.kind as BrandKind).price * bandMult(md);
@@ -752,7 +798,8 @@ export function subModelView(s: CarState, sub: Subsidiary, md: SubModel): SubMod
   return { own: true, subId: sub.id, company: sub.name, color: sub.color, body: md.body, bodyName: bodyById(md.body).name, name: md.name, n: md.n, number: md.n + 1, start: md.start, year: yearOfMonth(md.start), critic: c0, grades,
     price: Math.round(subPrice(s, sub, md) / 10) * 10, unitCost: Math.round(subUnitCost(s, sub, md)), share: size > 0 ? Math.min(1, md.sold / size) : 0, sold: md.sold, ev: !!md.ev, keep: !!md.keep, seed,
     how: c?.how ?? null, powertrain: ptOf(md), tier: c?.spec.tier ?? 2, segment: c?.spec.segment ?? sub.segment ?? brandDef(sub.kind as BrandKind).segment, chassisSeed: c?.chassisSeed ?? seed, faceSeed: c?.faceSeed ?? seed >>> 3,
-    pricePct: md.price === undefined ? null : Math.round(md.price * 100), stdPrice: Math.round(std / 10) * 10, fromName: from, reviews: c ? [...c.reviews] : null, cycleLeft: Math.max(0, md.start + md.cycle - m), awards: [...(md.awards ?? [])], awardLeft: Math.max(0, (md.awardUntil ?? -1) - m) };
+    pricePct: md.price === undefined ? null : Math.round(md.price * 100), stdPrice: Math.round(std / 10) * 10, fromName: from, reviews: c ? [...c.reviews] : null, cycleLeft: Math.max(0, md.start + md.cycle - m), awards: [...(md.awards ?? [])], awardLeft: Math.max(0, (md.awardUntil ?? -1) - m),
+    paint: md.dl?.color ?? sub.color, face: md.dl ? { lamp: md.dl.lamp, grille: md.dl.grille } : null }; // 5.7.5 디자인 언어로 나온 모델은 그 얼굴·색
 }
 /** 한 차급의 내 자회사 모델(비교 화면·경쟁 모델 목록 옆에, own: true로 구분) */
 export const subModelsIn = (s: CarState, body: string): SubModelView[] => (s.subs ?? []).flatMap((sub) => sub.models.filter((md) => md.body === body).map((md) => subModelView(s, sub, md)));

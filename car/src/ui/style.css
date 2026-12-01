@@ -1425,3 +1425,18 @@ label.chk.w-auto input,label.chk.e-train input{width:22px;height:22px;flex:none}
 .lux-hist li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;font-size:13px;padding:4px 0;border-bottom:1px solid var(--line)}
 .lux-hist small{color:var(--ink3)}.lux-hist b{color:var(--accent2)}
 .plan-plat{margin-bottom:6px}
+/* 5.7.5 고급 브랜드 운영 2부: 안쪽 구역 줄·디자인 언어·라인업 사다리·특별판·마케팅·전용 조직 */
+.lux-tabs{margin:0}.lux-tabs button[aria-selected="true"]{background:#0b1f3a;color:#fff}.lux-tabs button[aria-selected="true"] small{color:#ffe08f}
+.opts.lux-lopts{grid-template-columns:repeat(auto-fill,minmax(min(100%,118px),1fr))}.lux-lopts .opt{min-height:48px}
+.lux-sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,112px),1fr));gap:6px}
+.lux-sw button{display:flex;align-items:center;gap:8px;min-height:44px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 8px;font-size:12.5px;font-weight:700;color:var(--ink2);text-align:left}
+.lux-sw button i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px #0002}
+.lux-sw button[aria-pressed="true"]{border-color:#0b1f3a;box-shadow:0 0 0 2px #ffc94a}
+.lux-pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.lux-pics figure{margin:0;background:#f5f7fa;border-radius:12px;padding:6px;text-align:center}.lux-pics img,.lux-pics svg{max-width:100%;height:auto;display:block;margin:0 auto}
+.lux-pics figcaption{font-size:12px;color:var(--ink3);margin-top:2px}
+.lux-rseg,.lux-nseg,.lux-mseg{margin:0}.lux-mseg{grid-auto-flow:row;grid-template-columns:repeat(5,minmax(0,1fr))}
+.lux-prow{grid-template-columns:minmax(0,1fr)}.lux-pbtn{gap:6px;flex-wrap:wrap}.lux-pbtn .btn{flex:1 1 150px;min-height:44px}.lux-why{display:block;font-size:12px}
+.lux-mk{border-bottom:1px solid var(--line);padding:8px 0}.lux-mk:last-of-type{border-bottom:0}
+.lux-ob{display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line);padding:8px 0}.lux-ob .btn{min-height:44px}
+@media (max-width:560px){.lux-mseg{grid-template-columns:repeat(3,minmax(0,1fr))}}

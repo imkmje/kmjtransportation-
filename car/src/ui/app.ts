@@ -11,7 +11,7 @@ import { STATS, type Challenge, type StartCondition, type ExecRole, type Battery
 type LuxView = Q.LuxView;
 import { Stage } from '../render/stage';
 import { silhouetteSvg } from '../render/silhouette';
-import { describeLook } from '../render/variant';
+import { GRILLE, LAMP, describeLook } from '../render/variant';
 import type { CarLook } from '../render/look';
 import { createOffice, type Office, type OfficeEvent, type OfficeView } from './office/office';
 import * as LP from './lookpick';
@@ -2663,9 +2663,10 @@ export function startApp(): void {
   let subSel: number | null = null, subPick: '' | 'pres' | 'add' = '', foundKind: SubKind = 'premium', foundColor = '';
   let subView: number | null = null, subCar = '', garageSub: { id: number; body: string } | null = null, ordSet: { id: number; body: string; character: SubCharacter; band: PriceBand; plat: 'own' | 'hq' } | null = null, planPlat: 'own' | 'hq' = 'hq', tgtKind: 'sold' | 'profit' = 'sold'; // 3.1.0 운영 전환(UI 상태, 저장하지 않음)
   const SUBS = config.subs;
+  let luxTab: 'over' | 'prod' | 'org' = 'over'; // 5.7.5 고급 브랜드 전용 화면 안쪽 구역(UI 상태)
   const subMark = (name: string, color: string, z = 40) => `<span class="sub-mark" style="--c:${color};width:${z}px;height:${z}px${/^#[0-9a-f]{6}$/i.test(color) && 1.05 / (lumOf(hexRgb(color)) + 0.05) < 4.5 ? ';color:#14171c' : ''}" aria-hidden="true">${esc([...name][0] ?? '')}</span>`; // 3.1.1 밝은 로고 색(보급형 기본 주황 등)은 흰 글자 대비가 모자라 어두운 글자로
   /** 자회사 모델 썸네일: 경쟁 모델과 같은 방식, 색은 자회사 로고 색 */
-  const subLook = (v: Q.SubModelView): CarLook => lookOf({ body: v.body, powertrain: v.powertrain, tier: v.tier, color: v.color, wheels: 1, year: v.year, chassisSeed: v.chassisSeed, faceSeed: v.faceSeed }); // 3.1.0 실제 사양이 있으면 그 동력·등급·모양
+  const subLook = (v: Q.SubModelView): CarLook => lookOf({ body: v.body, powertrain: v.powertrain, tier: v.tier, color: v.paint, wheels: 1, year: v.year, chassisSeed: v.chassisSeed, faceSeed: v.faceSeed, face: v.face }); // 3.1.0 실제 사양이 있으면 그 동력·등급·모양. 5.7.5 디자인 언어로 나온 모델은 그 얼굴·색
   function subTab(): string {
     const s = game!.state, info = Q.subsInfo(s);
     if (subSel !== null && !s.subs?.some((x) => x.id === subSel)) subSel = null;
@@ -2712,6 +2713,52 @@ export function startApp(): void {
   const luxBtn = (d: Q.SubDetail, k: string, v: string, label: string, on: boolean, sub = '', dis = false) => `<button data-act="luxSet" data-id="${d.id}" data-k="${k}" data-v="${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${label}${sub ? `<small>${sub}</small>` : ''}</button>`;
   const deleg = (on: boolean, what: string) => on ? `<span class="lux-dele">위임 · 사장이 정함${what ? `: ${esc(what)}` : ''}</span>` : '<span class="lux-dele own">직접 정함</span>';
   const sgn = (v: number) => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : '0');
+  /** 배수를 '+6%'·'−3%'·'그대로'로 */
+  const pctFx = (v: number) => (Math.abs(v - 1) < 1e-9 ? '그대로' : `${v > 1 ? '+' : '−'}${Math.round(Math.abs(v - 1) * 100)}%`);
+  /** 5.7.5 디자인 언어: 전조등·그릴·대표 색, 기함을 지금 얼굴과 새 얼굴로 나란히 */
+  function luxLookCard(d: Q.SubDetail): string {
+    const x = d.lux!, L5 = LX.look, l = x.look, flagV = d.models.find((m) => m.body === x.flag?.body) ?? d.models[0];
+    const pick = (k: 'lamp' | 'grille', list: readonly string[], names: Record<string, string>) => `<div class="opts lux-lopts">${list.map((v) => `<button class="opt" data-act="luxLook" data-id="${d.id}" data-k="${k}" data-v="${v}" aria-pressed="${!x.lookAuto && l[k] === v}"><b>${esc(names[v] ?? v)}</b>${x.lookAuto && l[k] === v ? '<small>사장이 고른 것</small>' : ''}</button>`).join('')}</div>`;
+    const sw = `<div class="lux-sw">${[['로고 색', d.color] as [string, string], ...L5.colors].map(([n, c]) => `<button data-act="luxLook" data-id="${d.id}" data-k="color" data-v="${c}" aria-pressed="${!x.lookAuto && l.color === c}" style="--c:${c}"><i aria-hidden="true"></i>${esc(n)}</button>`).join('')}</div>`;
+    const pics = flagV ? `<div class="lux-pics"><figure>${thumb(subLook(flagV), -1.25, 240, 150)}<figcaption>지금 「${esc(flagV.name)}」</figcaption></figure><figure>${thumb(lookOf({ body: flagV.body, powertrain: flagV.powertrain, tier: flagV.tier, color: l.color, wheels: 1, year: yearOf(game!.state.week), chassisSeed: flagV.chassisSeed, faceSeed: flagV.faceSeed, face: l }), -1.25, 240, 150)}<figcaption>다음 세대부터(이 얼굴)</figcaption></figure></div>` : '';
+    return `<div class="card lux-look"><h3>디자인 언어${ib('term:디자인 언어')} <small class="hint">같은 얼굴 ${x.famShare}%</small></h3><p class="lux-line">격 목표 +${x.lookPts} · 수요 +${(LX.look.vol * x.famShare).toFixed(1)}% ${deleg(x.lookAuto, `효과 ${Math.round(L5.auto * 100)}%`)}</p>${pics}
+      <p class="lbl">전조등</p>${pick('lamp', L5.lamps, LAMP)}<p class="lbl" style="margin-top:10px">그릴</p>${pick('grille', L5.grilles, GRILLE)}<p class="lbl" style="margin-top:10px">대표 색</p>${sw}
+      <div class="row" style="margin-top:10px"><button class="btn" data-act="luxSet" data-id="${d.id}" data-k="look" data-v="null" aria-pressed="${x.lookAuto}">위임(사장이 고른 얼굴, 로고 색)</button></div>
+      <p class="hint" style="margin-top:8px">모델별 얼굴: ${x.models.map((m) => `${esc(m.name)} ${Math.round(m.look * 100)}%`).join(' · ') || '없음'}</p>
+      <p class="note">정한 얼굴과 색은 새 모델과 다음 세대부터 씁니다. 같은 얼굴(전조등·그릴·색이 맞는 몫)의 비율이 높을수록 격 목표 최대 +${L5.pts}, 모든 모델 수요 최대 +${Math.round(L5.vol * 100)}%. 바꾸면 이미 나온 모델은 옛 얼굴이라 비율이 내려갔다가 세대교체마다 돌아옵니다. 전기차는 막힌 그릴로 그립니다.</p></div>`;
+  }
+  /** 5.7.5 특별판·연식 변경 */
+  function luxProdCard(d: Q.SubDetail): string {
+    const x = d.lux!, P = LX.special, Y = LX.year, sp = x.sp, held = !!sp || x.spNext > 0; // 브랜드 전체 이유(판매 중·간격)는 머리에 한 번만
+    const rows = x.models.map((m) => `<div class="lux-mrow lux-prow"><span><b>${esc(m.name)}</b><small>${m.age}개월째 · 주기 ${m.cycle}개월 · 연식 변경 ${m.myN}/${Y.max}${m.spN ? ' · 이 세대 특별판 냄' : ''}</small></span><div class="row lux-pbtn">
+      <button class="btn" data-act="luxSpecial" data-id="${d.id}" data-k="${m.body}" ${m.spErr ? 'disabled' : ''}>특별판 ${num(m.spUnits)}대</button><button class="btn" data-act="luxYear" data-id="${d.id}" data-k="${m.body}" ${m.yearErr ? 'disabled' : ''}>연식 변경 · ${money(m.yearCost)}</button></div>${(m.spErr && !held) || m.yearErr ? `<small class="hint lux-why">${esc([held ? null : m.spErr, m.yearErr].filter(Boolean).join(' '))}</small>` : ''}</div>`).join('');
+    return `<div class="card lux-prod"><h3>특별판과 연식 변경${ib('term:특별판')} <small class="hint">${sp ? '특별판 판매 중' : x.spNext ? `다음 특별판까지 ${x.spNext}개월` : '특별판을 낼 수 있습니다'}</small></h3>
+      <p class="lux-line">${sp ? `「${esc(sp.name)}」 ${num(sp.left)}/${num(sp.units)}대 남음 · 대당 ${money(Math.round(sp.price))}` : '판매 중인 특별판이 없습니다.'}</p>
+      <div class="seg">${luxBtn(d, 'prod', 'null', '위임', x.prod === null, '때가 되면 사장이 냄')}${luxBtn(d, 'prod', 'manual', '직접 지시', x.prod === 'manual', '누를 때만')}</div>
+      ${rows ? `<div class="lux-mrows">${rows}</div>` : '<p class="hint">모델이 없습니다.</p>'}
+      <p class="note">특별판: 지난달 판매 × 12의 ${Math.round(P.share * 100)}%(최소 ${P.min}대)를 기본형 값의 ${Math.round(P.price * 100)}%에 ${P.months}개월 동안 팝니다(생산 상한과 따로). 유산 +${P.her}. 세대마다 한 번, 브랜드 전체 ${P.gap}개월에 한 번. 연식 변경: 노후를 ${Y.months}개월 되돌립니다(세대마다 ${Y.max}번, 비용은 자회사 자본). 위임하면 사장이 기함에 특별판을, 세대 나이가 주기의 ${Y.at.map((v) => `${Math.round(v * 100)}%`).join('·')}일 때 연식 변경을 냅니다.</p></div>`;
+  }
+  /** 5.7.5 브랜드 마케팅 네 갈래 */
+  function luxMktCard(d: Q.SubDetail): string {
+    const x = d.lux!, M = LX.mkt, eff = (i: number, e: number) => [`출시 뒤 ${M.show.months}개월 수요 +${Math.round(M.show.vol * e * 100)}%`, `브랜드 평판 해마다 +${(M.spon.rep * e).toFixed(1)}`, `정체성 효과 ×${(1 + M.amb.mult * e).toFixed(2)}`, `수요 +${(M.owner.vol * e * 100).toFixed(1)}% · 주문 대기 이탈 −${Math.round(M.owner.leave * e * 100)}%`][i];
+    const rows = x.mkt.map((r, i) => `<div class="lux-mk"><p class="lux-line"><b>${esc(r.name)}</b> ${deleg(r.auto, M.steps[M.auto])}<br><small class="hint">지금 ${esc(eff(i, r.eff))}</small></p>
+      <div class="seg lux-mseg">${M.steps.map((n, k) => luxBtn(d, `mkt${i}`, String(k), n, !r.auto && r.level === k, k ? `매출의 ${(M.rate[k] * 100).toFixed(1)}%` : '0원')).join('')}${luxBtn(d, `mkt${i}`, 'null', '위임', r.auto, M.steps[M.auto])}</div></div>`).join('');
+    return `<div class="card lux-mkt"><h3>브랜드 마케팅${ib('term:브랜드 마케팅')}</h3><div class="kpis">${kpi('이번 달 어림', money(x.mktCost))}${kpi('지난달 브랜드 매출', money(x.revenue))}${kpi('누적 지출', money(Math.round(x.spent.mkt)))}</div>${rows}
+      <p class="note">예산은 브랜드 매출에 비례하고 자회사가 냅니다. 단계를 올릴수록 효과는 늘지만 늘어나는 몫은 줄어듭니다(효과 ${M.eff.slice(1).map((e) => `${Math.round(e * 100)}%`).join('·')}, 비용 ${M.rate.slice(1).map((r) => `${(r * 100).toFixed(1)}%`).join('·')}). 생산 상한에 막힌 브랜드는 수요가 늘어도 주문 대기만 늘어납니다.</p></div>`;
+  }
+  /** 5.7.5 전용 조직과 수석 디자이너 */
+  function luxOrgCard(d: Q.SubDetail): string {
+    const s = game!.state, x = d.lux!, O = LX.org;
+    const one = (k: 'studio' | 'center') => { const lv = x.org[k], cost = O.cost[lv], eff = k === 'studio' ? (lv ? `새 모델 평론 +${O.studio[lv - 1]}` : `1등급이면 평론 +${O.studio[0]}`) : (lv ? `전용 플랫폼 개발비 −${Math.round(O.center.dev[lv - 1] * 100)}% · 개발 ${O.center.months[lv - 1]}개월 단축 · 평론 +${O.center.critic[lv - 1]}` : `1등급이면 전용 플랫폼 개발비 −${Math.round(O.center.dev[0] * 100)}% · 평론 +${O.center.critic[0]}`);
+      return `<div class="lux-ob"><p class="lux-line"><b>${O.names[k]}</b> ${lv ? `${lv}등급` : '없음'}<br><small class="hint">${esc(eff)}${lv ? ` · 유지비 월 ${money(O.upkeep[lv - 1])}` : ''}</small></p>${lv < O.cost.length ? `<button class="btn${s.cash >= cost ? ' ink' : ''}" data-act="luxOrg" data-id="${d.id}" data-v="${k}" ${s.cash >= cost ? '' : 'disabled'}>${lv + 1}등급 세우기 · ${money(cost)}</button>${s.cash >= cost ? '' : '<small class="hint">본사 현금이 모자랍니다</small>'}` : '<small class="hint">가장 높은 등급입니다</small>'}</div>`; };
+    const ch = x.chief, des = s.staff.filter((y) => y.role === 'designer').sort((a, b) => b.ability - a.ability || a.id - b.id).slice(0, 6);
+    const chief = !x.org.studio ? '<p class="hint">디자인 스튜디오를 세우면 본사 디자이너 한 명을 수석 디자이너로 보낼 수 있습니다.</p>'
+      : ch ? `<p class="lux-line">「${esc(ch.name)}」 능력 ${ch.ability} · 평론 +${ch.add}</p><button class="btn" data-act="luxChief" data-id="${d.id}" data-v="null">본사로 되돌리기</button>`
+      : des.length ? `<div class="lux-mrows">${des.map((y) => `<div class="lux-mrow"><span><b>${esc(y.name)}</b><small>디자이너 · 능력 ${y.ability}${y.projectId !== null ? ' · 개발 중(빠집니다)' : ''}</small></span><button class="btn" data-act="luxChief" data-id="${d.id}" data-v="${y.id}">수석 디자이너로 보내기</button></div>`).join('')}</div>` : '<p class="hint">본사에 디자이너가 없습니다.</p>';
+    return `<div class="card lux-org"><h3>전용 조직${ib('term:전용 조직')}</h3><div class="kpis">${kpi('월 유지비', money(x.org.upkeep))}${kpi('평론 가산', `+${x.org.critic}`)}${kpi('누적 지출', money(Math.round(x.spent.org)))}</div>${one('studio')}${one('center')}
+      <p class="lbl" style="margin-top:12px">수석 디자이너${ib('term:수석 디자이너')}</p>${chief}
+      <p class="note">건설비는 본사 현금에서, 유지비와 수석 디자이너 월급은 자회사가 냅니다. 평론 가산은 새로 나오는 모델(배지 모델 제외)에 붙고, 전용 플랫폼 모델은 개발 센터 몫(지금 +${x.org.criticOwn})까지 받습니다. 보낸 디자이너는 본사 직원 목록과 개발에서 빠지고, 되돌리면 돌아옵니다. 전용 조직은 위임하지 않습니다(세우는 것은 본사 결정).</p></div>`;
+  }
   function luxBlock(d: Q.SubDetail): string {
     const x = d.lux!;
     const ladder = LX.tiers.map((n, i) => `<li class="${i === x.tier ? 'on' : i < x.tier ? 'past' : ''}"><b>${n}</b><small>점수 ${LX.pts[i]}${LX.her[i] ? ` · 유산 ${LX.her[i]}` : ''}</small></li>`).join('');
@@ -2723,7 +2770,7 @@ export function startApp(): void {
     const parts = `<table class="tbl lux-parts"><tr><th>목표 점수 구성</th><th class="r">점수</th></tr>${x.parts.map((p) => `<tr><td>${esc(p.label)}</td><td class="r ${p.value > 0 && p.key !== 'base' ? 'pos' : p.value < 0 ? 'neg' : ''}">${p.key === 'base' ? p.value : sgn(p.value)}</td></tr>`).join('')}<tr><td><b>목표</b></td><td class="r"><b>${x.target ?? '—'}</b></td></tr></table>`;
     const tier = `<div class="card lux-tier"><h3>브랜드 격${ib('term:브랜드 격')} <small class="hint">${esc(x.tierName)}</small></h3><ol class="lux-ladder">${ladder}</ol>
       <div class="kpis">${kpi('격 점수', `${x.pts}<span>/100</span>`)}${kpi('유산', String(x.her))}${kpi('격 상한', esc(x.platCapName), '', 'kpi-word')}</div>
-      <p class="hint" style="margin-top:8px">지금 격의 효과: 판매가 ×${x.effects.price.toFixed(2)}(수요는 그대로) · 수요 ×${x.effects.vol.toFixed(2)} · 본사 평판 해마다 +${x.effects.hqRep} · 가격 수준 상한 ${x.effects.priceMax}%</p>${next}${parts}
+      <p class="hint" style="margin-top:8px">지금 격의 효과: 값 ${pctFx(x.effects.price)} · 수요 ${pctFx(x.effects.vol)} · 본사 평판 해마다 +${x.effects.hqRep} · 가격 수준 상한 ${x.effects.priceMax}%</p>${next}${parts}
       <p class="note">격 점수는 달마다 목표 점수 쪽으로 조금씩 움직입니다. 격이 오를 때는 한 달에 한 단계, 내려갈 때는 점수가 문턱보다 ${LX.hold}점 넘게 낮아질 때만 한 단계씩 내려갑니다. 할인·많이 풀기·넓은 공유가 아니면 깎이는 것은 없습니다.</p></div>`;
     const dy = x.demandYear, pick = (r: number) => Math.max(100, Math.round(dy * r / 100) * 100), capTxt = (c: number | null) => (c === null || c >= LX.capMax ? '제한 없음' : `${num(c)}대`);
     const capBtns = dy > 0 ? [0.6, 0.75, 0.9].map((r) => luxBtn(d, 'cap', String(pick(r)), `수요의 ${Math.round(r * 100)}%`, !x.capAuto && x.cap !== null && Math.abs(x.cap / pick(r) - 1) < 0.03, `${num(pick(r))}대`)).join('') : '';
@@ -2737,21 +2784,31 @@ export function startApp(): void {
     const price = `<div class="card lux-price"><h3>가격과 할인${ib('term:할인 정책')}</h3><p class="lux-line">가격 수준 <b>${x.price}%</b> ${deleg(x.priceAuto, '')}</p>
       <div class="seg lux-pseg">${prices.map((p) => luxBtn(d, 'price', String(p), `${p}%`, !x.priceAuto && x.priceSet === p)).join('')}${luxBtn(d, 'price', 'null', '위임', x.priceAuto, '100%')}</div>
       <p class="lux-line">할인 정책 <b>${esc(LX.disc.names[x.disc])}</b> ${deleg(x.discAuto, '')}</p>
-      <div class="seg">${LX.disc.names.map((n, i) => luxBtn(d, 'disc', String(i), n, !x.discAuto && x.disc === i, `값 ×${LX.disc.price[i]} · 격 ${sgn(LX.disc.pts[i])}`)).join('')}${luxBtn(d, 'disc', 'null', '위임', x.discAuto, '할인 없음')}</div>
+      <div class="seg">${LX.disc.names.map((n, i) => luxBtn(d, 'disc', String(i), n, !x.discAuto && x.disc === i, i ? `값 ${pctFx(LX.disc.price[i])} · 격 목표 ${sgn(LX.disc.pts[i])}` : '값 그대로')).join('')}${luxBtn(d, 'disc', 'null', '위임', x.discAuto, '할인 없음')}</div>
       <p class="note">가격 수준은 브랜드 모든 차의 값에 곱하고 수요도 그만큼 움직입니다. 격이 높을수록 상한이 올라갑니다(지금 ${x.effects.priceMax}%). 할인은 판매를 늘리지만 격 목표 점수를 깎습니다.</p></div>`;
     const ident = `<div class="card lux-ident"><h3>브랜드 정체성${ib('term:브랜드 정체성')}</h3><p class="lux-line">지금 <b>${esc(x.identName ?? '없음')}</b> ${deleg(x.identAuto, x.identAuto ? `효과 ${Math.round(LX.ident.auto * 100)}%` : '')}${!x.identAuto && x.identMult < 1 ? ` <span class="lux-dele">효과 회복 중 ${Math.round(x.identMult * 100)}%</span>` : ''}</p>
       <div class="opts lux-iopts">${Q.LUX_IDENTS.map((k) => `<button class="opt" data-act="luxSet" data-id="${d.id}" data-k="ident" data-v="${k}" aria-pressed="${!x.identAuto && x.ident === k}"><b>${Q.IDENT_NAMES[k]}</b><small>${esc(Q.IDENT_DESC[k])}</small></button>`).join('')}<button class="opt" data-act="luxSet" data-id="${d.id}" data-k="ident" data-v="null" aria-pressed="${x.identAuto}"><b>위임</b><small>맞는 모델이 가장 많은 정체성(효과 ${Math.round(LX.ident.auto * 100)}%)</small></button></div>
-      <p class="hint" style="margin-top:8px">맞는 모델 ${x.fit.length}/${x.models.length}개: 수요 ×${LX.ident.vol}, 격 목표 최대 +${LX.ident.pts}. 맞지 않는 모델은 효과가 없을 뿐 깎이지 않습니다. 바꾸면 ${LX.ident.ramp}개월에 걸쳐 효과가 돌아옵니다.</p>
+      <p class="hint" style="margin-top:8px">맞는 모델 ${x.fit.length}/${x.models.length}개: 수요 ${pctFx(LX.ident.vol)}, 격 목표 최대 +${LX.ident.pts}(홍보대사가 키운다). 맞지 않는 모델은 효과가 없을 뿐 깎이지 않습니다. 바꾸면 ${LX.ident.ramp}개월에 걸쳐 효과가 돌아옵니다.</p>
       <label class="lbl" for="lux-slogan" style="margin-top:10px">슬로건(표시용)</label><div class="row lux-slogan"><input class="namein" id="lux-slogan" type="text" maxlength="${LX.sloganMax}" value="${esc(x.slogan)}" placeholder="예: 길 위의 응접실" autocomplete="off"><button class="btn" data-act="luxSlogan" data-id="${d.id}">저장</button></div>${x.slogan ? `<p class="lux-sl">“${esc(x.slogan)}”</p>` : ''}</div>`;
-    const f = x.flag, flag = `<div class="card lux-flag"><h3>기함${ib('term:기함')}</h3>${f ? `<p class="lux-line">「${esc(f.name)}」 · 평론 ${score(f.critic)} · 후광 ${f.halo}${f.bonus ? ` <i class="lux-badge">${f.bonus === 'opus' ? '수작' : '직속 전담팀'}</i>` : ''} ${deleg(f.auto, '평론이 가장 높은 모델')}</p>` : '<p class="hint">모델이 없습니다.</p>'}
-      <div class="opts lux-fopts">${x.models.map((m) => `<button class="opt" data-act="luxSet" data-id="${d.id}" data-k="flag" data-v="${m.body}" aria-pressed="${!!f && !f.auto && f.body === m.body}"><b>${esc(m.name)}</b><small>${esc(m.bodyName)} · 평론 ${score(m.critic)}</small></button>`).join('')}<button class="opt" data-act="luxSet" data-id="${d.id}" data-k="flag" data-v="null" aria-pressed="${!!f && f.auto}"><b>위임</b><small>평론이 가장 높은 모델</small></button></div>
-      <p class="hint" style="margin-top:8px">기함 평론이 ${LX.flag.from}에서 ${LX.flag.from + LX.flag.span}으로 갈수록 격 목표 최대 +${LX.flag.max}, 다른 모델 수요 최대 +${Math.round(LX.flag.vol * 100)}%. 본사 직속 전담팀이 만든 차를 배지로 내면 ×${LX.flag.elite}, 수작이면 ×${LX.flag.opus}.</p></div>`;
+    const f = x.flag, RN = LX.ladder.names, NM = LX.naming;
+    const rungBtns = (m: LuxView['models'][number]) => `<div class="seg lux-rseg">${RN.map((n, i) => `<button data-act="luxRung" data-id="${d.id}" data-k="${m.body}" data-v="${i}" aria-pressed="${m.rung === i}">${n}${m.rung === i && m.rungAuto ? '<small>위임</small>' : ''}</button>`).join('')}</div>`;
+    const example = `${NM.letter[x.models.find((m) => m.rung === 2)?.body ?? 'sedanL'] ?? 'S'}${NM.num[x.models.find((m) => m.rung === 2)?.body ?? 'sedanL'] ?? 7}`;
+    const flag = `<div class="card lux-flag lux-lad"><h3>라인업 사다리${ib('term:라인업 사다리')} <small class="hint">${x.ladderFull ? '세 자리가 모두 찼습니다' : '빈 자리가 있습니다'}</small></h3>
+      ${f ? `<p class="lux-line">기함 「${esc(f.name)}」 · 평론 ${score(f.critic)} · 후광 ${f.halo}${f.bonus ? ` <i class="lux-badge">${f.bonus === 'opus' ? '수작' : '직속 전담팀'}</i>` : ''} ${deleg(f.auto, '평론이 가장 높은 모델')}${ib('term:기함')}</p>` : '<p class="hint">모델이 없습니다.</p>'}
+      ${x.models.length ? `<div class="lux-mrows">${x.models.map((m) => `<div class="lux-mrow"><span><b>${esc(m.name)}</b><small>${esc(m.bodyName)} · 평론 ${score(m.critic)} · 지난달 ${num(m.sold)}대</small></span>${rungBtns(m)}</div>`).join('')}</div>` : ''}
+      <div class="row" style="margin-top:8px"><button class="btn" data-act="luxSet" data-id="${d.id}" data-k="ladder" data-v="null">라인업 자리 모두 위임</button></div>
+      <p class="hint" style="margin-top:8px">세 자리가 모두 차면 입문 수요 +${Math.round(LX.ladder.entry * 100)}%, 주력 수요 +${Math.round(LX.ladder.core * 100)}%, 격 목표 +${LX.ladder.pts}(입문 차를 산 고객이 주력으로 올라갑니다). 기함급은 브랜드에 한 대, 기함 평론이 ${LX.flag.from}에서 ${LX.flag.from + LX.flag.span}으로 갈수록 격 목표 최대 +${LX.flag.max}, 다른 모델 수요 최대 +${Math.round(LX.flag.vol * 100)}%. 위임하면 평론이 가장 높은 모델이 기함급, 값이 가장 싼 차급이 입문입니다.</p>
+      <p class="lbl" style="margin-top:12px">이름 규칙${ib('term:이름 규칙')} ${deleg(x.naming === null, '고유 이름')}</p>
+      <div class="seg lux-nseg">${luxBtn(d, 'naming', 'alnum', NM.names.alnum, x.naming === 'alnum', `예: ${example}`)}${luxBtn(d, 'naming', 'word', NM.names.word, x.naming === 'word', '자료 목록에서')}${luxBtn(d, 'naming', 'null', '위임', x.naming === null, '고유 이름')}</div>
+      <p class="note">이름 규칙은 새 모델 이름의 제안에만 씁니다. 신차 기획·제작 지시에서 고칠 수 있고, 이미 있는 이름은 바꾸지 않습니다.</p></div>`;
     const plat = (m: LuxView['models'][number]) => { const nx = m.platNext ?? m.plat; return `<div class="seg lux-plat">${m.badge ? '<button disabled>본사 공유<small>배지 모델</small></button>' : (['hq', 'own'] as const).map((p) => `<button data-act="luxPlat" data-id="${d.id}" data-k="${m.body}" data-v="${p}" aria-pressed="${nx === p}">${p === 'hq' ? '본사 공유' : '브랜드 전용'}${m.platNext && nx === p ? '<small>다음 세대부터</small>' : ''}</button>`).join('')}</div>`; };
     const models = `<div class="card lux-models"><h3>모델과 플랫폼${ib('term:브랜드 플랫폼')} <small class="hint">전용 ${x.models.filter((m) => m.plat === 'own').length}/${x.models.length}</small></h3>${x.models.length ? `<div class="lux-mrows">${x.models.map((m) => `<div class="lux-mrow"><span><b>${esc(m.name)}</b><small>${esc(m.bodyName)} · 평론 ${score(m.critic)} · 지금 ${m.plat === 'own' ? '브랜드 전용' : '본사 공유'}${m.flag ? ' · 기함' : ''}${m.fit ? ' · 정체성 맞음' : ''}</small></span>${plat(m)}</div>`).join('')}</div>` : '<p class="hint">아직 모델이 없습니다.</p>'}
       <p class="note">브랜드 전용 플랫폼은 개발비 ×${LX.plat.dev}, 대당 원가 ×${LX.plat.cost}이고, 모델 절반 이상이 전용이면 격 상한이 한 단계 오릅니다(공유 범위 넓게면 고급까지, 그 밖은 최고급까지). 바꾼 플랫폼은 다음 세대부터 씁니다. 신차 기획·제작 지시 때도 고를 수 있습니다.</p></div>`;
     const her = `<div class="card lux-her"><h3>브랜드 유산${ib('term:브랜드 유산')} <small class="hint">${x.her}점</small></h3>${x.hist.length ? `<ol class="lux-hist">${x.hist.map((h) => `<li><small>${h.year}</small><span>${esc(h.text)}</span><b>+${h.pts}</b></li>`).join('')}</ol>` : '<p class="hint">아직 쌓인 유산이 없습니다.</p>'}
       <p class="note">수상 +${LX.heritage.award}, 본사 모터스포츠 우승 +${LX.heritage.motor}, 수작(평론 ${LX.heritage.opusCritic} 이상·수작 배지) +${LX.heritage.opus}, ${LX.heritage.longGen}세대부터 이어 가는 모델 +${LX.heritage.long}. 유산은 줄지 않습니다.</p></div>`;
-    return `<div class="lux-wrap"><div class="lux-title"><span class="lux-tier-tag">${esc(x.tierName)}</span><b>고급 브랜드 운영</b>${x.slogan ? `<i>“${esc(x.slogan)}”</i>` : ''}</div>${pcols(tier + scar + price + her, ident + flag + models)}</div>`;
+    const tabs = `<div class="seg lux-tabs" role="tablist">${([['over', '개요', '격·정체성·생산·가격'], ['prod', '제품', '디자인·라인업·특별판'], ['org', '마케팅·조직', '예산·전용 조직']] as const).map(([k, n, sm]) => `<button role="tab" data-act="luxTab" data-v="${k}" aria-selected="${luxTab === k}">${n}<small>${sm}</small></button>`).join('')}</div>`;
+    const body = luxTab === 'prod' ? pcols(luxLookCard(d) + flag, models + luxProdCard(d)) : luxTab === 'org' ? pcols(luxMktCard(d), luxOrgCard(d)) : pcols(tier + her, ident + scar + price);
+    return `<div class="lux-wrap"><div class="lux-title"><span class="lux-tier-tag">${esc(x.tierName)}</span><b>고급 브랜드 운영</b>${x.slogan ? `<i>“${esc(x.slogan)}”</i>` : ''}</div>${tabs}${body}</div>`;
   }
   /** 5.5.0 자회사 해외 판매: 본사가 진출한 권역마다 켜기·끄기(전반 위임은 자동도), 권역 인지도, 지난달 실적 */
   function subWorldCard(d: Q.SubDetail): string {
@@ -3781,8 +3838,16 @@ export function startApp(): void {
       case 'subMode': { if (!game) return; const id = Number(el.dataset.id), d = Q.subDetail(game.state, id); if (!d || d.mode === v) return;
         if (v === 'delegate' && !(await ask(`「${d.name}」${josa(d.name, '을/를')} 전반 위임으로 돌릴까요?\n정한 모델 가격은 풀리고, 앞으로는 전략이 모델을 늘리거나 줄입니다. 개발 중인 차는 그대로 출시합니다.`, '전반 위임으로'))) return;
         if (run(game.command({ type: 'setSubMode', subId: id, mode: v as 'direct' | 'delegate' }))) { toast(v === 'direct' ? `「${d.name}」${josa(d.name, '을/를')} 직접 운영합니다. 개발 탭에서 신차를 기획할 수 있습니다.` : `「${d.name}」${josa(d.name, '을/를')} 전반 위임으로 돌렸습니다.`); render(); } return; }
-      case 'luxSet': { if (!game) return; const k = el.dataset.k as 'cap' | 'flag' | 'ident' | 'price' | 'disc', val = v === 'null' ? null : k === 'flag' || k === 'ident' ? v : Number(v); // 5.7.0
+      case 'luxSet': { if (!game) return; const k = el.dataset.k as 'cap' | 'flag' | 'ident' | 'price' | 'disc' | 'look' | 'naming' | 'ladder' | 'prod' | 'mkt0', val = v === 'null' ? null : k === 'flag' || k === 'ident' || k === 'naming' || k === 'prod' ? v : Number(v); // 5.7.0
         if (run(game.command({ type: 'setLux', subId: Number(el.dataset.id), key: k, value: val }))) { lastPanel = ''; render(); } return; }
+      case 'luxTab': luxTab = v as typeof luxTab; lastPanel = ''; render(); return; // 5.7.5
+      case 'luxLook': { if (!game) return; const id = Number(el.dataset.id), sub = game.state.subs?.find((x) => x.id === id), cur = sub ? Q.subDetail(game.state, id)?.lux?.look : null; if (!cur) return;
+        if (run(game.command({ type: 'setLux', subId: id, key: 'look', value: { ...cur, [el.dataset.k as 'lamp' | 'grille' | 'color']: v } }))) { lastPanel = ''; render(); } return; }
+      case 'luxRung': if (game && run(game.command({ type: 'setLuxRung', subId: Number(el.dataset.id), body: el.dataset.k ?? '', rung: Number(v) as 0 | 1 | 2 }))) { lastPanel = ''; render(); } return;
+      case 'luxOrg': if (game && run(game.command({ type: 'luxOrg', subId: Number(el.dataset.id), org: v as 'studio' | 'center' }))) { toast(`${config.lux.org.names[v as 'studio' | 'center']}${josa(config.lux.org.names[v as 'studio' | 'center'], '을/를')} 세웠습니다.`); lastPanel = ''; render(); } return;
+      case 'luxChief': if (game && run(game.command({ type: 'luxChief', subId: Number(el.dataset.id), staffId: v === 'null' ? null : Number(v) }))) { toast(v === 'null' ? '수석 디자이너가 본사로 돌아왔습니다.' : '수석 디자이너를 보냈습니다.'); lastPanel = ''; render(); } return;
+      case 'luxSpecial': if (game && run(game.command({ type: 'luxSpecial', subId: Number(el.dataset.id), body: el.dataset.k ?? '' }))) { lastPanel = ''; render(); } return;
+      case 'luxYear': if (game && run(game.command({ type: 'luxYear', subId: Number(el.dataset.id), body: el.dataset.k ?? '' }))) { toast('연식 변경을 지시했습니다.'); lastPanel = ''; render(); } return;
       case 'luxSlogan': if (game && run(game.command({ type: 'setLux', subId: Number(el.dataset.id), key: 'slogan', value: $<HTMLInputElement>('#lux-slogan')?.value ?? '' }))) { toast('슬로건을 저장했습니다.'); lastPanel = ''; render(); } return;
       case 'luxPlat': if (game && run(game.command({ type: 'setLuxPlatform', subId: Number(el.dataset.id), body: el.dataset.k ?? '', platform: v as 'own' | 'hq' }))) { toast(v === 'own' ? '다음 세대부터 브랜드 전용 플랫폼을 씁니다.' : '다음 세대부터 본사 플랫폼을 함께 씁니다.'); lastPanel = ''; render(); } return;
       case 'planPlat': planPlat = v === 'own' ? 'own' : 'hq'; render(); return;
