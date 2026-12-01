@@ -15,6 +15,7 @@ import { activeRivals, isOut, myCellShare, rivalHooks, rivalModelView } from './
 import { hash01 } from './rng';
 import { startOf } from './start';
 import { brandFixed, brandMonth, buildAcquired, isBrand, subById, subModelView } from './subs';
+import { addHeritage, initAcquiredLux } from './lux';
 import { monthLabel, monthOf, monthTime, yearOf, yearOfMonth } from './time';
 import { type Award, type CarState, type Command, type CommandResult, type GameEvent, type Generation, type PendingChoice, type PriceWar, type RivalDef, type RivalryState, type Role, type Staff, type Subsidiary } from './types';
 
@@ -243,6 +244,7 @@ function awards(s: CarState, ev: GameEvent[], m: number): { value: number; reaso
     } else if (win.who === 'sub') {
       const sub = subById(s, win.subId!)!, md = sub.models.find((x) => x.name === win.car)!;
       (md.awards ??= []).push(label); md.awardUntil = m + 1 + A.boostMonths; sub.rep += A.subRep;
+      addHeritage(s, sub, 'award', `「${md.name}」 ${label}`, config.lux.heritage.award); // 5.7.0 고급 브랜드 유산
     }
   });
   if (st.awards.length > A.keep) st.awards.splice(0, st.awards.length - A.keep);
@@ -429,6 +431,7 @@ export function rivalryCommand(c: RivalryCtx, cmd: Command): CommandResult | nul
       const st = rv(s), ri = riOf(s, cmd.rivalId), r = s.rivals[ri], { price } = rivalValue(s, cmd.rivalId), sub = buildAcquired(s, ri, price);
       s.nextId++; // buildAcquired가 쓴 ID
       c.spend(price); s.pendingSubInv = (s.pendingSubInv ?? 0) + price;
+      initAcquiredLux(s, sub); // 5.7.0 고급 성격 경쟁사면 최고급에서 시작
       (s.subs ??= []).push(sub);
       st.out.push(r.id);
       for (const w of st.wars.filter((x) => x.rivalId === r.id)) st.wars = st.wars.filter((x) => x !== w);

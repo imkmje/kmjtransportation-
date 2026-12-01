@@ -528,4 +528,29 @@ export const config = {
         rep: 10, sales: 0.1, salesMonths: 24, units: 1500, limitedRep: 5 },
     ] as { id: string; name: string; short: string; hq: number; region: boolean; budget: number[]; bodies: string[]; car: number; researchPts: number; fields: string[]; techs: string[]; rivals: Record<string, number>; locals: boolean; localPower?: Record<string, number>; rep: number; sales: number; salesMonths: number; units: number; limitedRep: number }[],
   },
+  // 5.7.0 고급 브랜드 운영(sim/lux.ts, 설계서 9.9 '고급 브랜드 운영'). 대상: 고급 브랜드(premium)와 고급 성격 경쟁사(rivals.json premium)를 인수한 브랜드. 금액 만원, 기간 개월.
+  // 격 점수(0~100)는 달마다 목표 점수 쪽으로 drift만큼 다가간다. 격 = 점수·유산·플랫폼 상한 조건을 모두 채운 가장 높은 단계(오를 때는 한 달에 한 단계, 내릴 때는 점수가 문턱 − hold 아래일 때만)
+  lux: {
+    tiers: ['대중 고급', '고급', '최고급', '초고급'],
+    pts: [0, 25, 65, 75], her: [0, 0, 8, 25], hold: 4, drift: 0.05, // 문턱 점수, 필요한 유산 점수
+    price: [1, 1, 1.06, 1.15], vol: [1.04, 1, 1.02, 1.04], hqRep: [0, 0, 0.5, 1], // 격별: 판매가 배수(수요는 그대로 = 브랜드 값), 수요 배수(대중 고급은 넓은 고객, 높은 격은 부유층 선호), 해마다 본사 평판
+    priceMax: [100, 105, 115, 125], priceMin: 90, // 가격 수준(%): 격이 허용하는 상한. 가격 수준은 수요에 영향(자회사 가격 효과와 같다)
+    start: { pts: 37.5, tier: 1 }, // 새 고급 브랜드·5.7.0 전 저장 판: 고급(효과 배수 1 = 지금과 같다)
+    acquired: { pts: 55, tier: 2, her: 10 }, // 고급 성격 경쟁사 인수: 최고급, 물려받은 유산
+    // 목표 점수 구성
+    base: 28,
+    rep: { from: 100, per: 25, min: -5, max: 8 }, // 브랜드 평판: (min(평판, 300) − 100) ÷ 25, −5~+8
+    wait: { low: 0.25, peak: 3, long: 12, max: 24, top: 15, tail: 5 }, // 주문 대기 개월: 0.25 미만 0, 3까지 0→15, 12까지 15, 24까지 15→5, 그 뒤 5
+    mass: { from: 0.25, span: 0.25, max: 12 }, // 많이 풀기: 국내 판매 ÷ 모델 차급 칸 규모가 25%를 넘으면 −(넘친 몫 ÷ 25%) × 12, 최대 −12
+    flag: { max: 12, from: 6, span: 3, opus: 1.5, elite: 1.25, vol: 0.05 }, // 기함 후광 h = clamp((평론 − 6) ÷ 3, 0, 1) × (수작 1.5 / 전담팀 1.25): 목표 +12 × h, 다른 모델 수요 × (1 + 0.05 × h)
+    herPer: 0.25, herMax: 15, // 유산: 목표 + min(15, 유산 × 0.25)
+    ident: { pts: 6, vol: 1.06, ramp: 12, auto: 0.7 }, // 정체성에 맞는 모델 비중 × 6, 맞는 모델 수요 × 1.06. 바꾸면 12개월에 걸쳐 효과가 돌아온다. 위임(사장이 고른 정체성)은 효과 70%
+    disc: { names: ['할인 없음', '가끔 할인', '상시 할인'], price: [1, 0.97, 0.92], vol: [1, 1.03, 1.06], pts: [0, -6, -15] },
+    waitPrice: { per: 0.01, max: 6 }, // 대기 웃돈: 판매가 × (1 + 1% × min(대기 개월, 6))
+    leave: 0.1, // 주문 대기 중 달마다 떠나는 몫
+    auto: { capTier: 2, capShare: 0.92, capMin: 1200, capStep: 100 }, // 위임 생산 상한: 격이 최고급 이상이면 연 상한 = 지난달 수요 × 12 × 0.92(100대 단위, 최소 1,200대), 아니면 제한 없음
+    plat: { cost: 1.05, dev: 1.5 }, // 브랜드 전용 플랫폼: 대당 원가 × 1.05, 개발비 × 1.5. 격 상한 = (공유 범위 넓게 1 / 그 밖 2) + (전용 플랫폼 모델이 절반 이상이면 1)
+    capMax: 2000000, sloganMax: 30, histMax: 40,
+    heritage: { award: 3, motor: 2, opus: 4, long: 2, opusCritic: 9, longGen: 3 }, // 유산 점수: 수상, 본사 모터스포츠 우승(그해), 수작(평론 9 이상·수작 배지), 장수 모델(3세대부터 세대마다)
+  },
 };

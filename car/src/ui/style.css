@@ -1394,3 +1394,34 @@ input.alloc-r{min-height:44px}
 label.chk.w-auto,label.chk.e-train{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
 label.chk.w-auto input,label.chk.e-train input{width:22px;height:22px;flex:none}
 .rec-crit summary{min-height:44px}
+/* 5.7.0 고급 브랜드 운영(전용 화면) */
+.lux-wrap{display:flex;flex-direction:column;gap:12px;margin:12px 0}
+.lux-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#0b1f3a;color:#fff;border-radius:14px;padding:12px 16px}
+.lux-title b{font-size:16px}.lux-title i{font-style:normal;color:#ffe08f;font-size:13px;min-width:0;overflow-wrap:anywhere}
+.lux-tier-tag{background:#ffc94a;color:#0b1f3a;font-weight:800;border-radius:8px;padding:4px 10px;font-size:13px}
+.lux-ladder{list-style:none;margin:6px 0 10px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.lux-ladder li{background:var(--soft);border-radius:10px;padding:8px 6px;text-align:center;min-height:44px}
+.lux-ladder li b{display:block;font-size:13px}.lux-ladder li small{display:block;font-size:11px;color:var(--ink3)}
+.lux-ladder li.past{background:#e3e8f0}.lux-ladder li.on{background:#0b1f3a;color:#fff}.lux-ladder li.on small{color:#ffe08f}
+.lux-need{list-style:none;margin:4px 0 10px;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.lux-need li{display:flex;gap:8px;align-items:flex-start;line-height:1.35}.lux-need i{font-style:normal;flex:none;width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;background:var(--soft);font-weight:800;font-size:12px}
+.lux-need li.ok i{background:#ffc94a;color:#0b1f3a}
+.lux-parts td{padding:3px 2px}.lux-line{margin:0 0 8px;font-size:14px;line-height:1.5}
+.lux-dele{display:inline-block;font-size:12px;font-weight:700;color:var(--accent2);background:var(--accent-bg);border-radius:6px;padding:1px 6px;margin-left:4px}
+.lux-dele.own{color:#0b1f3a;background:var(--soft)}
+.lux-capseg,.lux-pseg{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+.lux-step{align-items:center;gap:10px;margin:-6px 0 10px}.lux-step .btn{min-width:64px}
+.opts.lux-iopts,.opts.lux-fopts{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+.lux-iopts .opt,.lux-fopts .opt{min-height:64px}
+.lux-slogan{gap:8px;flex-wrap:nowrap}.lux-slogan .namein{flex:1;min-width:0}.lux-slogan .btn{flex:none}
+.lux-sl{margin:8px 0 0;font-size:15px;color:#0b1f3a;font-weight:700}
+.lux-badge{font-style:normal;background:#ffc94a;color:#0b1f3a;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:800}
+.lux-mrows{display:flex;flex-direction:column;gap:8px}
+.lux-mrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,220px);gap:8px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px}
+.lux-mrow>span b{display:block}.lux-mrow>span small{display:block;color:var(--ink3);font-size:12px}
+.lux-mrow .seg{margin:0}
+@media (max-width:560px){.lux-mrow{grid-template-columns:minmax(0,1fr)}}
+.lux-hist{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.lux-hist li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;font-size:13px;padding:4px 0;border-bottom:1px solid var(--line)}
+.lux-hist small{color:var(--ink3)}.lux-hist b{color:var(--accent2)}
+.plan-plat{margin-bottom:6px}
