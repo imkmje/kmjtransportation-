@@ -21,7 +21,7 @@ import { compareToPrev, latestGen, launchAvgGrade } from './lifecycle';
 import { buyableTechs, listError, rivalRelations } from './rivalry';
 import { SUB_KINDS, autoSpec, badgeCost, foundError, isDirect, newModelName, slotError, subFunds, subPlanPreview, areaBodies } from './subs';
 import { monthOf, monthTime, yearOf } from './time';
-import { SERIES, carChoices, seriesError } from './motor';
+import { SERIES, budgetOf, carChoices, motorState, seriesError } from './motor';
 import type { Battery, Budget, CarState, Equip, Difficulty, ExecRole, Generation, Role, Staff } from './types';
 
 export interface Bot { name: string; step(g: Game): void }
@@ -52,7 +52,8 @@ export interface SteadyOptions {
   subDirect?: boolean; // 3.1.0: 브랜드 자회사를 직접 운영(빈 차급에 본사 차 배지 또는 직접 기획, subs와 함께)
   autoDecide?: boolean; // 3.7.0: 결정 자동 승인을 모두 켜고 결정 창에 답하지 않는다(안전선에 걸린 것은 4주 뒤 기본 선택)
   rivalry?: boolean; // 3.5.0: 경쟁사 인재 영입·기술 제휴(기술 구매)·자회사 상장·경쟁사 인수를 쓴다(선택, 기존 균형 봇은 쓰지 않는다)
-  motor?: 'touring' | 'all' | 'allWarn'; // 5.6.0: 해마다 1월에 모터스포츠 계획(투어링만 / 나갈 수 있는 모든 급 / 모든 급이되 연 예산 합이 경고선(현금의 warnShare) 안)을 전력 단계로(allWarn은 넘으면 비싼 급부터 낮춤), 출전 차는 평론이 가장 높은 차. 우승 기념 한정판은 자동 승인(규칙대로)
+  motorElite?: boolean; // 5.6.1: motor와 함께. 직속 전담팀을 나가는 급 중 가장 비싼 급에 배치(elite와 함께 써야 전담팀이 있다)
+  motor?: 'touring' | 'all' | 'allWarn' | 'delegate'; // 5.6.1 delegate: 시장 조사 임원을 두고 '모터스포츠 예산 자동 조정' 위임(steadyExec) // 5.6.0: 해마다 1월에 모터스포츠 계획(투어링만 / 나갈 수 있는 모든 급 / 모든 급이되 연 예산 합이 경고선(현금의 warnShare) 안)을 전력 단계로(allWarn은 넘으면 비싼 급부터 낮춤), 출전 차는 평론이 가장 높은 차. 우승 기념 한정판은 자동 승인(규칙대로)
   world2?: boolean; // 5.5.0: world와 함께. 현지 공장(지난달 수출이 다음 등급 생산의 60% 이상이고 아끼는 관세·운송비가 유지비보다 클 때), 해외 담당 임원(steadyExec), 무역 협정 자동 승인(규칙대로)
   world?: boolean; // 4.0.0: 조건이 되면 해외 권역에 진출(싼 곳부터, 자동 수출·자동 가격 그대로)하고, 판매가 상한에 가까우면 판매 법인에 투자(선택, 기존 균형 봇은 쓰지 않는다)
   elite?: boolean; // 4.1.0: 직속 전담팀을 채우고(지난 1년 흑자·현금 여유) 쉬는 전담팀으로 풀체인지·새 차종을 만든다(선택, 기존 균형 봇은 쓰지 않는다)
@@ -88,7 +89,7 @@ export function steady(opts: Partial<SteadyOptions> = {}): Bot {
       if (o.rivalry && g.state.week % config.time.weeksPerMonth === 0) manageRivalry(g);
       if (o.world && g.state.week % config.time.weeksPerMonth === 0) { manageWorld(g); if (o.world2) manageWorld2(g); }
       if (o.elite && g.state.week % config.time.weeksPerMonth === 0) manageElite(g);
-      if (o.motor && g.state.week % config.time.weeksPerMonth === 0) manageMotor(g, o.motor);
+      if (o.motor && g.state.week % config.time.weeksPerMonth === 0) manageMotor(g, o.motor, !!o.motorElite);
       if (g.state.week % config.time.weeksPerMonth === 0) monthly(g, o); // 달 첫 주(전달 결산을 본 뒤, 개발 배치 다음에: 쉬는 직원만 교육)
     },
   };
@@ -117,7 +118,7 @@ export const noResearch = (opts: Partial<SteadyOptions> = {}): Bot => ({ ...stea
 /** 임원을 쓰는 신중(0.7.0 균형 점검): 신중과 같고, 달 첫 주마다 위임이 있는 빈 임원 자리(인사·생산·연구소장)를 채운다(위임을 켤 수 있는 직원이 있으면 임명, 없으면 공고를 내 가장 나은 후보를 채용),
  *  켤 수 있는 위임을 모두 켜고, 교체 고용 제안은 승인한다. 그 밖의 제안(보고)은 읽기만 한다 */
 export const steadyExec = (opts: Partial<SteadyOptions> = {}): Bot => {
-  const base = steady(opts), order: ExecRole[] = opts.world2 ? [...EXEC_ORDER, 'world'] : EXEC_ORDER; // 5.5.0 2부 봇은 해외 담당도 채운다
+  const base = steady(opts), order: ExecRole[] = [...EXEC_ORDER, ...(opts.world2 ? ['world' as const] : []), ...(opts.motor === 'delegate' ? ['market' as const] : [])]; // 5.5.0 2부 봇은 해외 담당도 채운다
   return { name: 'steadyExec', step(g) { base.step(g); if (g.state.week % config.time.weeksPerMonth === 0) manageExecs(g, order); } };
 };
 const EXEC_ORDER: ExecRole[] = ['hr', 'production', 'research']; // 봇은 제안을 읽지 않으므로 위임이 있는 자리만 채운다
@@ -189,15 +190,16 @@ function manageWorld2(g: Game): void {
   }
 }
 /** 5.6.0 모터스포츠 봇: 1월마다 나갈 수 있는 급(touring: 투어링만)을 전력 단계로. 출전 차는 평론이 가장 높은 차(motorSeriesError·carChoices 기준) */
-function manageMotor(g: Game, which: 'touring' | 'all' | 'allWarn'): void {
+function manageMotor(g: Game, which: 'touring' | 'all' | 'allWarn' | 'delegate', elite: boolean): void {
   const s = g.state, MS = config.motorsport;
   if (!s.autoDecide?.on.includes('motorLimited') && s.motor) g.command({ type: 'setAutoDecide', kind: 'motorLimited', on: true });
+  if (which === 'delegate') { if (!s.motor && s.execs?.seats.market) motorState(s); return; } // 위임은 2월 결산에 임원이 정한다(motor 상태가 있어야 한정판 자동 승인을 켠다)
   if (monthOf(s.week) % config.time.monthsPerYear !== 0) return;
   const steps: Record<string, number> = {};
   for (const x of SERIES) if ((which !== 'touring' || x.id === 'touring') && !seriesError(s, x.id)) steps[x.id] = MS.stepPts.length - 1;
-  const total = () => Object.entries(steps).reduce((a, [id, k]) => a + SERIES.find((x) => x.id === id)!.budget[k], 0);
+  const total = () => Object.entries(steps).reduce((a, [id, k]) => a + budgetOf(s, SERIES.find((x) => x.id === id)!, k), 0);
   while (which === 'allWarn' && Object.keys(steps).length && total() > Math.max(0, s.cash) * MS.warnShare) { // 경고선 안으로: 가장 비싼 급부터 한 단계씩, 0단계로도 넘으면 그 급은 쉰다
-    const id = Object.keys(steps).sort((a, b) => SERIES.find((x) => x.id === b)!.budget[steps[b]] - SERIES.find((x) => x.id === a)!.budget[steps[a]])[0];
+    const id = Object.keys(steps).sort((a, b) => budgetOf(s, SERIES.find((x) => x.id === b)!, steps[b]) - budgetOf(s, SERIES.find((x) => x.id === a)!, steps[a]))[0];
     if (steps[id] > 0) steps[id]--; else delete steps[id];
   }
   for (const x of SERIES) {
@@ -205,6 +207,8 @@ function manageMotor(g: Game, which: 'touring' | 'all' | 'allWarn'): void {
     const c = carChoices(s, x.id)[0];
     g.command({ type: 'setMotor', series: x.id, step: steps[x.id], ...(c ? { car: c.nameplate } : {}) });
   }
+  const top = Object.keys(steps).sort((a, b) => budgetOf(s, SERIES.find((x) => x.id === b)!, steps[b]) - budgetOf(s, SERIES.find((x) => x.id === a)!, steps[a]))[0];
+  if (elite && top && eliteMembers(s).length) g.command({ type: 'setMotor', series: top, step: steps[top], elite: true });
 }
 function manageRivalry(g: Game): void {
   const s = g.state, BR = B.rivalry, floor = fixedCost(s) * BR.cashMonths;

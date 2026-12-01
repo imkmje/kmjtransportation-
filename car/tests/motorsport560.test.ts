@@ -5,7 +5,7 @@ import { config } from '../src/config';
 import { Game, SAVE_VERSION, sellingGens } from '../src/sim/game';
 import { AUTO_KINDS } from '../src/sim/autodecide';
 import { steadyExec } from '../src/sim/bots';
-import { carChoices, forecast, motorEliteBusy, motorInfo, motorSalesMult, rewardShare, seriesError } from '../src/sim/motor';
+import { budgetMult, budgetOf, carChoices, forecast, motorEliteBusy, motorInfo, motorSalesMult, rewardShare, seriesError } from '../src/sim/motor';
 import { todoItems } from '../src/sim/todo';
 import { monthOf } from '../src/sim/time';
 import type { CarState } from '../src/sim/types';
@@ -55,11 +55,11 @@ describe('5.6.0 시즌·예산', () => {
     ok(g.command({ type: 'setMotor', series: 'touring', step: 0 })); // 확정 뒤 바꾸면 내년부터
     expect(motorInfo(s, false).planYear).toBe(2006); expect(entry(g).step).toBe(2);
     const cash0 = s.cash; months(g, 1);
-    const due = M.series[0].budget[2] / M.races;
+    const due = entry(g).budget / M.races; expect(entry(g).budget).toBeGreaterThan(M.series[0].budget[2]); // 5.6.1 회사 규모 배수(픽스처 매출이 투어링 기준보다 크다, 2월 결산 때 값으로 확정)
     expect(entry(g).races).toBe(1); expect(s.ledger.at(-1)!.motor).toBeCloseTo(due, 6); expect(entry(g).paid).toBeCloseTo(due, 6);
     expect(s.cash).toBeCloseTo(cash0 + s.ledger.at(-1)!.profit, 3); // 장부 이익에서 빠졌다
     months(g, 9);
-    expect(s.motor!.history.at(-1)).toMatchObject({ year: 2005, series: 'touring' }); expect(s.motor!.spent).toBeCloseTo(M.series[0].budget[2], 3);
+    expect(s.motor!.history.at(-1)).toMatchObject({ year: 2005, series: 'touring' }); expect(s.motor!.spent).toBeCloseTo(entry(g).budget, 3);
     months(g, 2); expect(s.motor!.season!.entries[0].step).toBe(0); // 2006 시즌은 바꾼 계획
   });
   it('현금이 모자라면 남은 현금까지만 내고(예산 때문에 파산하지 않는다) 낸 비율만큼 전력이 준다', () => {
@@ -72,7 +72,7 @@ describe('5.6.0 시즌·예산', () => {
   });
   it('경고: 직접 정한 연 예산 합이 현금의 25%를 넘으면 경고 문구', () => {
     const g = jan(), s = g.state; touring(g, 3); expect(motorInfo(s, false).warn).toBeNull();
-    s.cash = M.series[0].budget[3] / M.warnShare - 1; expect(motorInfo(s, false).warn).toContain('25%');
+    s.cash = budgetOf(s, M.series[0], 3) / M.warnShare - 1; expect(motorInfo(s, false).warn).toContain('25%');
   });
 });
 
@@ -171,7 +171,7 @@ describe('5.6.0 우승 기념 한정판', () => {
   it('자동 승인 종류에 등록(규칙대로), 우승하면 결정이 뜨고 낸다를 고르면 비용·판매·평판', () => {
     const k = AUTO_KINDS.find((x) => x.id === 'motorLimited')!; expect(k.rule).toBe('exec'); expect(k.defaultChoice).toBe(1);
     const g = jan(), s = g.state; winTouring(g);
-    const pc = s.events.pending.find((p) => p.eventId === 'motorLimited')!; expect(pc.ms!.units).toBe(M.series[0].units);
+    const pc = s.events.pending.find((p) => p.eventId === 'motorLimited')!; expect(pc.ms!.units).toBe(Math.round(M.series[0].units * budgetMult(s, M.series[0]) ** M.scale.limitedExp / 10) * 10);
     expect(pc.ms!.price).toBeGreaterThan(pc.ms!.unit);
     const cash0 = s.cash, rep0 = s.reputation;
     ok(g.command({ type: 'resolveEvent', eventId: pc.id, choice: 0 }));

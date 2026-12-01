@@ -53,11 +53,17 @@ export const upkeepOf = (s: CarState): number => factoryUpkeep(s, s.factory.leve
 export const factoryUpkeep = (s: CarState, level: number): number => config.factory.levels[level - 1].upkeep * (1 - upkeepCut(s)) * (level >= config.factory.bigLevel ? diffOf(s).bigUpkeepMult : diffOf(s).upkeepMult);
 export const hqUpkeep = (s: CarState, level: number): number => config.hq.levels[level - 1].upkeep * diffOf(s).upkeepMult;
 
-/** 9.3 생산 배분: 수동 몫(share)이 있는 차는 한도 × 몫까지, 나머지 한도는 자동(null) 차들에 수요 비례. 차마다 만드는 대수(반올림). 월 결산과 임원 배분 제안이 같이 쓴다 */
+/** 9.3 생산 배분: 수동 몫(share)이 있는 차는 한도 × 몫까지 먼저, 나머지 한도는 자동(null) 차들에 수요 비례. 차마다 만드는 대수(반올림). 월 결산과 임원 배분 제안이 같이 쓴다.
+ *  5.6.1: 그러고도 남는 한도(수동 몫을 다 쓰지 않은 차가 있을 때)는 주문이 남은 차에 나눈다 — 몫이 0보다 큰 차·자동 차 먼저, 그래도 남으면 몫 0인 차. 한도에 여유가 있는데 몫에 막혀 못 만드는 일이 없다 */
 export function allocate(cap: number, demand: number[], shares: (number | null)[]): number[] {
   const manual = shares.reduce<number>((a, x) => a + (x ?? 0), 0), autoCap = Math.max(0, cap * (1 - manual));
   const autoTotal = demand.reduce((a, d, i) => a + (shares[i] === null ? d : 0), 0), fill = autoTotal > autoCap ? autoCap / autoTotal : 1;
-  return demand.map((d, i) => Math.round(shares[i] === null ? d * fill : Math.min(d, cap * shares[i]!)));
+  const made = demand.map((d, i) => (shares[i] === null ? d * fill : Math.min(d, cap * shares[i]!)));
+  for (const zero of [false, true]) {
+    const left = cap - made.reduce((a, n) => a + n, 0), want = demand.map((d, i) => ((shares[i] === 0) === zero ? Math.max(0, d - made[i]) : 0)), tot = want.reduce((a, w) => a + w, 0);
+    if (left > 1e-9 && tot > 0) want.forEach((w, i) => { made[i] += w * Math.min(1, left / tot); });
+  }
+  return made.map(Math.round);
 }
 
 export const isDevRole = (r: Role): boolean => r !== 'sales';

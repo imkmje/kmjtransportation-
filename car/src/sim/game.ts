@@ -14,7 +14,7 @@ import { carriedEquity, compareToPrev, faceliftEligibility, faceliftRefresh, ret
 import { equipOf, expectEffect, optPerCar, optWeights, stdOf, syncOptions } from './equip';
 import { carBasePrice, genBasePrice, awarenessStart, awarenessTarget, currentEdition, firstRivalModel, monthlyDemand, toSaleCar, initRivals, rivalBase, rivalCellA, entryMonth, enterRival } from './market';
 import { enterText, legacyModelName, rivalModelName, updateRivalsWithNews } from './rivals';
-import { addNews, choiceMoney, monthStart, regulationError } from './events';
+import { addNews, choiceMoney, choiceName, monthStart, regulationError } from './events';
 import { levelForTier, ptCostAdd, researchCost, researchError, researchWeek, worldFirstTechs } from './research';
 import { criticScores, mean } from './reviews';
 import { josa } from './josa';
@@ -28,7 +28,7 @@ import { clearError, clearPriceOf, fixError, fixTeam } from './insight';
 import { presidents, subCommand, subsMonthStart, subsSettle } from './subs';
 import { applyTradeChoice, noteLoss, settleGen, splitMade, tradeAuto, worldCommand, worldDemand, worldMonthStart, worldPrep, worldSettle, type RegionSum } from './world';
 import { applyRivalChoice, autoChoice, emptyRivalry, rivalryCommand, rivalryMonthEnd, rivalryMonthStart, warPriceMult } from './rivalry';
-import { addReport, delegationOn } from './execs';
+import { addReport, delegationOn, profitAlloc } from './execs';
 import { applyLimited, limitedAffordable, limitedAuto, motorCommand, motorDelegated, motorEliteBusy, motorMonth, motorSalesMult } from './motor';
 import { AUTO_KINDS, autoAnswerOk, autoHold, autoInitial, autoOn, autoPick } from './autodecide';
 import { EXEC_TITLE, execCommand, execExpire, execMonth, execPay, execWeek, monthlyFixed, type ExecCtx } from './execs';
@@ -232,7 +232,7 @@ export class Game {
     const wrows = s.world ? worldDemand(s, gens, m, year, gens.map((g) => { const ed = currentEdition(g); return (g.launchMonth === m ? (m * wpm + wpm - g.launchWeek) / wpm : 1) * (ed.kind === 'facelift' && monthOf(ed.launchWeek) === m ? LC.facelift.switchMonthMult : 1) * (g.status === 'ending' ? config.discontinue.lastMonthMult : 1); })) : null;
     const totals = wrows ? demand.map((d, i) => d + wrows[i].reduce((a, x) => a + x.d - x.loc, 0)) : demand; // 5.5.0 현지 공장 몫은 국내 공장 한도를 쓰지 않는다
     // 9.3 생산 배분: 수동 몫이 있는 차는 한도 × 몫까지, 나머지 한도는 자동 차들에 수요 비례로(4.0.0 수출 주문 포함, 차 안에서는 대당 이익이 큰 곳부터)
-    const made = allocate(capacityOf(s), totals, gens.map((g) => g.allocShare));
+    const made = allocate(capacityOf(s), totals, delegationOn(s, 'production', 'autoAlloc') ? profitAlloc(s, totals).shares : gens.map((g) => g.allocShare)); // 5.6.1 위임이면 이번 달 주문으로 다시 나눈다(지난달 몫을 쓰면 주문이 바뀐 차가 밀렸다)
     const byRegion: Record<string, RegionSum> = {};
     let revenue = 0, cogs = 0, marketing = 0, recall = 0, sold = 0;
     const carRows: LedgerCar[] = [];
@@ -671,7 +671,7 @@ export class Game {
         if (!g || g.status === 'discontinued') return fail('판매 중인 차가 아닙니다.');
         if (cmd.share !== null && (typeof cmd.share !== 'number' || !Number.isFinite(cmd.share) || cmd.share < 0 || cmd.share > 1)) return fail('배분 몫은 0~100% 사이여야 합니다.');
         const others = sellingGens(s).filter((x) => x !== g).reduce((a, x) => a + (x.allocShare ?? 0), 0);
-        if (others + (cmd.share ?? 0) > 1 + 1e-9) return fail('차종별 배분의 합이 100%를 넘습니다.');
+        if (others + (cmd.share ?? 0) > 1 + 1e-9) return fail(`차종별 배분의 합이 100%를 넘습니다(다른 차에 직접 정한 몫 ${Math.round(others * 100)}% + 이 차 ${Math.round((cmd.share ?? 0) * 100)}%). 이 차는 ${Math.max(0, Math.floor((1 - others) * 100 + 1e-6))}%까지 정할 수 있습니다.`);
         g.allocShare = cmd.share;
         return OK;
       }
@@ -781,8 +781,8 @@ export class Game {
     if (pc.rv && !choice.effects.length) applyRivalChoice(s, pc, 'none');
     if (pc.tr) applyTradeChoice(s, pc, choice.effects.some((e) => e.type === 'tradeLobby'));
     const result = pc.rv?.results[idx] ?? pc.tr?.results[idx] ?? pc.ms?.results[idx] ?? choice.result;
-    if (approved) addNews(s, ev, `자동 승인: ${def.name} → ${choice.label} 선택 — ${result}`, 'result', 'news', undefined, 'auto'); // 3.7.0
-    else addNews(s, ev, `[${def.name}] ${choice.label}${auto ? '(답하지 않아 기본 선택)' : ''} — ${result}`, 'result', 'news', undefined, pc.rv ? 'rival' : pc.tr ? 'world' : pc.ms ? 'market' : undefined);
+    if (approved) addNews(s, ev, `자동 승인: ${choiceName(pc)} → ${choice.label} 선택 — ${result}`, 'result', 'news', undefined, 'auto'); // 3.7.0
+    else addNews(s, ev, `[${choiceName(pc)}] ${choice.label}${auto ? '(답하지 않아 기본 선택)' : ''} — ${result}`, 'result', 'news', undefined, pc.rv ? 'rival' : pc.tr ? 'world' : pc.ms ? 'market' : undefined);
   }
   /** 3.5.0 위임: 재무 임원 '가격 전쟁 대응'·인사 임원 '이직 제안 대응'이 켜져 있으면 결정 창을 바로 처리하고 보고함에 남긴다 */
   private autoRivalry(ev: GameEvent[]): void {
@@ -795,7 +795,7 @@ export class Game {
       if (pc.ms && a.choice === 0 && !limitedAffordable(s, pc)) continue; // 5.6.0 같은 기준
       const def = RANDOM_EVENTS.find((d) => d.id === pc.eventId)!, label = def.choices[a.choice].label;
       this.applyChoice(pc, a.choice, ev, false);
-      addReport(s, role, key, `[${def.name}] ${label}. ${a.why}`, [pc.text], pc.ms ? { tab: 'motor' } : pc.tr ? { tab: 'company', sub: 'world' } : pc.eventId === 'priceWar' ? { tab: 'garage' } : { tab: 'company', sub: 'staff' }, true);
+      addReport(s, role, key, `[${choiceName(pc)}] ${label}. ${a.why}`, [pc.text], pc.ms ? { tab: 'motor' } : pc.tr ? { tab: 'company', sub: 'world' } : pc.eventId === 'priceWar' ? { tab: 'garage' } : { tab: 'company', sub: 'staff' }, true);
     }
   }
 
@@ -970,6 +970,7 @@ export class Game {
       gen.critiques = writeCritiques(s, { name: p.name, genId: gen.id, stats, year, reviews, price: cmd.price, base, missing: fx.missing, fresh: fx.fresh, // 1.3.0 평론가별 시승기
         ev: p.powertrain === EV ? { km: rangeKm(p.level, p.battery, plat), exp: expectedRange(p.body, year) } : null });
       if (np) np.generations.push(gen); else s.nameplates.push({ id: s.nextId++, name: p.name, generations: [gen], ...(deriv ? { baseOf: root!, variant: p.variant } : {}) });
+      if (delegationOn(s, 'production', 'autoAlloc')) for (const x of sellingGens(s)) x.allocShare = null; // 5.6.1 생산 배분 위임: 새 차는 몫이 없어 한도가 찬 달에 0대가 됐다. 출시 달은 주문 비례로 두고 월 결산 때 위임이 다시 나눈다
     }
     // 9.1 경험: 프로젝트를 마친(출시) 참여 직원 능력 +1~2(잠재력 상한), 직원 ID 순
     const ex = config.staff.exp, crew = s.staff.filter((y) => y.projectId === p.id || p.crew?.includes(y.id)).sort((a, b) => a.id - b.id);

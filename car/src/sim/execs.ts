@@ -150,16 +150,18 @@ function blendedUnit(s: CarState, g: Generation): number {
   const sum = rows.reduce((a, [rid, w]) => a + ex(w) * (regionPrice(s, g, rid) + opRev - uc - landedNow(s, rid, g.body, uc, m)), domD * dom);
   return sum / Math.max(1e-9, domD + exp);
 }
-/** 생산 배분 제안·자동 조정: 주문이 한도를 넘으면 대당 이익이 큰 차부터 채운다(아니면 모두 자동). now·after: 지난달 주문 기준 월 이익(대당 이익 × 만드는 대수) */
-export function profitAlloc(s: CarState) {
-  const gens = sellingGens(s), cap = capacityOf(s), demand = gens.map((g) => g.lastDemand), total = demand.reduce((a, b) => a + b, 0);
+/** 생산 배분 제안·자동 조정: 주문이 한도를 넘으면 대당 이익이 남는 차마다 주문 비례 몫의 allocMin을 먼저 주고, 나머지를 대당 이익이 큰 차부터 채운다(아니면 모두 자동).
+ *  5.6.1: 전에는 이익 순으로만 채워 한도가 모자라면 아래 차가 통째로 0대(몫 0)가 됐다. 대당 이익이 0 이하인 차는 몫 0(남는 한도만, allocate). now·after: 지난달 주문 기준 월 이익(대당 이익 × 만드는 대수) */
+export function profitAlloc(s: CarState, demand = sellingGens(s).map((g) => g.lastDemand)) { // 5.6.1 demand: 월 결산이 이번 달 주문으로 부른다
+  const gens = sellingGens(s), cap = capacityOf(s), total = demand.reduce((a, b) => a + b, 0);
   const unit = gens.map((g) => blendedUnit(s, g));
   let shares: (number | null)[] = gens.map(() => null);
   if (gens.length >= 2 && total > cap) {
-    let rem = cap;
+    const take = demand.map((d, i) => (unit[i] > 0 ? Math.min(d, (cap * d / total) * X.allocMin) : 0));
+    let rem = cap - take.reduce((a, b) => a + b, 0);
     const order = gens.map((_, i) => i).sort((a, b) => unit[b] - unit[a] || gens[a].id - gens[b].id);
-    shares = gens.map(() => 0);
-    for (const i of order) { const take = Math.max(0, Math.min(demand[i], rem)); shares[i] = Math.floor((take / cap) * 1000) / 1000; rem -= take; }
+    for (const i of order) if (unit[i] > 0) { const more = Math.max(0, Math.min(demand[i] - take[i], rem)); take[i] += more; rem -= more; }
+    shares = take.map((t) => Math.floor((t / cap) * 1e6) / 1e6); // 5.6.1 0.1% 단위로 내림하면 주문이 적은 차가 몫 0이 됐다
   }
   const profit = (sh: (number | null)[]) => allocate(cap, demand, sh).reduce((a, n, i) => a + n * unit[i], 0);
   const cur = gens.map((g) => g.allocShare);

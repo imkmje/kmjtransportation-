@@ -2,7 +2,7 @@
 // 판매 계산(market.ts)과 게임 난수는 건드리지 않는다(해시만 쓴다). 수치는 config.rivals.view
 import { config } from '../config';
 import { RIVALS, bodyById } from '../data';
-import { addNews, rivalHitAdd } from './events';
+import { addNews, eraNow, marketMult, rivalHitAdd } from './events';
 import { josa } from './josa';
 import { basePriceOf, bodyKey, cellMonthly, hashFirst, rivalA, rivalBase, rivalCellA, rivalCycle, rivalNoise, subPull, updateRivals } from './market';
 import { hash01 } from './rng';
@@ -62,12 +62,13 @@ export function rivalModelView(s: CarState, ri: number, body: string): RivalMode
   return { ...g, hit: (g.hit || rivalHitAdd(s, r.id, body, m) > 0) && g.critic >= topOther(s, ri, body, m), rivalId: r.id, company: r.name, body, name: rivalModelName(s.seed, ri, r.id, body), grades,
     price: Math.round(basePriceOf(s, body) * (1 + (def.premium ?? 0)) * (1 + (g.critic - V.criticMid) * V.pricePer) / 10) * 10, share, seed: Math.floor(hash01(s.seed, 10, ri, bodyKey(body), md.n) * 2 ** 31) };
 }
-/** 내 회사의 그 칸 점유(지난달 판매 ÷ 칸 월 규모, 0~1) */
+/** 내 회사의 그 칸 점유(지난달 판매 ÷ 칸 월 규모, 0~myShareMax).
+ *  5.6.1: 칸 규모에 시대 사건(차체 수요·시장 규모)을 넣고(판매 계산과 같은 규모), 상한을 둔다. 전에는 시대 사건·모터스포츠·할부 금융으로 판매가 칸 기본 규모를 넘으면 1이 되어 경쟁사 점유·월 판매가 모두 0으로 보였다 */
 export function myCellShare(s: CarState, body: string): number {
   let mine = 0;
   for (const n of s.nameplates) for (const x of n.generations) if (x.body === body && x.status !== 'discontinued') mine += x.sales.at(-1) ?? 0;
-  const size = cellMonthly(body, monthTime(monthOf(s.week)));
-  return size > 0 ? Math.min(1, mine / size) : 0;
+  const m = monthOf(s.week), e = eraNow(s.seed, m), size = cellMonthly(body, monthTime(m)) * (e.body[body] ?? 1) * marketMult(e);
+  return size > 0 ? Math.min(V.myShareMax, mine / size) : 0;
 }
 /** 한 차체 칸의 경쟁 모델(경쟁사 순) */
 export const rivalModelsIn = (s: CarState, body: string): RivalModelView[] => s.rivals.flatMap((r, ri) => (r.models[body] && !isOut(s, r.id) ? [rivalModelView(s, ri, body)] : []));

@@ -137,7 +137,7 @@ export const config = {
     faceliftAt: 0.5, faceliftKeep: 0.4, // 주기의 절반에 페이스리프트: 수명 나이를 40%로
     response: { from: 1985, to: 1995, share0: 0.1, k: 3 }, // 1.0.0 경쟁사의 대응(market.rivalResponse)
     // 2.0.0 경쟁 모델의 겉으로 보이는 값(표시용, 판매 계산에 쓰지 않는다. sim/rivals.ts). d = 모델 기본 A − 그때 경쟁 차 기본 A(rivalBase)
-    view: { criticMid: 6, criticPer: 10, hitAt: 0.6, statJitter: 0.6, pricePer: 0.02 }, // 추정 평론 = 6 + d × 10(1~10), 히트작 = 난수 몫이 noise의 60% 이상이고 같은 차급 다른 경쟁 모델보다 추정 평론이 낮지 않음(3.1.1), 능력치 = 평론 + 회사 모양 ± 0.6, 가격 = 시장 기준가 × (1 + (평론 − 6) × 2%)
+    view: { criticMid: 6, criticPer: 10, hitAt: 0.6, statJitter: 0.6, pricePer: 0.02, myShareMax: 0.95 }, // 5.6.1 myShareMax: 내 칸 점유 어림의 상한(우리 판매가 시대·보상으로 칸 규모를 넘어도 경쟁사 점유·월 판매가 0으로 보이지 않게) // 추정 평론 = 6 + d × 10(1~10), 히트작 = 난수 몫이 noise의 60% 이상이고 같은 차급 다른 경쟁 모델보다 추정 평론이 낮지 않음(3.1.1), 능력치 = 평론 + 회사 모양 ± 0.6, 가격 = 시장 기준가 × (1 + (평론 − 6) × 2%)
     // 4.0.0 경쟁사 6곳: 판매 계산의 경쟁 차 A에 차급마다 같은 배수를 곱해, 그 차급 Σ(기본 A + 강약)^지수가 처음 3곳(refIds) 때와 같게 한다(회사가 늘어도 경쟁 합은 그대로, 나눠 가질 뿐).
     // 전기차 전문 회사(rivals.json ev)는 세기 몫 = min(1, evFloor + 충전 인프라 × evPer)만큼만 센다(전기차가 퍼질수록 세진다). 등장 연도(from) ± entryJitter개월(시드 해시)
     refIds: ['hyundae', 'porty', 'toyoda'], evFloor: 0.15, evPer: 1.5, entryJitter: 12,
@@ -246,6 +246,7 @@ export const config = {
   exec: { // 0.7.0 임원(9.7). 금액 만원
     seats: [1, 2, 4, 5, 6, 6, 6], // 본사 등급별 임원 자리 수
     allowance: 300, // 직원을 임원으로 임명하면 월급에 더하는 수당(월)
+    allocMin: 0.5, // 5.6.1 생산 배분 자동 조정: 주문이 한도를 넘어도 대당 이익이 남는 차는 주문 비례 몫의 이만큼을 먼저 받는다(한 차만 0대가 되지 않게). 나머지는 대당 이익이 큰 차부터
     seatAllowance: [0, 0, 5000, 7000, 9000, 10000], // 0.8.0: 임원이 n명일 때 임원마다 더 붙는 수당(월). 2명까지(본사 1~2등급)는 0, 3명부터 누진. 임원이 정원 밖이 되어 균형을 여기와 replace(기준·폭·간격)로 맞춘다
     hiredPayMult: 1.6, // 외부에서 뽑은 임원의 월급 = 직원 월급 공식(능력) × 1.6
     postCost: 3000, candidates: 3, expireWeeks: 4, // 임원 공고비, 후보 수, 후보가 기다리는 주
@@ -494,7 +495,7 @@ export const config = {
     on: true,
     races: 10, firstMonth: 2, lockMonth: 1, // 3월부터 10경기, 2월 결산에 그해 계획 확정(연중 변경은 다음 시즌)
     points: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1],
-    noise: 9, rivalJitter: 3, forecastRuns: 200,
+    noise: 9, rivalJitter: 5, forecastRuns: 200, // 5.6.1 rivalJitter 3 → 5(한 시즌 10경기는 성적이 거의 전력 차로 정해져, 해마다 상대 흔들림을 키워 우승 확률이 계단이 아니게)
     stepNames: ['작게', '보통', '크게', '전력'], stepPts: [20, 30, 40, 50],
     carRef: [5, 10], elite: { pts: 10, full: 4 }, exp: { step: 2, max: 10, decay: 3 },
     warnShare: 0.25, autoShare: 0.1, // 직접 정한 연 예산 합이 현금의 25%를 넘으면 경고. 위임(시장 조사 임원 '모터스포츠 예산 자동 조정')은 연 예산 합이 현금의 10%를 넘지 않게
@@ -505,6 +506,10 @@ export const config = {
     // 우승 기념 한정판(결정, events.json motorLimited): 출전 차(포뮬러는 판매 중 평론이 가장 높은 차) 바탕의 고성능판(variants.json gt) 한정 생산.
     // 값 = 그 차 시장 기준가 × 고성능판 가격 배수 × priceMult, 대당 원가 = 그 차 대당 원가 × 고성능판 원가 배수. 비용(결정 때) = 대수 × 대당 원가 + 바탕 개발비 × 고성능판 개발비 몫 × devShare(최소 devMin). months개월에 나눠 다 팔린다
     limited: { priceMult: 2, devShare: 0.1, devMin: 100000, months: 6 },
+    // 5.6.1 연 예산 배수(ref: 투어링 2조·랠리 10조·포뮬러 40조, 만원) = clamp((최근 12개월 매출 ÷ 급별 기준 매출 ref) ^ exp, 1, max). 매출이 기준 이하인 초반은 5.6.0 금액 그대로. 한정판 대수는 배수 ^ limitedExp(약하게). 보상은 그대로
+    scale: { ref: { touring: 200000000, rally: 1000000000, formula: 4000000000 }, exp: 0.35, max: 3, limitedExp: 0.3 },
+    // 5.6.1 상대 팀 전력 성장: 급마다 from년부터 해마다 perYear, 최대 max(내 쪽 연구 점수는 '그해까지 나온 기술 중 완료 몫'이라 시대가 흘러도 상대 기준이고, 경험만 쌓여 후반 우승이 쉬웠다)
+    rivalGrowth: { touring: { from: 1985, perYear: 0.2, max: 4 }, rally: { from: 1995, perYear: 0.2, max: 5.5 }, formula: { from: 2005, perYear: 0.2, max: 1 } }, // 후반 전력 단계(전담팀 없이 연구 완료·출전 차 평론 10·경험 최대)의 우승 확률이 투어링 약 58%·랠리 약 50%·포뮬러 약 31%(2025~2059, 시드 1~6)
     series: [
       { id: 'touring', name: '국내 투어링', short: '투어링', hq: 3, region: false, budget: [500000, 1000000, 1500000, 2000000],
         bodies: ['sedanS', 'sedanM', 'sedanL', 'hatch'], car: 12, researchPts: 10, fields: ['powertrain', 'body'],

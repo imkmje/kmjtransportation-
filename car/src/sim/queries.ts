@@ -282,7 +282,7 @@ export function factoryInfo(s: CarState): {
 } {
   const reason = factoryExpandError(s), cap = capacityOf(s), b = s.factory.build;
   const cars = sellingGens(s).map((g): FactoryCar => {
-    const produced = g.sales.at(-1) ?? 0;
+    const produced = Math.max(0, Math.round(g.lastDemand - g.lostSales)); // 5.6.1 국내 공장이 만든 대수(수출 포함). 국내 판매(sales)만 보면 수출이 많은 차가 '0대 생산'으로 보였다
     return { generationId: g.id, name: s.nameplates.find((n) => n.generations.includes(g))?.name ?? '', demand: g.lastDemand, produced, backlog: g.lostSales, manual: g.allocShare, share: produced / cap };
   });
   const demand = cars.reduce((a, c) => a + c.demand, 0), produced = cars.reduce((a, c) => a + c.produced, 0);
@@ -478,7 +478,7 @@ export function bestTeam(s: CarState, spec: ProjectSpec, opts: { includeBusy?: b
 import { josa as josaQ } from './josa';
 const STAT_KO: Record<string, string> = { P: '성능', E: '연비', U: '실용', D: '디자인', Q: '품질' };
 export { hallOfFame, type HallOfFame, type HallCar, type HallRow } from './hall';
-export { motorInfo, forecast as motorForecast, seriesError as motorSeriesError, SERIES as MOTOR_SERIES, rewardShare as motorRewardShare, teamName as motorTeamName } from './motor'; // 5.6.0
+export { motorInfo, motorEliteBusy, forecast as motorForecast, seriesError as motorSeriesError, SERIES as MOTOR_SERIES, rewardShare as motorRewardShare, teamName as motorTeamName } from './motor'; // 5.6.0
 
 // ---------- 1.1.0 장비 구성 ----------
 export { equipInfo, recommendedEquip, equipChanges, expectation, takeRate, optPrice, bodyClass, equipOf, type Expectation } from './equip';

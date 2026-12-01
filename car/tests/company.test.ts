@@ -399,7 +399,7 @@ describe('공장(9.3)', () => {
     expect(a.sales.at(-1)).toBe(Math.round((a.lastDemand * cap) / total)); expect(b.sales.at(-1)).toBe(Math.round((b.lastDemand * cap) / total));
     expect(a.lostSales).toBeCloseTo(a.lastDemand - a.sales.at(-1)!, 9);
     ok(g.command({ type: 'setAllocation', generationId: a.id, share: 0.7 }));
-    expect(reason(g.command({ type: 'setAllocation', generationId: b.id, share: 0.31 }))).toBe('차종별 배분의 합이 100%를 넘습니다.');
+    expect(reason(g.command({ type: 'setAllocation', generationId: b.id, share: 0.31 }))).toBe('차종별 배분의 합이 100%를 넘습니다(다른 차에 직접 정한 몫 70% + 이 차 31%). 이 차는 30%까지 정할 수 있습니다.');
     expect(reason(g.command({ type: 'setAllocation', generationId: b.id, share: 1.5 }))).toBe('배분 몫은 0~100% 사이여야 합니다.');
     expect(reason(g.command({ type: 'setAllocation', generationId: 999, share: 0.1 }))).toBe('판매 중인 차가 아닙니다.');
     toMonthEnd(g);
