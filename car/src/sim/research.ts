@@ -5,6 +5,7 @@ import { isAway } from './company';
 import { josa } from './josa';
 import { monthOf, yearOf } from './time';
 import { motorResearchMult } from './motor';
+import { futurePtCut } from './future';
 import { REGION, eraTimeline } from './events';
 import type { Battery, BodyDef, CarState, GameEvent, OptionDef, PowertrainDef, Staff, TechDef, TechEffect, TechField } from './types';
 
@@ -64,7 +65,8 @@ export const devSpeed = (s: CarState): number => sumOf(s, 'devSpeed');
 export function ptCostAdd(s: CarState, powertrain: string, battery?: Battery, platform?: boolean): number {
   const pt = powertrainById(powertrain), V = config.ev;
   const add = pt.minCostAdd === undefined ? pt.costAdd : Math.max(pt.minCostAdd, pt.costAdd - sumOf(s, 'evCostCut'));
-  return powertrain === config.events.charging.powertrain ? add * V.battery[battery ?? 'std'].cost * (platform ? 1 - V.platform.costCut : 1) : add;
+  const cut = s.future ? 1 - futurePtCut(s, powertrain) : 1; // 5.8.0 미래 기술 과제(전고체·수소)의 끝낸 단계
+  return (powertrain === config.events.charging.powertrain ? add * V.battery[battery ?? 'std'].cost * (platform ? 1 - V.platform.costCut : 1) : add) * cut;
 }
 /** 1.2.0 전기차 충전 연구 단계(충전 속도 효과를 낸 기술 수) */
 export const chargeStep = (s: CarState): number => effectsOf(s).filter((e) => e.type === 'evCharge').length;

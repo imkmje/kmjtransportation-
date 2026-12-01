@@ -579,4 +579,46 @@ export const config = {
     special: { gap: 12, share: 0.04, min: 30, step: 10, price: 1.6, cost: 1.15, months: 3, her: 1 },
     year: { months: 6, max: 2, cost: 20, at: [0.5, 0.75], minAge: 12 },
   },
+  // 5.8.0 미래 기술 대형 과제(sim/future.ts, 설계서 10.5). 금액 만원. 실패 없음: 단계마다 '진척 금액'(cost)을 채우면 끝난다.
+  // 한 달 투자 = 과제의 전력 연 투자(full) × 단계 몫(share) ÷ 12, 진척 = 낸 돈 × 속도(1 + 연구소 + 직속 전담팀 + 모터스포츠 우승 + 배터리 공장(전고체만)). 공동 개발은 낸 돈의 1 ÷ costShare배가 진척(비용을 나눈다), 그 단계는 독점 가산 없음.
+  // 현금 보호: 이번 달 낼 돈이 (결산 뒤 현금 − 운영비 reserveMonths개월 치)를 넘으면 가장 비싼 과제부터 단계를 한 칸씩 낮추고(뉴스), 낮음으로도 넘으면 남는 만큼만 낸다(진척은 그만큼, 사라지지 않는다).
+  // 이득(끝낸 단계마다, 상한이 있어 끝없이 불지 않는다): 대상 차 수요 + demand(국내·자회사), 출시 평론 + critic, 대상 동력 원가 가산 × (1 − ptCut), 평판 + rep. 경쟁사보다 먼저 끝낸 단계는 경쟁사가 따라올 때(rival년 ± 시드 1년)까지 수요 + first.demand, 끝낼 때 평판 + rep × first.rep
+  // 경쟁사의 단계 완료는 표시와 독점 기간 계산에만 쓴다(경쟁 차 세기는 그대로)
+  future: {
+    on: true,
+    levels: ['낮음', '보통', '높음', '전력'], share: [0.4, 0.6, 0.8, 1],
+    reserveMonths: 6, autoShare: 0.1, // 위임(연구소장 '미래 기술 투자 자동 조정'): 연 투자 합이 현금의 10% 안(가장 비싼 과제부터 낮추되 낮음 아래로는 내리지 않는다)
+    demandCap: 0.25, ptCutCap: 0.5, // 한 차가 받는 과제 수요 가산 합 상한, 동력 원가 가산 절감 상한
+    first: { demand: 0.04, rep: 0.5, jitter: 1 },
+    elite: { speed: 0.25, full: 4 }, // 직속 전담팀 배치: 속도 + 0.25 × min(1, 전담팀원 ÷ 4). 배치한 동안 전담팀은 차를 개발하지 못한다
+    motor: 0.5, // 모터스포츠 우승의 연구 가산(+25%, 12개월) × 0.5를 모든 과제 속도에
+    battery: 0.08, // 전고체: 배터리 공장 등급마다 속도 + 8%
+    joint: { costShare: 0.5 }, // 기술 제휴(경쟁사와 공동 개발): 비용 절반, 독점 가산 없음. 제휴가 하나 이상 있을 때
+    // 전용 연구소(본사 hq등급부터): 건설비 본사 현금, 공사 months개월, 과제에 투자하는 달만 유지비. 속도 + speed
+    lab: { hq: 5, levels: [{ cost: 50000000, upkeep: 200000, speed: 0.15, months: 12 }, { cost: 150000000, upkeep: 500000, speed: 0.3, months: 18 }, { cost: 300000000, upkeep: 1000000, speed: 0.45, months: 24 }] },
+    projects: [
+      { id: 'auto', name: '자율 주행', open: { year: 2015, hq: 5, tech: 'el_adas' }, full: 260000000,
+        target: { options: ['adas', 'autonomy2', 'autonomy3', 'autonomy4'] as string[], powertrains: [] as string[], bodies: [] as string[] }, targetName: '주행 보조·자율주행 장비를 넣은 차',
+        stages: [
+          { name: '운전 보조 고도화', cost: 200000000, demand: 0.02, critic: 0.2, ptCut: 0, rep: 5, rival: 2020 },
+          { name: '고속도로 자율 주행', cost: 330000000, demand: 0.03, critic: 0.3, ptCut: 0, rep: 8, rival: 2027 },
+          { name: '도심 자율 주행', cost: 500000000, demand: 0.04, critic: 0.3, ptCut: 0, rep: 12, rival: 2035 },
+          { name: '완전 자율 주행', cost: 620000000, demand: 0.05, critic: 0.4, ptCut: 0, rep: 20, rival: 2045 },
+        ] },
+      { id: 'solid', name: '전고체 배터리', open: { year: 2020, hq: 5, tech: 'ec_battery2' }, full: 230000000,
+        target: { options: [] as string[], powertrains: ['ev'] as string[], bodies: [] as string[] }, targetName: '전기차',
+        stages: [
+          { name: '셀 신뢰성 확보', cost: 330000000, demand: 0.02, critic: 0.2, ptCut: 0.03, rep: 5, rival: 2026 },
+          { name: '시범 생산 라인', cost: 430000000, demand: 0.03, critic: 0.2, ptCut: 0.05, rep: 8, rival: 2031 },
+          { name: '대량 양산 공정', cost: 560000000, demand: 0.04, critic: 0.3, ptCut: 0.07, rep: 15, rival: 2037 },
+        ] },
+      { id: 'h2', name: '수소 연료 전지', open: { year: 2005, hq: 5, tech: 'ec_hybrid2' }, full: 150000000,
+        target: { options: [] as string[], powertrains: ['ev', 'hybrid'] as string[], bodies: ['suvL', 'pickup', 'minivan', 'sedanL'] as string[] }, targetName: '대형 세단·대형 SUV·미니밴·픽업의 하이브리드·전기차',
+        stages: [
+          { name: '연료 전지 스택', cost: 200000000, demand: 0.03, critic: 0.2, ptCut: 0.01, rep: 4, rival: 2010 },
+          { name: '수소 저장·충전', cost: 260000000, demand: 0.04, critic: 0.2, ptCut: 0.01, rep: 6, rival: 2016 },
+          { name: '연료 전지 전기차', cost: 360000000, demand: 0.05, critic: 0.3, ptCut: 0.02, rep: 12, rival: 2025 },
+        ] },
+    ],
+  },
 };

@@ -14,10 +14,11 @@ import { autoLaunching, delegationOn } from './execs';
 import { josa } from './josa';
 import { faceliftPreview, advice } from './queries';
 import { motorInfo } from './motor';
+import { FUTURE, futureDelegated, futureOpenError } from './future';
 import { won } from './won';
 import type { CarState } from './types';
 
-export type TodoKind = 'choice' | 'ready' | 'cands' | 'cash' | 'regulation' | 'reports' | 'exec' | 'retrofit' | 'capacity' | 'equip' | 'facelift' | 'fullchange' | 'team' | 'research' | 'tired' | 'hire' | 'motor' | 'motorResult' | 'motorRace'; // motor·motorResult·motorRace(5.6.0): 올해 모터스포츠 계획·지난 시즌 결과·지난 경기 결과(참고)
+export type TodoKind = 'choice' | 'ready' | 'cands' | 'cash' | 'regulation' | 'reports' | 'exec' | 'retrofit' | 'capacity' | 'equip' | 'facelift' | 'fullchange' | 'team' | 'research' | 'tired' | 'hire' | 'motor' | 'motorResult' | 'motorRace' | 'future' | 'futureDone'; // motor·motorResult·motorRace(5.6.0): 올해 모터스포츠 계획·지난 시즌 결과·지난 경기 결과(참고)
 /** goto.tab: garage(id = 세대) · dev(sub 'launch' + id = 프로젝트, sub 'plan' = 신차 기획) · company(sub = 회사 안쪽 탭) · choice(id = 선택 사건) · reports(보고함) */
 export interface TodoGoto { tab: string; sub?: string; id?: number }
 export interface TodoItem { key: string; kind: TodoKind; title: string; detail: string; goto: TodoGoto; urgent: boolean }
@@ -26,7 +27,7 @@ export interface TodoItem { key: string; kind: TodoKind; title: string; detail: 
 export interface TodoExec { vacant: number; unread: number; lastUnread: number }
 const NO_EXEC: TodoExec = { vacant: 0, unread: 0, lastUnread: 0 };
 
-const ORDER: TodoKind[] = ['choice', 'ready', 'cands', 'cash', 'regulation', 'motorResult', 'motor', 'reports', 'exec', 'retrofit', 'capacity', 'equip', 'facelift', 'fullchange', 'team', 'research', 'tired', 'hire', 'motorRace'];
+const ORDER: TodoKind[] = ['choice', 'ready', 'cands', 'cash', 'regulation', 'motorResult', 'motor', 'futureDone', 'future', 'reports', 'exec', 'retrofit', 'capacity', 'equip', 'facelift', 'fullchange', 'team', 'research', 'tired', 'hire', 'motorRace'];
 const nameOfGen = (s: CarState, genId: number) => s.nameplates.find((n) => n.generations.some((g) => g.id === genId))?.name ?? '';
 
 export function todoItems(s: CarState, exec: TodoExec = NO_EXEC): TodoItem[] {
@@ -81,10 +82,20 @@ export function todoItems(s: CarState, exec: TodoExec = NO_EXEC): TodoItem[] {
   if (tired) add('tired', 'tired', `지친 직원 ${tired}명`, '컨디션이 낮아 일의 성과가 줄었습니다. 휴식을 줄 수 있습니다.', { tab: 'company', sub: 'staff' });
   if (!s.candidates.length && staffCount(s) < staffCap(s) && !delegationOn(s, 'hr', 'autoHire')) add('hire', 'hire', `정원에 여유가 있습니다(${staffCount(s)}/${staffCap(s)}명)`, '채용 공고를 낼 수 있습니다.', { tab: 'company', sub: 'staff' });
   if (config.motorsport.on) motorTodos(s, add);
+  if (config.future.on) futureTodos(s, add);
 
   return out.sort((a, b) => Number(b.urgent) - Number(a.urgent) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
 
+/** 5.8.0 미래 기술: 과제가 열렸는데 시작하지 않았을 때(위임이면 없음), 단계를 끝냈을 때(본 뒤 사라짐) */
+function futureTodos(s: CarState, add: (key: string, kind: TodoKind, title: string, detail: string, goto: TodoGoto, urgent?: boolean) => void): void {
+  const goto = { tab: 'company', sub: 'research' }, del = futureDelegated(s);
+  for (const d of FUTURE) {
+    const p = s.future?.p[d.id];
+    if (p && p.stage > (p.ack ?? 0)) { const x = d.stages[p.stage - 1]; add(`futureDone:${d.id}:${p.stage}`, 'futureDone', `${d.name} ${p.stage}단계 「${x.name}」 완료`, p.stage >= d.stages.length ? '과제를 모두 마쳤습니다. 이득은 계속 받습니다.' : `${d.targetName} 수요 +${Math.round(x.demand * 100)}%, 새로 내는 차 평론 +${x.critic}. 다음 단계 「${d.stages[p.stage].name}」${p.lv === null ? `${josa(d.stages[p.stage].name, '은/는')} 멈춰 있습니다` : `${josa(d.stages[p.stage].name, '을/를')} 이어 갑니다`}.`, goto); continue; }
+    if (!del && (!p || (p.lv === null && p.ack === undefined)) && !futureOpenError(s, d.id)) add(`future:${d.id}`, 'future', `미래 기술 과제 「${d.name}」${josa(d.name, '을/를')} 시작할 수 있습니다`, `${d.stages.length}단계, 전력으로 약 ${Math.round(d.stages.reduce((a, x) => a + x.cost, 0) / d.full)}년. 연 투자 단계를 고르면 다음 월 결산부터 진척이 쌓입니다.`, goto);
+  }
+}
 /** 5.6.0 모터스포츠: 1~2월(확정 전) 올해 계획(위임이면 없음), 지난 시즌 결과(본 뒤 사라짐), 시즌 중 지난 경기 결과(참고) */
 function motorTodos(s: CarState, add: (key: string, kind: TodoKind, title: string, detail: string, goto: TodoGoto, urgent?: boolean) => void): void {
   const I = motorInfo(s, false), M = config.motorsport, goto = { tab: 'motor' };

@@ -640,6 +640,12 @@ export function startApp(): void {
     sheetBody.innerHTML = `<div class="yr">${I.decadePaper(game.state, d, myLogo(22))}</div>`;
     openSheet(true); renderTop();
   }
+  /** 5.8.0 연 보고서의 미래 기술: 그해 투자와 끝낸 단계 */
+  function yearFuture(y: number): string {
+    const s = game!.state, spent = s.years?.[y]?.future ?? 0, done = Q.futureInfo(s).projects.flatMap((p) => p.stages.filter((x) => x.doneAt !== null && yearOfMonth(x.doneAt) === y).map((x) => `${p.name} ${x.i + 1}단계 「${x.name}」${x.first ? ' · 세계 최초' : ''}`));
+    return spent || done.length ? `<p class="lbl">미래 기술</p><p class="hint yr-fut">투자 ${money(spent)}</p>${li0(done)}` : '';
+  }
+  const li0 = (xs: string[]) => (xs.length ? `<ul class="yr-list">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
   /** 4.0.0 연 보고서의 해외 비중(연 기록) */
   function yearWorld(y: number): string {
     const L = game!.state.years?.[y], w = L?.world; if (!L || !w) return '';
@@ -657,7 +663,7 @@ export function startApp(): void {
     sheetBody.innerHTML = `<div class="yr"><div class="eyebrow"><i></i>${esc(game.state.companyName)} · 연 보고서</div><h2>${y}년 연 보고서</h2>${money4}
       <div class="yr-cols"><section><p class="lbl">차종별 판매와 이익</p>${cars}${r.best ? `<p class="hint">가장 잘 팔린 차: <b>${esc(r.best.name)}</b> ${num(r.best.sold)}대</p>` : ''}
         <p class="lbl">직원</p><p class="hint">직원 ${r.staff}명${r.execs.length ? ` · 임원 ${r.execs.map(esc).join(', ')}` : ' · 임원 없음'}</p>
-        <p class="lbl">올해 출시</p>${li(r.launches, '없음')}<p class="lbl">올해 단종</p>${li(r.discontinued, '없음')}<p class="lbl">올해 끝낸 연구</p>${li(r.research, '없음')}</section>
+        <p class="lbl">올해 출시</p>${li(r.launches, '없음')}<p class="lbl">올해 단종</p>${li(r.discontinued, '없음')}<p class="lbl">올해 끝낸 연구</p>${li(r.research, '없음')}${yearFuture(y)}</section>
       <section>${yearWorld(y)}<p class="lbl">평판 변화와 이유</p>${rep}<p class="lbl">주요 사건</p>${li(r.events.map(newsLine), '없음')}${r.next.length ? `<p class="lbl">내년에 볼 것</p>${li(r.next, '')}` : ''}</section></div>
       <div class="row end" style="margin-top:12px"><button class="btn ink" data-act="closeSheet">닫기</button></div></div>`;
     openSheet(true); renderTop();
@@ -671,7 +677,7 @@ export function startApp(): void {
     const hqOf = (e: typeof L) => e.upkeepHq ?? Math.min(e.upkeep, Q.hqInfo(s).current.upkeep); // 0.5.1 전 장부는 지금 본사 유지비로 나눈다(재무 화면과 같게)
     // 지출 줄: [이름, 이번 달, 전월]. 임원·연구는 0.9.0부터 장부에 따로 있다(예전 달은 월급·일회성에 들어 있음)
     const costs = (e: typeof L): [string, number][] => [['차 원가', e.cogs], [e.execPay === undefined ? '직원·임원 월급' : '직원 월급', e.salaries - (e.execPay ?? 0)], ['임원 월급', e.execPay ?? 0], ['본사 유지비', hqOf(e)], [s.batteryPlant.level || s.batteryPlant.build ? '공장 유지비(배터리 공장 포함)' : '공장 유지비', e.upkeep - hqOf(e)],
-      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장 유지비', e.worldUpkeep ?? 0], ['해외 진출·판매 법인·현지 공장 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0)]]; // 4.0.0 해외 항목
+      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장 유지비', e.worldUpkeep ?? 0], ['해외 진출·판매 법인·현지 공장 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['미래 기술 과제(투자·연구소 유지비)', e.future ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0)]]; // 4.0.0 해외 항목
     const cur = costs(L), prev = P ? costs(P) : null;
     const dd = (a: number, b: number | undefined, cost = false) => b === undefined ? '<td class="r d">—</td>' : Math.round(a - b) === 0 ? '<td class="r d">±0</td>' : `<td class="r d ${(a > b) !== cost ? 'pos' : 'neg'}">${money(a - b, true)}</td>`;
     const kp = (label: string, v: string, a: number, b: number | undefined, cls = '') => `<div class="kpi"><small>${label}</small><b class="${longCls(cls, v)}">${v}</b>${b === undefined ? '' : `<small class="${a >= b ? 'pos' : 'neg'}">전월 대비 ${label === '판매' ? `${a - b >= 0 ? '+' : '−'}${num(Math.abs(a - b))}대` : money(a - b, true)}</small>`}</div>`;
@@ -831,8 +837,8 @@ export function startApp(): void {
   const todoSnooze = new Map<string, number>(); // 항목 키 → 이 달(포함)까지 숨김. 화면 메모리에만(불러오면 다시 보인다)
   const REF_KINDS = new Set<string>(['exec', 'team', 'research', 'hire', 'motorRace']); // 늘 떠 있는 참고 항목(5.6.0 모터스포츠 경기 결과)
   const NO_MUTE = new Set<string>(['choice', 'cash', 'ready', 'regulation']); // 끌 수 없는 종류
-  const TODO_TAG: Record<Q.TodoKind, string> = { choice: '결정', ready: '출시', cands: '채용', cash: '현금', regulation: '규제', reports: '보고', exec: '임원', retrofit: '장비', capacity: '생산', equip: '장비', facelift: '얼굴', fullchange: '세대', team: '개발', research: '연구', tired: '휴식', hire: '정원', motor: '경주', motorResult: '경주', motorRace: '경주' };
-  const TODO_KIND_NAME: Record<Q.TodoKind, string> = { choice: '결정할 사건', ready: '출시 대기', cands: '채용 후보', cash: '현금 마이너스', regulation: '규제', reports: '임원 보고', exec: '빈 임원 자리', retrofit: '의무 장비', capacity: '생산 한도', equip: '장비 기대 미달', facelift: '페이스리프트 적기', fullchange: '풀체인지', team: '빈 개발팀', research: '빈 연구 칸', tired: '지친 직원', hire: '정원 여유', motor: '모터스포츠 계획', motorResult: '모터스포츠 시즌 결과', motorRace: '모터스포츠 경기' };
+  const TODO_TAG: Record<Q.TodoKind, string> = { choice: '결정', ready: '출시', cands: '채용', cash: '현금', regulation: '규제', reports: '보고', exec: '임원', retrofit: '장비', capacity: '생산', equip: '장비', facelift: '얼굴', fullchange: '세대', team: '개발', research: '연구', tired: '휴식', hire: '정원', motor: '경주', motorResult: '경주', motorRace: '경주', future: '미래', futureDone: '미래' };
+  const TODO_KIND_NAME: Record<Q.TodoKind, string> = { choice: '결정할 사건', ready: '출시 대기', cands: '채용 후보', cash: '현금 마이너스', regulation: '규제', reports: '임원 보고', exec: '빈 임원 자리', retrofit: '의무 장비', capacity: '생산 한도', equip: '장비 기대 미달', facelift: '페이스리프트 적기', fullchange: '풀체인지', team: '빈 개발팀', research: '빈 연구 칸', tired: '지친 직원', hire: '정원 여유', motor: '모터스포츠 계획', motorResult: '모터스포츠 시즌 결과', motorRace: '모터스포츠 경기', future: '미래 기술 과제', futureDone: '미래 기술 단계 완료' };
   /** 서랍·배지에 보이는 할 일(숨긴 것 빼고) */
   const shownTodos = () => { const m = monthOf(game!.state.week); return todos().filter((t) => !todoMute.has(t.kind) && !((todoSnooze.get(t.key) ?? -1) >= m)); };
   /** 배지 숫자: 급한 일 + 지금 할 수 있는 일(참고 제외) */
@@ -1173,7 +1179,7 @@ export function startApp(): void {
   let todaySel: string | null = null; // 고른 일(키). null = 맨 위, '' = 아무것도 펼치지 않음(세로 화면)
   // 5.1.0 오늘 탭 줄: 같은 종류는 한 줄로 묶고, 기한 있는 결정·멈춰 있는 일만 '정할 일'(나머지는 '참고'), 기한이 가까운 순
   type TdRow = Q.TodoItem & { items: Q.TodoItem[]; ref: boolean; due: number };
-  const DECIDE = new Set<string>(['choice', 'ready', 'cands', 'cash', 'regulation', 'research', 'team', 'fullchange', 'facelift', 'motor', 'motorResult']); // 5.6.0 모터스포츠 경기 결과(motorRace)는 참고
+  const DECIDE = new Set<string>(['choice', 'ready', 'cands', 'cash', 'regulation', 'research', 'team', 'fullchange', 'facelift', 'motor', 'motorResult', 'future', 'futureDone']); // 5.8.0 미래 기술 과제, 5.6.0 모터스포츠 경기 결과(motorRace)는 참고
   const GROUP_TITLE: Partial<Record<Q.TodoKind, (n: number) => string>> = { capacity: (n) => `주문이 생산을 넘는 차 ${n}종`, equip: (n) => `기대 장비가 빠진 차 ${n}종`, retrofit: (n) => `의무 장비를 넣을 차 ${n}종`, facelift: (n) => `페이스리프트 적기인 차 ${n}종`, fullchange: (n) => `풀체인지할 수 있는 차 ${n}종`, regulation: (n) => `규제 대응 ${n}건`, ready: (n) => `출시 준비가 끝난 차 ${n}대` };
   function todayRows(): TdRow[] {
     if (!game) return [];
@@ -1199,6 +1205,7 @@ export function startApp(): void {
     for (const a of Q.researchInfo(s).active) rows.push(row('tab', ' data-v="research"', `연구 · ${esc(a.name)}`, a.weeksLeft === null ? '—' : `${a.weeksLeft}주`));
     for (const x of s.subs ?? []) { const d = Q.subDetail(s, x.id); if (d && d.mode === 'delegate') rows.push(row('cotab', ' data-v="sub"', `자회사 「${esc(d.name)}」 (전반 위임)`, `이익 ${money(d.lastMonth?.profit ?? 0, true)}`)); }
     for (const r of WD.regionViews(s)) if (r.open && r.auto) rows.push(row('cotab', ' data-v="world"', `자동 수출 · ${esc(r.name)}`, `${num(r.sold)}대`));
+    { const F = Q.futureInfo(s); for (const p of F.projects) if (p.started && !p.fin && p.open) rows.push(row('futGo', ` data-v="${p.id}"`, `미래 기술 · ${esc(p.name)} ${p.stage}/${p.of}단계${F.delegated ? ' (위임)' : ''}`, p.lv === null ? '멈춤' : p.eta.year ? `${p.eta.year}년 완료` : '—')); } // 5.8.0
     { const I = Q.motorInfo(s, false), on = I.series.filter((x) => x.season); if (I.delegated || on.length) rows.push(row('msGo', '', `모터스포츠${I.delegated ? ' (위임)' : ''}${on.length ? ` · ${on.map((x) => `${esc(x.short)} 종합 ${x.season!.rank}위`).join(' · ')}` : ''}`, on.length ? `${on[0].season!.races}/${on[0].season!.of}전` : `${I.planYear} 시즌 준비`)); } // 5.6.0
     for (const r of WD.regionViews(s)) if (r.plant?.level || r.plant?.build) rows.push(row('cotab', ' data-v="world"', `현지 공장 · ${esc(r.name)}${r.plant.build ? ` ${r.plant.build.level}등급 공사` : ''}`, r.plant.build ? `${r.plant.build.monthsLeft}개월` : `${num(r.plant.made)}대`)); // 5.5.0
     const n = Q.autoLog(s, 99).filter((x) => x.week > s.week - config.time.weeksPerMonth).length;
@@ -1246,11 +1253,23 @@ export function startApp(): void {
       }
       case 'team': body = tdHead('개발', t.title, t.detail) + `<div class="row td-btns"><button class="btn ink" data-act="plan">새 차 기획</button><button class="btn" data-act="devTab">개발 현황</button></div>`; break;
       case 'motor': case 'motorResult': case 'motorRace': body = motorTodo(t); break; // 5.6.0
+      case 'future': case 'futureDone': body = futureTodo(t); break; // 5.8.0
       case 'ready': body = tdHead('출시', t.title, t.detail) + `<div class="row td-btns">${go1('출시 준비')}</div>`; break;
       case 'reports': body = tdHead('보고', t.title, t.detail) + `<div class="row td-btns"><button class="btn ink" data-act="tdReports">보고 보기</button></div>`; break;
       default: body = tdHead(TODO_KIND_NAME[t.kind], t.title, t.detail) + `<div class="row td-btns">${go1('해당 화면으로')}</div>`;
     }
     return body + later;
+  }
+  /** 5.8.0 오늘 탭의 미래 기술: 과제가 열림(투자 단계 고르기), 단계 완료(이득과 다음 단계, [확인]) */
+  function futureTodo(t: Q.TodoItem): string {
+    const s = game!.state, id = t.key.split(':')[1], I = Q.futureInfo(s), p = I.projects.find((x) => x.id === id);
+    if (!p) return tdHead('미래 기술', t.title, t.detail);
+    const go = `<button class="btn" data-act="futGo" data-v="${p.id}">연구 화면에서 보기</button>`;
+    if (t.kind === 'future') return tdHead('미래 기술', t.title, `${p.targetName}의 수요와 새로 내는 차의 평론이 단계마다 오릅니다. 실패하지 않고, 투자가 적으면 기간만 늘어납니다. 지금 현금 ${money(s.cash)}.`)
+      + `<div class="td-card"><p class="lbl">연 투자 단계${ib('term:투자 단계')}</p>${futSteps(p)}<p class="note">연구소장에게 '미래 기술 투자 자동 조정'을 위임하면 현금의 ${Math.round(I.autoShare * 100)}% 안에서 알아서 정합니다${ib('term:미래 기술 위임')}.</p><div class="row td-btns">${go}</div></div>`;
+    const x = p.stages[p.stage - 1];
+    return tdHead('미래 기술', t.title, t.detail)
+      + `<div class="td-card">${futStageTable(p)}<div class="row td-btns"><button class="btn ink" data-act="futAck" data-v="${p.id}">확인</button>${go}</div>${x?.first ? `<p class="hint">경쟁사보다 먼저 끝내 ${x.rivalYear}년까지 수요가 더 늘어납니다${ib('term:먼저 끝낸 가산')}.</p>` : ''}</div>`;
   }
   /** 5.6.0 오늘 탭의 모터스포츠: 올해 계획(급마다 예산·예상 순위, [이대로 확정]), 지난 시즌 결과([확인]), 지난 경기(참고) */
   function motorTodo(t: Q.TodoItem): string {
@@ -1354,7 +1373,7 @@ export function startApp(): void {
     return `개발팀 ${n}개가 모두 바쁩니다. 진행 중인 개발이 끝나야 합니다.${w ? ` 출시 대기 중인 ${w}${josa(w.slice(-2, -1), '을/를')} 출시하거나 취소하면 자리가 납니다.` : ''}${s.hqLevel < config.hq.levels.length ? ' 본사를 키우면 개발팀이 늘어납니다.' : ''}`;
   };
   /** 4.1.0 전담팀이 쉬고(개발 없음) 쉬는 팀원이 있다 */
-  const eliteFree = (): boolean => { const s = game!.state, E = Q.eliteInfo(s); return E.open && !E.busy && !Q.motorEliteBusy(s) && s.staff.some((x) => x.elite && x.projectId === null); }; // 5.6.1 모터스포츠에 배치된 시즌은 쉬는 전담팀이 아니다
+  const eliteFree = (): boolean => { const s = game!.state, E = Q.eliteInfo(s); return E.open && !E.busy && !Q.motorEliteBusy(s) && !Q.futureEliteBusy(s) && s.staff.some((x) => x.elite && x.projectId === null); }; // 5.6.1 모터스포츠에 배치된 시즌은 쉬는 전담팀이 아니다
   /** 새 개발을 시작할 자리가 있다(일반 개발팀 또는 전담팀) */
   const canPlan = (): boolean => Q.teamsUsed(game!.state) < Q.devTeams(game!.state) || eliteFree();
   /** 조건 버튼: 안 되면 흐리게 + 이유 */
@@ -1821,11 +1840,11 @@ export function startApp(): void {
     const sw = (k: 'keepEng' | 'busy', label: string) => `<label class="chk"><input type="checkbox" data-topt="${k}" ${teamOpt[k] ? 'checked' : ''}> ${label}</label>`;
     const auto = spec ? `<div class="auto-team"><button class="btn ink" data-act="autoTeam" data-v="${act}">고객층에 맞게 자동 배치</button>${sw('keepEng', '연구에 엔지니어 1명 남기기')}${sw('busy', '다른 개발 중인 직원도 포함')}</div>
       ${autoNote?.act === act && autoNote.team === [...team].sort((a, b) => a - b).join() ? autoNote.html : ''}` : '';
-    const E = Q.eliteInfo(s), mBusy = Q.motorEliteBusy(s), eIdle = list.filter((x) => x.elite && x.projectId === null), withE = team.some((id) => s.staff.find((y) => y.id === id)?.elite);
+    const E = Q.eliteInfo(s), fBusy = Q.futureEliteBusy(s), mBusy = Q.motorEliteBusy(s) || fBusy, eIdle = list.filter((x) => x.elite && x.projectId === null), withE = team.some((id) => s.staff.find((y) => y.id === id)?.elite);
     const eMiss = E.missing.filter((r) => !eIdle.some((x) => ROLE_NAME[x.role] === r)), eRoles = (['디자이너', '엔지니어', '테스터'] as const).filter((r) => !eIdle.some((x) => ROLE_NAME[x.role] === r));
     const elite = !E.open || !E.used ? '' : `<div class="elite-pick"><button class="btn ink" data-act="eliteTeam" data-v="${act}" ${E.busy || mBusy || !eIdle.length ? 'disabled' : ''}>직속 전담팀 ${eIdle.length}명 고르기</button>${ib('term:직속 전담팀')}
-      ${E.busy ? '<small class="hint">전담팀이 다른 차를 개발 중입니다.</small>' : mBusy ? '<small class="hint">전담팀이 올해 모터스포츠에 배치되어 12월 결산까지 차를 개발할 수 없습니다.</small>' : eRoles.length && eIdle.length ? `<small class="warn-t">전담팀에 지금 쉬는 ${esc(eRoles.join('·'))}${josa(eRoles.at(-1)!, '이/가')} 없습니다${eMiss.length ? '' : '(개발·교육 중)'}.</small>` : withE ? '<small class="hint">전담팀원이 들어가 이 개발은 전담팀 자리를 씁니다.</small>' : ''}</div>`;
-    const regBusy = Q.teamsUsed(s) >= Q.devTeams(s) && !withE ? `<div class="warnbox">${mBusy ? '일반 개발팀이 모두 바쁘고 직속 전담팀은 모터스포츠에 배치되어 있습니다. 진행 중인 개발이 끝나면 시작할 수 있습니다.' : '일반 개발팀이 모두 바쁩니다. 전담팀원을 넣어야 시작할 수 있습니다.'}</div>` : '';
+      ${E.busy ? '<small class="hint">전담팀이 다른 차를 개발 중입니다.</small>' : fBusy ? '<small class="hint">전담팀이 미래 기술 과제에 배치되어 있습니다. 연구 화면에서 빼면 차를 개발할 수 있습니다.</small>' : mBusy ? '<small class="hint">전담팀이 올해 모터스포츠에 배치되어 12월 결산까지 차를 개발할 수 없습니다.</small>' : eRoles.length && eIdle.length ? `<small class="warn-t">전담팀에 지금 쉬는 ${esc(eRoles.join('·'))}${josa(eRoles.at(-1)!, '이/가')} 없습니다${eMiss.length ? '' : '(개발·교육 중)'}.</small>` : withE ? '<small class="hint">전담팀원이 들어가 이 개발은 전담팀 자리를 씁니다.</small>' : ''}</div>`;
+    const regBusy = Q.teamsUsed(s) >= Q.devTeams(s) && !withE ? `<div class="warnbox">${mBusy ? `일반 개발팀이 모두 바쁘고 직속 전담팀은 ${fBusy ? '미래 기술 과제' : '모터스포츠'}에 배치되어 있습니다. 진행 중인 개발이 끝나면 시작할 수 있습니다.` : '일반 개발팀이 모두 바쁩니다. 전담팀원을 넣어야 시작할 수 있습니다.'}</div>` : '';
     return `<div class="team-pick"><p class="lbl" style="margin-top:14px">개발팀 구성 <span class="team-n">${team.length}명</span></p>
       ${busy ? `<div class="badbox">${esc(busy)}</div>` : ''}${elite}${regBusy}${auto}
       ${list.length ? `<div class="picks">${list.map((x) => `<button class="pick${x.elite ? ' elite' : ''}" data-act="${act}" data-id="${x.id}" aria-pressed="${team.includes(x.id)}"><i aria-hidden="true"></i><span><b>${esc(x.name)}${x.elite ? ' <em class="e-tag">전담</em>' : ''}</b><small>${ROLE_NAME[x.role]} · ${ROLE_SKILL[x.role]} ${x.ability}${x.projectId !== null ? ` · 「${esc(pname(x.projectId))}」 개발 중(넣으면 그 개발에서 빠짐)` : x.status === 'training' ? ` · 교육 중(${x.weeksLeft}주 동안 일 못 함)` : x.status === 'resting' ? ` · 휴식 중(${x.weeksLeft}주)` : x.conditionMult < 1 ? ' · 지침' : ''}</small></span></button>`).join('')}</div>`
@@ -3132,8 +3151,53 @@ export function startApp(): void {
     const card = (t: Q.TechRow) => techCard(t) + (!wide && techSel === t.id ? `<div class="tech-in">${techHtml(t.id)}</div>` : '');
     const fields = r.fields.map((f) => { const ts = [...f.techs].sort((a, b) => ORD[a.status] - ORD[b.status] || Number(!!a.reason) - Number(!!b.reason) || a.year - b.year), nAv = f.techs.filter((t) => t.status === 'available' && !t.reason).length, open = nAv > 0 || f.techs.some((t) => t.status === 'active' || t.id === techSel) || rfOpen.has(f.id);
       return `<details class="card rfield" data-field="${f.id}"${open ? ' open' : ''}><summary><h3>${esc(f.name)} <small class="hint">${f.techs.filter((t) => t.status === 'done' || t.count).length}/${f.techs.length} 완료${nAv ? ` · 지금 시작 가능 ${nAv}` : ''}</small></h3></summary><div class="techs">${ts.map(card).join('')}</div></details>`; }).join('');
-    if (!wide) return `<div class="research">${sum}${fields}</div>`;
-    return `<div class="split"><div class="sp-l research">${sum}${fields}</div><section class="sp-r card" aria-label="기술 자세히">${techSel ? techHtml(techSel) : '<div class="td-empty"><h1>기술을 고르세요</h1><p>왼쪽에서 기술을 누르면 설명·효과·비용과 [연구 시작]이 여기 열립니다. 지금 시작할 수 있는 기술이 각 분야 맨 위에 있습니다.</p></div>'}</section></div>`;
+    const fut = futCard(wide);
+    if (!wide) return `<div class="research">${sum}${fut}${fields}</div>`;
+    return `<div class="split"><div class="sp-l research">${sum}${fut}${fields}</div><section class="sp-r card" aria-label="기술 자세히">${futSel ? futHtml(futSel) : techSel ? techHtml(techSel) : '<div class="td-empty"><h1>기술을 고르세요</h1><p>왼쪽에서 기술을 누르면 설명·효과·비용과 [연구 시작]이 여기 열립니다. 지금 시작할 수 있는 기술이 각 분야 맨 위에 있습니다.</p></div>'}</section></div>`;
+  }
+  // ----- 5.8.0 미래 기술 대형 과제(연구 화면의 구역, 가로 = 오른쪽 칸, 세로 = 줄 아래 펼침) -----
+  let futSel: string | null = null;
+  type FutP = ReturnType<typeof Q.futureInfo>['projects'][number];
+  const futPct = (p: FutP) => Math.min(1, (p.stages.filter((x) => x.done).reduce((a, x) => a + x.cost, 0) + p.prog) / Math.max(1, p.total));
+  const futSub = (p: FutP) => !p.open && !p.started ? p.why ?? '' : p.fin ? `${p.of}단계 모두 완료` : `${p.stage}/${p.of}단계 · ${p.lv === null ? '멈춤' : `${Q.futureInfo(game!.state).levels[p.lv]} 투자`}${p.lv !== null && p.eta.year ? ` · ${p.eta.year}년 완료 예상` : ''}`;
+  /** 연 투자 단계 고르기(멈춤 + 4단계, 단계마다 연 금액·완료 예상 연도) */
+  function futSteps(p: FutP): string {
+    return `<div class="seg ms-steps fut-steps" role="group" aria-label="${esc(p.name)} 연 투자 단계">${p.started ? `<button data-act="futLv" data-k="${p.id}" data-v="off" aria-pressed="${p.lv === null}">멈춤<small>0원</small></button>` : ''}${p.steps.map((x) => `<button data-act="futLv" data-k="${p.id}" data-v="${x.lv}" aria-pressed="${p.lv === x.lv}">${esc(x.name)}<small>연 ${money(x.annual)}</small><small>${x.etaYear ? `${x.etaYear}년 완료` : ''}</small></button>`).join('')}</div>`;
+  }
+  /** 단계 표: 이름·진척 금액·이득·상태·경쟁사 */
+  function futStageTable(p: FutP): string {
+    const st = (x: FutP['stages'][number]) => x.done ? `<b class="pos">${x.doneAt === null ? '완료' : `${yearOfMonth(x.doneAt)}년 완료`}</b>${x.first ? ' <small class="chip on">세계 최초</small>' : ''}` : x.i === p.stage && p.started ? `진행 ${Math.round((p.prog / x.cost) * 100)}%` : '대기';
+    const gain = (x: FutP['stages'][number]) => [`수요 +${Math.round(x.demand * 100)}%`, `평론 +${x.critic}`, ...(x.ptCut ? [`동력 원가 −${Math.round(x.ptCut * 100)}%`] : []), `평판 +${x.rep}`].join(' · ');
+    return `<table class="tbl fut-st"><tr><th>단계</th><th>이득</th><th>상태</th><th>경쟁사</th></tr>${p.stages.map((x) => `<tr class="${x.done ? 'done' : ''}"><td><b>${x.i + 1}. ${esc(x.name)}</b><br><small class="hint">진척 ${money(x.cost)}</small></td><td><small>${gain(x)}</small></td><td>${st(x)}${x.monopoly ? `<br><small class="hint">${x.rivalYear}년까지 독점</small>` : ''}</td><td><small>${x.rivalDone ? `${x.rivalYear}년 끝냄` : `${x.rivalYear}년 예상`}</small></td></tr>`).join('')}</table>`;
+  }
+  /** 과제 자세히 */
+  function futHtml(id: string, inline = false): string {
+    const s = game!.state, I = Q.futureInfo(s), p = I.projects.find((x) => x.id === id); if (!p) return '';
+    const head = `<div class="eyebrow"><i></i>연구 · 미래 기술 과제</div>${inline ? '' : `<h2 class="ms-h">${esc(p.name)}${ib('term:미래 기술 과제')}</h2>`}<p class="hint">대상: ${esc(p.targetName)} · 열림: ${p.openYear}년, 본사 ${p.hq}등급, 「${esc(p.tech)}」 연구</p>`;
+    if (!p.open && !p.started) return `<div class="fut-sheet">${head}<div class="badbox fut-why">${esc(p.why ?? '')}</div><p class="lbl">단계와 이득</p>${futStageTable(p)}</div>`;
+    const sp = p.parts, pct = (v: number) => `+${Math.round(v * 100)}%`;
+    const kp = `<div class="kpis">${kpi('투자 단계', p.fin ? '완료' : p.lv === null ? '멈춤' : esc(I.levels[p.lv]))}${kpi('예상 완료', p.fin ? '—' : p.eta.year ? `${p.eta.year}<span>년</span>` : '—')}${kpi('누적 투자', money(p.spent))}${kpi('진척 속도', p.speed > 1.0001 ? pct(p.speed - 1) : '기본')}</div>`;
+    const plan = p.fin ? `<p class="hint">과제를 모두 마쳤습니다. 끝낸 단계의 이득은 계속 받습니다.</p>` : `<section class="ms-plan"><p class="lbl">연 투자 단계${ib('term:투자 단계')}</p>${futSteps(p)}
+      <p class="note">${I.delegated ? `연구소장에게 위임되어 해마다 1월에 현금의 ${Math.round(I.autoShare * 100)}% 안에서 다시 정합니다. 직접 고르면 다음 1월까지 그대로입니다.` : '투자가 적으면 기간만 늘어납니다. 멈춰도 쌓인 진척은 남습니다.'} 현금이 모자라면 운영비 ${I.reserveMonths}개월 치를 남기고 단계를 낮춥니다${ib('term:현금 보호')}.</p>
+      ${p.cut !== null && monthOf(s.week) - p.cut < 3 ? `<div class="warnbox fut-cut">${Q.monthLabel(p.cut)} 결산에서 현금을 지키려고 투자 단계를 낮췄습니다.</div>` : ''}</section>`;
+    const fast = p.fin ? '' : `<section class="ms-plan fut-fast"><p class="lbl">가속</p><table class="tbl"><tr><td>전용 연구소</td><td class="r">${sp.lab ? pct(sp.lab) : '없음'}</td></tr><tr><td>직속 전담팀</td><td class="r">${sp.elite ? pct(sp.elite) : '없음'}</td></tr><tr><td>모터스포츠 우승</td><td class="r">${sp.motor ? pct(sp.motor) : '없음'}</td></tr>${p.id === 'solid' ? `<tr><td>배터리 공장</td><td class="r">${sp.battery ? pct(sp.battery) : '없음'}</td></tr>` : ''}</table>
+      <div class="row fut-acts"><button class="btn${p.elite ? ' ink' : ''}" data-act="futElite" data-v="${p.elite ? '' : p.id}" aria-pressed="${p.elite}" ${I.eliteN && (p.elite || !I.eliteBusy) ? '' : 'disabled'}>${p.elite ? '전담팀 배치함 · 누르면 뺍니다' : I.eliteN ? `직속 전담팀 ${I.eliteN}명 배치${I.elite && !p.elite ? '(다른 과제에서 옮김)' : ''}` : '직속 전담팀 없음'}</button>${ib('term:전담팀 과제 배치')}
+      <button class="btn${p.joint ? ' ink' : ''}" data-act="futJoint" data-v="${p.id}" data-k="${p.joint ? '0' : '1'}" aria-pressed="${p.joint}" ${I.alliances || p.joint ? '' : 'disabled'}>${p.joint ? '공동 개발 중 · 누르면 끝냅니다' : I.alliances ? '경쟁사와 공동 개발' : '공동 개발(기술 제휴 필요)'}</button>${ib('term:공동 개발')}</div>
+      <p class="note">전담팀을 배치한 동안 전담팀은 차를 개발하지 못합니다. 공동 개발은 비용이 절반이지만 그동안 끝낸 단계는 독점 가산이 없습니다.</p></section>`;
+    const auto = p.id === 'auto' ? `<p class="note fut-next">완전 자율 주행을 끝내면 무인 택시 같은 모빌리티 신사업(앞으로 나올 기능)의 바탕이 됩니다${I.fullAuto ? ' · 조건을 채웠습니다' : ''}.</p>` : '';
+    return `<div class="fut-sheet">${head}${kp}<div class="prog"><u style="width:${(futPct(p) * 100).toFixed(1)}%"></u></div>${plan}<p class="lbl">단계와 이득 · 경쟁사 ${p.rivalStage}/${p.of}단계${ib('term:먼저 끝낸 가산')}</p>${futStageTable(p)}${auto}${fast}</div>`;
+  }
+  /** 연구 화면의 미래 기술 구역(과제 목록 + 전용 연구소) */
+  function futCard(wide: boolean): string {
+    const s = game!.state, I = Q.futureInfo(s);
+    if (!I.on) return '';
+    if (futSel && !I.projects.some((p) => p.id === futSel)) futSel = null;
+    const item = (p: FutP) => { const on = p.id === futSel; return `<div class="ms-wrap fut-wrap${on ? ' on' : ''}" role="listitem"><button class="ms-it fut-it${p.open || p.started ? '' : ' off'}" data-act="futSel" data-v="${p.id}" ${wide ? `aria-pressed="${on}"` : `aria-expanded="${on}"`}><span class="ms-n"><b>${esc(p.name)}</b><small>${esc(futSub(p))}</small>${p.started ? `<span class="prog"><u style="width:${(futPct(p) * 100).toFixed(1)}%"></u></span>` : ''}</span><span class="ms-w">${p.stage}/${p.of}${wide ? '' : `<i aria-hidden="true">${on ? '접기' : '열기'}</i>`}</span></button>${!wide && on ? `<div class="ms-in">${futHtml(p.id, true)}</div>` : ''}</div>`; };
+    const L = I.labLevels, nx = L[I.lab], b = I.labBuild;
+    const lab = `<div class="fut-lab"><p class="lbl">전용 연구소${ib('term:전용 연구소')} · ${I.lab ? `${I.lab}등급(속도 +${Math.round(L[I.lab - 1].speed * 100)}%, 투자하는 달 유지비 ${money(L[I.lab - 1].upkeep)})` : '없음'}</p>
+      ${b ? `<p class="hint">${b.level}등급 공사 중 · ${Math.max(0, b.doneMonth - monthOf(s.week))}개월 남음</p>` : nx ? `<button class="btn fut-labbtn" data-act="futLab" ${I.labWhy ? 'disabled' : ''}>${I.lab ? '연구소 증설' : '연구소 건설'} · ${money(nx.cost)} <small>(${nx.months}개월, 속도 +${Math.round(nx.speed * 100)}%)</small></button>${I.labWhy ? `<small class="hint">${esc(I.labWhy)}</small>` : ''}` : '<p class="hint">최고 등급입니다.</p>'}</div>`;
+    return `<div class="card r-fut"><p class="lbl">미래 기술 대형 과제${ib('term:미래 기술 과제')}</p><p class="hint fut-line">${I.delegated ? `연구소장에게 위임(연 투자 합 현금의 ${Math.round(I.autoShare * 100)}% 안) · ` : ''}올해 계획 연 ${money(I.annual)} · 누적 ${money(I.spent + I.labSpent)}</p>
+      <div class="ms-items" role="list">${I.projects.map(item).join('')}</div>${lab}</div>`;
   }
   /** 기술 자세히(화면 안 창): 설명·효과·비용·선행·이유, [연구 시작]/[연구 취소] */
   /** 5.1.0 기술 자세히는 창 대신 연구 화면 오른쪽 칸(세로 화면은 그 기술 아래)에 */
@@ -3748,7 +3812,15 @@ export function startApp(): void {
         return;
       }
       // ---- 회사(9장) ----
-      case 'techSel': showTech(v); return;
+      case 'techSel': futSel = null; showTech(v); return;
+      // 5.8.0 미래 기술
+      case 'futSel': futSel = futSel === v && !todayWide() ? null : v; techSel = null; lastPanel = ''; render(); return;
+      case 'futGo': futSel = v || null; techSel = null; sheet.hidden = true; closeDrawer(); if (screen !== 'research') go('research'); else { lastPanel = ''; render(); } return;
+      case 'futLv': { if (!game) return; const k = el.dataset.k ?? '', n = Q.futureInfo(game.state).projects.find((x) => x.id === k)?.name ?? ''; if (run(game.command({ type: 'setFuture', project: k, level: v === 'off' ? null : Number(v) }))) { toast(v === 'off' ? `「${n}」 투자를 멈췄습니다. 쌓인 진척은 그대로입니다.` : `「${n}」 투자 단계를 ${Q.futureInfo(game.state).levels[Number(v)]}으로 정했습니다. 다음 월 결산부터 반영됩니다.`); render(); } return; }
+      case 'futJoint': if (game && run(game.command({ type: 'setFutureJoint', project: v, on: el.dataset.k === '1' }))) render(); return;
+      case 'futElite': if (game && run(game.command({ type: 'setFutureElite', project: v || null }))) render(); return;
+      case 'futLab': if (game && run(game.command({ type: 'buildFutureLab' }))) { toast('전용 연구소 공사를 시작했습니다.'); render(); } return;
+      case 'futAck': if (game && run(game.command({ type: 'ackFuture', project: v }))) render(); return;
       case 'rivalClose': rivalSel = null; lastPanel = ''; render(); return;
       case 'techClose': techSel = null; lastPanel = ''; render(); return;
       case 'priRes': if (game && run(game.command({ type: 'prioritizeResearch', techId: v }))) { toast(`이 연구가 주간 연구 점수의 ${Math.round(config.research.priorityShare * 100)}%를 받습니다. 나머지는 다른 연구가 나눠 받습니다.`); render(); } return;

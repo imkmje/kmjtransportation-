@@ -31,6 +31,7 @@ import { applyTradeChoice, noteLoss, settleGen, splitMade, tradeAuto, worldComma
 import { applyRivalChoice, autoChoice, emptyRivalry, rivalryCommand, rivalryMonthEnd, rivalryMonthStart, warPriceMult } from './rivalry';
 import { addReport, delegationOn, profitAlloc } from './execs';
 import { applyLimited, limitedAffordable, limitedAuto, motorCommand, motorDelegated, motorEliteBusy, motorMonth, motorSalesMult } from './motor';
+import { futureCommand, futureCritic, futureDelegated, futureDemandMult, futureEliteBusy, futureMonth } from './future';
 import { AUTO_KINDS, autoAnswerOk, autoHold, autoInitial, autoOn, autoPick } from './autodecide';
 import { EXEC_TITLE, execCommand, execExpire, execMonth, execPay, execWeek, monthlyFixed, type ExecCtx } from './execs';
 import { dateLabel, isMonthEnd, monthLabel, monthOf, monthTime, yearOf } from './time';
@@ -38,7 +39,7 @@ import { STATS, type CarState, type Command, type CommandResult, type Edition, t
 
 /** 저장 형식 번호. 2: 차종의 일생(페이스리프트·풀체인지·3D 시드·경쟁 차 교체). 3: 직원·본사·공장(9장). 4: 연구·시대 사건·조합 노트·차체 10종(10·11장, 5.5).
  *  형식 1·2·3은 fromJSON이 올린다 */
-export const SAVE_VERSION = 16; // 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
+export const SAVE_VERSION = 17; // 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
 /** difficulty: 생략하면 'easy'(0.4.1 새 게임 기본) */
 export interface GameOptions { seed: number; companyName?: string; difficulty?: Difficulty; startYear?: number; condition?: StartCondition; challenges?: Challenge[] } // 1.5.0 시작 연도(기본 1970)·조건(기본 보통)·도전 과제(기본 없음)
 
@@ -81,6 +82,7 @@ const UNDO_KIND: Record<string, string> = {
   hireElite: '전담팀 영입', setElite: '전담팀 옮기기', setEliteTrain: '전담팀 자동 교육', rehire: '전 직원 채용', // 4.1.0
   setMotor: '모터스포츠 계획', // 5.6.0
   setLux: '고급 브랜드 운영', setLuxPlatform: '플랫폼 선택', // 5.7.0
+  setFuture: '미래 기술 투자', setFutureJoint: '공동 개발', setFutureElite: '전담팀 과제 배치', buildFutureLab: '전용 연구소 건설', // 5.8.0
   setLuxRung: '라인업 자리', luxOrg: '전용 조직 건설', luxChief: '수석 디자이너', luxSpecial: '특별판', luxYear: '연식 변경', // 5.7.5
   setPrice: '가격 변경', setPricePolicy: '가격 변경', renameNameplate: '이름 변경', setMarketing: '광고 변경', startResearch: '연구 시작', cancelResearch: '연구 취소', dismissCandidates: '후보 돌려보내기',
 };
@@ -228,6 +230,7 @@ export class Game {
       if (g.status === 'ending') d *= config.discontinue.lastMonthMult; // 단종 달: 재고 처분
       if ((g.awardUntil ?? -1) > m) d *= 1 + config.rivalry.awards.salesBoost; // 3.5.0 수상 판매 보너스
       if (s.motor) d *= motorSalesMult(s, g, m); // 5.6.0 모터스포츠 보상
+      if (s.future) d *= futureDemandMult(s, { body: g.body, powertrain: g.powertrain, options: currentEdition(g).options }, m); // 5.8.0 미래 기술 과제의 끝낸 단계
       return d;
     });
     // 4.0.0 해외 권역 수요(자동 가격·자동 수출을 먼저). 생산 쪽 배수(출시 달 주 수·페이스리프트 전환·단종 달)는 수출에도 같다
@@ -287,13 +290,15 @@ export class Game {
     const ws = s.world ? worldSettle(s, ev, gens, m, byRegion) : null; // 4.0.0 권역 합계·판매 법인 유지비·인지도·평판
     const profit0 = revenue - cogs - salaries - upkeep - dev - marketing - interest - recall - oneOff + (sub?.dividend ?? 0) - (ws ? ws.tariff + ws.ship + ws.upkeep : 0);
     const mo = config.motorsport.on && (s.motor || motorDelegated(s)) ? motorMonth(s, ev, m, s.cash + profit0 + oneOff) : null; // 5.6.0 모터스포츠 예산(남은 현금까지만)·경기·한정판 판매
-    const profit = profit0 - (mo ? mo.spend - mo.rev : 0);
+    const fu = config.future.on && (s.future || futureDelegated(s)) ? futureMonth(s, ev, m, s.cash + profit0 + oneOff - (mo ? mo.spend - mo.rev : 0)) : null; // 5.8.0 미래 기술 과제 투자(현금 보호)·단계 완료
+    const profit = profit0 - (mo ? mo.spend - mo.rev : 0) - (fu?.spend ?? 0);
     const research = s.pendingResearch ?? 0;
     s.cash += profit + oneOff; s.pendingDev = 0; s.pendingOneOff = 0; s.pendingResearch = 0; // 일회성 지출은 명령 때 이미 현금에서 나갔다
-    const e: LedgerEntry = { month: m, year, monthOfYear: (m % config.time.monthsPerYear) + 1, revenue, cogs, salaries, upkeep, upkeepHq, dev, marketing, interest, recall, oneOff, profit, cash: s.cash, sold, ...(sub ? { subDiv: sub.dividend, subInv: s.pendingSubInv ?? 0 } : {}), ...(ws ? { world: ws.ledger, tariff: ws.tariff, ship: ws.ship, worldUpkeep: ws.upkeep, worldInv: s.pendingWorldInv ?? 0 } : {}), ...(mo ? { motor: mo.spend, motorRev: mo.rev } : {}), cars: carRows, execPay: xPay, research };
+    const e: LedgerEntry = { month: m, year, monthOfYear: (m % config.time.monthsPerYear) + 1, revenue, cogs, salaries, upkeep, upkeepHq, dev, marketing, interest, recall, oneOff, profit, cash: s.cash, sold, ...(sub ? { subDiv: sub.dividend, subInv: s.pendingSubInv ?? 0 } : {}), ...(ws ? { world: ws.ledger, tariff: ws.tariff, ship: ws.ship, worldUpkeep: ws.upkeep, worldInv: s.pendingWorldInv ?? 0 } : {}), ...(mo ? { motor: mo.spend, motorRev: mo.rev } : {}), ...(fu?.spend ? { future: fu.spend } : {}), cars: carRows, execPay: xPay, research };
     if (ws) { s.pendingWorldInv = 0; const yw = (ylog.world ??= {}); for (const [rid, v] of Object.entries(ws.ledger)) { const y = (yw[rid] ??= { sold: 0, revenue: 0, profit: 0 }); y.sold += v.sold; y.revenue += v.revenue; y.profit += v.profit; } }
     if (sub) { s.pendingSubInv = 0; for (const r of sub.rep) this.addRep(r.value, r.reason ?? `자회사 「${r.name}」의 명성`); }
     for (const r of mo?.rep ?? []) this.addRep(r.value, `모터스포츠 ${r.reason}`); // 5.6.0
+    for (const r of fu?.rep ?? []) this.addRep(r.value, `미래 기술 ${r.reason}`); // 5.8.0
     s.ledger.push(e);
     ylog.revenue += revenue; ylog.profit += profit; ylog.sold += sold; ylog.months++; ylog.cash = s.cash;
     const everyone = [...s.staff, ...Object.values(s.execs?.seats ?? {}).map((x) => x!.staff), ...presidents(s), ...chiefs(s)];
@@ -731,6 +736,7 @@ export class Game {
       case 'appointExec': case 'dismissExec': case 'postExecJob': case 'hireExec': case 'setDelegation': case 'dismissReport': case 'markReportsRead':
       case 'approveReplacement': case 'rejectReplacement': case 'cancelReplacement': case 'setGenAuto': return execCommand(this.execCtx(), cmd)!; // 0.7.0 임원, 1.3.0 세대교체 위임
       case 'hireElite': case 'setElite': case 'setEliteTrain': return eliteCommand({ s, spend: (c) => this.spend(c) }, cmd)!; // 4.1.0 직속 전담팀
+      case 'setFuture': case 'setFutureJoint': case 'setFutureElite': case 'buildFutureLab': case 'ackFuture': return config.future.on ? futureCommand(s, cmd, (c) => this.spend(c))! : fail('미래 기술 과제가 꺼져 있습니다.'); // 5.8.0
       case 'setMotor': case 'confirmMotor': case 'ackMotor': return config.motorsport.on ? motorCommand(s, cmd)! : fail('모터스포츠가 꺼져 있습니다.'); // 5.6.0
       case 'openRegion': case 'setExport': case 'setRegionPrice': case 'investOffice': case 'setRegionAuto': case 'setDomFirst': case 'buildPlant': case 'setPlantCars': return worldCommand({ s, spend: (c) => this.spend(c) }, cmd, [])!; // 4.0.0 세계 시장
       case 'foundSubsidiary': case 'setSubStrategy': case 'setSubArea': case 'setSubDividend': case 'investSub': case 'setSubPresident': case 'setSubShare':
@@ -825,7 +831,8 @@ export class Game {
   private teamError(team: Staff[] | string): string | null {
     const s = this.state;
     if (typeof team !== 'string' && team.some((x) => x.elite)) return eliteBusy(s) ? '직속 전담팀이 이미 다른 차를 개발 중입니다. 전담팀원을 빼고 고르거나 그 개발을 끝내세요.'
-      : motorEliteBusy(s) ? '직속 전담팀이 올해 모터스포츠에 배치되어 있어 시즌이 끝날 때(12월)까지 차를 개발할 수 없습니다. 전담팀원을 빼고 고르세요.' : null; // 5.6.0
+      : motorEliteBusy(s) ? '직속 전담팀이 올해 모터스포츠에 배치되어 있어 시즌이 끝날 때(12월)까지 차를 개발할 수 없습니다. 전담팀원을 빼고 고르세요.' // 5.6.0
+      : futureEliteBusy(s) ? '직속 전담팀이 미래 기술 과제에 배치되어 있습니다. 연구 화면에서 빼거나 전담팀원을 빼고 고르세요.' : null; // 5.8.0
     return teamsUsed(s) >= devTeams(s) ? '개발팀이 모두 바쁩니다. 진행 중인 개발을 끝내거나 취소하세요.' : null;
   }
   /** 배치할 팀: 생략하면 쉬고 있는 개발 직무 전원. 문제가 있으면 이유(문자열) */
@@ -931,6 +938,8 @@ export class Game {
         s.research.early = s.research.early.filter((id) => !first.includes(id));
         events.push({ kind: 'news', category: 'research', text: `「${p.name}」 세계 최초로 ${first.map((id) => `「${techById(id).name}」`).join(', ')} 기술을 담았다. 평론가들이 높이 평가했습니다.` });
       }
+      const fcr = futureCritic(s, p); // 5.8.0 미래 기술 과제의 끝낸 단계: 대상 차 평론 가산
+      if (fcr > 0) { for (let i = 0; i < reviews.length; i++) reviews[i] = Math.round(Math.min(c.max, reviews[i] + fcr) * 10) / 10; events.push({ kind: 'news', category: 'research', text: `「${p.name}」 평론: 회사가 끝낸 미래 기술 과제가 담겨 점수가 ${Math.round(fcr * 10) / 10}점 올랐다.` }); }
       const fx = expectEffect(equipOf(p, s), p.body, year); // 1.1.0 시대의 기대: 기대 장비가 없으면 평론 감점, 드문 장비를 기본으로 넣으면 가점
       if (fx.review) for (let i = 0; i < reviews.length; i++) reviews[i] = Math.round(Math.min(c.max, Math.max(c.min, reviews[i] + fx.review)) * 10) / 10;
       if (fx.missing.length) { const names = fx.missing.map((id) => optionById(id).name).join('·'); events.push({ kind: 'news', category: 'other', text: `「${p.name}」 평론: 요즘 이 차급이면 있어야 할 ${names}${josa(names, '이/가')} 없다.` }); }
@@ -1009,6 +1018,7 @@ export class Game {
     if ((st.saveVersion as number) === 13) (st as { saveVersion: number }).saveVersion = 14; // 형식 13 → 14(5.6.0): 모터스포츠 없음(motor 없음과 같다)
     if ((st.saveVersion as number) === 14) { for (const x of st.subs ?? []) if (luxEligible(x)) x.lux = newLux(Math.floor(st.week / config.time.weeksPerMonth)); (st as { saveVersion: number }).saveVersion = 15; } // 형식 14 → 15(5.7.0): 고급 브랜드는 고급 격·모두 위임(지금 수익 그대로), 플랫폼은 본사 공유
     if ((st.saveVersion as number) === 15) { for (const x of st.subs ?? []) if (x.lux) Object.assign(x.lux, lux575()); (st as { saveVersion: number }).saveVersion = 16; } // 형식 15 → 16(5.7.5): 새 칸은 모두 위임·조직 없음, 이미 나온 모델은 디자인 언어 없음(다음 세대부터)
+    if ((st.saveVersion as number) === 16) (st as { saveVersion: number }).saveVersion = 17; // 형식 16 → 17(5.8.0): 미래 기술 과제 없음(future 없음과 같다)
     fillRivalCells(st); // 0.6.0 소형·대형 SUV처럼 나중에 더한 칸(저장 형식은 그대로 4)
     return new Game(st);
   }
