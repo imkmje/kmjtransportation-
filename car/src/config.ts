@@ -552,5 +552,31 @@ export const config = {
     plat: { cost: 1.05, dev: 1.5 }, // 브랜드 전용 플랫폼: 대당 원가 × 1.05, 개발비 × 1.5. 격 상한 = (공유 범위 넓게 1 / 그 밖 2) + (전용 플랫폼 모델이 절반 이상이면 1)
     capMax: 2000000, sloganMax: 30, histMax: 40,
     heritage: { award: 3, motor: 2, opus: 4, long: 2, opusCritic: 9, longGen: 3 }, // 유산 점수: 수상, 본사 모터스포츠 우승(그해), 수작(평론 9 이상·수작 배지), 장수 모델(3세대부터 세대마다)
+    // ---------- 5.7.5 고급 브랜드 운영 2부 ----------
+    // 디자인 언어: 기존 얼굴 부품(render/shapes)과 대표 색. 새 모델·다음 세대가 그 얼굴로 나온다. 같은 얼굴 비율 f(모델마다 전조등·그릴·색이 맞는 몫의 평균) × pts를 격 목표에, 모든 모델 수요 × (1 + vol × f).
+    // 위임(사장이 고른 얼굴, 색은 로고 색)은 효과 × auto. 바꾸면 이미 나온 모델이 다른 얼굴이 되어 비율이 내려갔다가 세대교체마다 회복한다
+    look: {
+      lamps: ['round', 'rect', 'oval', 'projector', 'swept', 'slim', 'vertical', 'split'],
+      grilles: ['rect', 'bars', 'mesh', 'hex', 'kidney', 'vertical', 'twin', 'wide'],
+      colors: [['딥 네이비', '#1d2a44'], ['버건디', '#5b1e2d'], ['아이보리', '#e8e4da'], ['브리티시 그린', '#2e4a3f'], ['실버', '#8b9099'], ['오닉스 블랙', '#16181d'], ['코냑 브라운', '#6b4a2f'], ['로쏘 레드', '#9c2b2b']] as [string, string][],
+      pts: 4, vol: 0.02, auto: 0.7,
+    },
+    // 라인업 사다리: 모델마다 입문·주력·기함급(기함급 = 기함). 세 자리가 모두 차면 입문 수요 × (1 + entry), 주력 × (1 + core), 격 목표 + pts. 위임: 기함 말고 값이 가장 싼 차급이 입문(모델 3개 이상), 나머지 주력
+    ladder: { names: ['입문', '주력', '기함급'], entry: 0.01, core: 0.02, pts: 2 },
+    // 이름 규칙(제안용): 글자 + 숫자(차급별), 고유 이름(자료 목록, 위임과 같음)
+    naming: { names: { alnum: '글자 + 숫자', word: '고유 이름' }, letter: { sedanS: 'S', sedanM: 'S', sedanL: 'S', hatch: 'H', coupe: 'C', sports: 'R', suvS: 'X', suv: 'X', suvL: 'X', minivan: 'V', kei: 'K', pickup: 'P' } as Record<string, string>,
+      num: { sedanS: 3, sedanM: 5, sedanL: 7, hatch: 1, coupe: 4, sports: 8, suvS: 3, suv: 5, suvL: 7, minivan: 6, kei: 1, pickup: 6 } as Record<string, number> },
+    // 브랜드 마케팅 네 갈래(모터쇼 출품·후원·홍보대사·오너 행사). 단계 없음·낮음·보통·높음, 달마다 브랜드 매출 × rate[단계], 효과 비율 eff[단계](많이 쓸수록 늘어나는 몫이 준다). 위임은 낮음.
+    // 모터쇼: 출시 뒤 months개월 수요 × (1 + vol × e). 후원: 브랜드 평판 해마다 + rep × e(평판은 해마다 2%씩 본사 쪽으로 돌아가 결국 rep × e ÷ 0.02만큼 높게 머문다). 홍보대사: 정체성 효과(수요·격 목표) × (1 + mult × e). 오너 행사: 재구매 수요 × (1 + vol × e), 주문 대기 이탈 × (1 − leave × e)
+    mkt: { names: ['모터쇼 출품', '후원(문화·스포츠)', '홍보대사', '오너 행사'], steps: ['없음', '낮음', '보통', '높음'], rate: [0, 0.0005, 0.0014, 0.003], eff: [0, 0.55, 0.85, 1], auto: 1,
+      show: { vol: 0.25, months: 6 }, spon: { rep: 0.6 }, amb: { mult: 0.5 }, owner: { vol: 0.04, leave: 0.5 } },
+    // 전용 조직(등급 1~3, 건설비는 본사 현금, 유지비는 자회사가 달마다). 디자인 스튜디오: 새로 나오는 모델(배지 제외) 평론 + studio. 개발 센터: 브랜드 전용 플랫폼 모델의 개발비 × (1 − dev), 개발 개월 − months, 평론 + critic.
+    // 수석 디자이너(스튜디오 1등급부터, 본사 디자이너 한 명): 평론 + chief × 능력/100, 월급은 자회사가
+    org: { names: { studio: '디자인 스튜디오', center: '개발 센터' }, cost: [5000000, 20000000, 80000000], upkeep: [30000, 100000, 250000],
+      studio: [0.15, 0.3, 0.45], center: { dev: [0.1, 0.2, 0.3], months: [1, 2, 3], critic: [0.1, 0.2, 0.3] }, chief: 0.3 },
+    // 특별판: 판매 중인 모델 하나, 세대당 한 번, 브랜드 전체 gap개월 간격. 대수 = 지난달 판매 × 12 × share(step 단위, 최소 min), 값 = 그 모델 판매가 × price, 대당 원가 × cost, months개월에 나눠 판다. 유산 + her.
+    // 연식 변경: 노후 months개월을 되돌린다(세대당 max번, 되돌린 뒤 나이가 minAge개월 이상일 때), 비용 = 차급 기준가 × cost. 위임: 기함에 특별판(간격이 되면), 세대 나이가 주기의 at[0]·at[1]이면 연식 변경
+    special: { gap: 12, share: 0.04, min: 30, step: 10, price: 1.6, cost: 1.15, months: 3, her: 1 },
+    year: { months: 6, max: 2, cost: 20, at: [0.5, 0.75], minAge: 12 },
   },
 };

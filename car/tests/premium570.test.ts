@@ -16,12 +16,16 @@ const load = (f = 'save-v14.json') => Game.fromJSON(raw(f));
 const month = (g: Game, n = 1) => { for (let i = 0; i < n * 4; i++) g.tick(); };
 const prem = (g: Game): Subsidiary => g.state.subs!.find((x) => x.kind === 'premium')!;
 const said = (g: Game, t: string) => g.state.events.news.some((n) => n.text.includes(t));
+/** 5.7.5 가산(라인업 사다리·마케팅)을 빼고 5.7.0 규칙만 비교할 때 */
+const ladder0 = { ...L.ladder };
+const flat575 = (p: Subsidiary) => { p.lux!.mkt = [0, 0, 0, 0]; Object.assign(L.ladder, { entry: 0, core: 0 }); };
+const unflat575 = () => Object.assign(L.ladder, ladder0);
 
 describe('5.7.0 저장 형식 15', () => {
   it('형식 14 픽스처(5.6.1로 만든 2005년 판): 15로 올라오고 고급 브랜드는 고급 격·모두 위임, 인수 브랜드(포티, 고급 성격 아님)는 운영 상태가 없다', () => {
-    expect(raw('save-v14.json').saveVersion).toBe(14); expect(SAVE_VERSION).toBe(15);
+    expect(raw('save-v14.json').saveVersion).toBe(14); expect(SAVE_VERSION).toBe(16);
     const g = load(), s = g.state, p = prem(g);
-    expect(s.saveVersion).toBe(15);
+    expect(s.saveVersion).toBe(16);
     expect(p.lux).toMatchObject({ tier: L.start.tier, pts: L.start.pts, cap: null, flag: null, ident: null, price: null, disc: null, backlog: 0, her: 0 });
     expect(s.subs!.find((x) => x.kind === 'acquired')!.lux).toBeUndefined();
     expect(p.models.every((md) => md.plat === undefined)).toBe(true);
@@ -30,7 +34,7 @@ describe('5.7.0 저장 형식 15', () => {
   });
   it('형식 8~13 픽스처도 모두 열리고 이어서 돌아간다(고급 브랜드가 있으면 운영 상태가 생긴다)', () => {
     for (const v of [8, 9, 10, 11, 12, 13]) {
-      const g = load(`save-v${v}.json`); expect(g.state.saveVersion).toBe(15);
+      const g = load(`save-v${v}.json`); expect(g.state.saveVersion).toBe(16);
       const p = g.state.subs?.find((x) => x.kind === 'premium');
       if (p) expect(p.lux?.tier).toBe(1);
       month(g, 2); expect(g.state.status).toBe('playing');
@@ -89,6 +93,7 @@ describe('5.7.0 격', () => {
 describe('5.7.0 희소성', () => {
   it('상한이 수요보다 낮으면 판매가 상한에서 멈추고 주문 대기가 쌓인다(대기 개월·웃돈), 대기는 달마다 leave만큼 떠난다', () => {
     const g = load(), p = prem(g), d = p.months.at(-1)!.demand;
+    p.lux!.prod = 'manual'; // 5.7.5 위임 특별판은 상한 밖의 한정 판매라 이 검사에서는 끈다
     const cap = Math.round(d * 12 * 0.6 / 100) * 100;
     ok(g.command({ type: 'setLux', subId: p.id, key: 'cap', value: cap }));
     month(g);
@@ -118,6 +123,7 @@ describe('5.7.0 희소성', () => {
 describe('5.7.0 기함·유산·정체성·플랫폼·할인', () => {
   it('기함: 평론이 높을수록 후광이 크고 다른 모델 수요가 늘며, 본사 수작 배지면 ×1.5', () => {
     const g = load(), s = g.state, p = prem(g), m = monthOf(s.week), [a, b] = p.models;
+    flat575(p); // 5.7.5 라인업 사다리 가산(기함을 바꾸면 자리가 바뀐다)을 빼고 비교
     a.base += 1; // 평론 크게 올리기
     ok(g.command({ type: 'setLux', subId: p.id, key: 'flag', value: b.body })); const vb0 = luxVol(s, p, b, m); // b가 기함이면 b는 후광을 받지 않는다
     ok(g.command({ type: 'setLux', subId: p.id, key: 'flag', value: a.body }));
@@ -126,6 +132,7 @@ describe('5.7.0 기함·유산·정체성·플랫폼·할인', () => {
     const gen = s.nameplates.flatMap((n) => n.generations)[0]; gen.opus = true;
     a.car = { how: 'badge', spec: { ...autoSpec(s, p, a.body, 'luxury', 'high') }, level: 1, stats: { P: 0, E: 0, U: 0, D: 0, Q: 0 }, reviews: [8, 8, 8, 8], critic: 8, chassisSeed: 1, faceSeed: 1, fromGen: gen.id };
     const h2 = flagHalo(s, p); expect(h2.bonus).toBe('opus'); expect(h2.h).toBeCloseTo((8 - L.flag.from) / L.flag.span * L.flag.opus, 5);
+    unflat575();
   });
   it('유산: 3세대째 모델 출시·수상·본사 모터스포츠 우승이 쌓이고 연표에 남는다', async () => {
     const g = load(), s = g.state, p = prem(g), { luxLaunch, luxMotorWin, addHeritage } = await import('../src/sim/lux');
@@ -143,9 +150,11 @@ describe('5.7.0 기함·유산·정체성·플랫폼·할인', () => {
     month(g, 6); expect(identMult(p, monthOf(s.week))).toBeCloseTo(0.5, 5);
     month(g, 6); expect(identMult(p, monthOf(s.week))).toBe(1);
     const sp = p.models.find((x) => x.body === fitB)!, sd = p.models.find((x) => x.body === 'sedanM')!;
+    flat575(p); // 5.7.5 홍보대사·라인업 사다리 가산을 빼고 비교
     ok(g.command({ type: 'setLux', subId: p.id, key: 'flag', value: sp.body })); // 기함 후광을 빼고 비교
     const m = monthOf(s.week);
     expect(luxVol(s, p, sp, m) / luxVol(s, p, sd, m) * (1 + L.flag.vol * flagHalo(s, p).h)).toBeCloseTo(L.ident.vol, 5);
+    unflat575();
   });
   it('플랫폼: 다음 세대부터 바뀌고, 브랜드 전용은 원가 ×1.05·기획 개발비 ×1.5. 배지 모델은 전용을 고를 수 없다', () => {
     const g = load(), s = g.state, p = prem(g), md = p.models[0];

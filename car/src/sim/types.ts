@@ -297,7 +297,7 @@ export type SubKind = 'premium' | 'value' | 'parts' | 'finance' | 'acquired'; //
 /** 자회사 전략 9가지(사업 자회사는 growth·profit·stable만) */
 export type SubStrategy = 'growth' | 'share' | 'profit' | 'rival' | 'tech' | 'stable' | 'niche' | 'prestige' | 'ev';
 /** 자회사 모델 한 대(차급 하나): 경쟁 모델(RivalModel)과 같은 n·start·cycle·base에 이름·동력·이번 달 점유 점수(a, 본사 판매의 제 살 깎기에 쓴다)·지난달 판매 */
-export interface SubModel extends RivalModel { body: string; name: string; ev?: true; keep?: true; a: number; sold: number; car?: SubCar; price?: number; awardUntil?: number; awards?: string[]; plat?: 'own'; platNext?: 'own' | 'hq' } // plat·platNext(5.7.0): 브랜드 전용 플랫폼(없으면 본사 공유), 다음 세대부터 쓸 플랫폼 // awardUntil·awards(3.5.0): 수상 판매 보너스가 끝나는 달, 수상 이력 // car(3.1.0): 실제 사양(없으면 추정 방식), price(3.1.0): 직접 운영에서 정한 가격 배수(없으면 전략) // keep: 플레이어가 추가를 지시한 모델(전략이 줄이지 않는다)
+export interface SubModel extends RivalModel { body: string; name: string; ev?: true; keep?: true; a: number; sold: number; car?: SubCar; price?: number; awardUntil?: number; awards?: string[]; plat?: 'own'; platNext?: 'own' | 'hq'; dl?: LuxLook; my?: number; myN?: number; spN?: number } // dl·my·myN·spN(5.7.5): 출시 때의 디자인 언어(얼굴·색), 연식 변경으로 되돌린 노후 개월·횟수, 이 세대 특별판 횟수(새 세대에서 지운다) // plat·platNext(5.7.0): 브랜드 전용 플랫폼(없으면 본사 공유), 다음 세대부터 쓸 플랫폼 // awardUntil·awards(3.5.0): 수상 판매 보너스가 끝나는 달, 수상 이력 // car(3.1.0): 실제 사양(없으면 추정 방식), price(3.1.0): 직접 운영에서 정한 가격 배수(없으면 전략) // keep: 플레이어가 추가를 지시한 모델(전략이 줄이지 않는다)
 // ---------- 3.1.0 자회사 직접 운영(설계서 9.9) ----------
 /** 제작 지시의 성격·가격대 */
 export type SubCharacter = 'luxury' | 'sport' | 'value';
@@ -343,7 +343,7 @@ export interface Subsidiary {
 // ---------- 5.7.0 고급 브랜드 운영(설계서 9.9, 계산은 sim/lux.ts) ----------
 export type LuxIdent = 'sport' | 'comfort' | 'tech' | 'craft';
 /** 유산 연표 한 줄 */
-export interface LuxHeritage { m: number; kind: 'award' | 'motor' | 'opus' | 'long' | 'origin'; text: string; pts: number }
+export interface LuxHeritage { m: number; kind: 'award' | 'motor' | 'opus' | 'long' | 'origin' | 'special'; text: string; pts: number }
 /** 고급 브랜드 운영 상태. null인 칸은 사장에게 위임(사장이 정한 값을 쓴다) */
 export interface LuxBrand {
   pts: number; tier: number; // 격 점수(0~100), 격(0 대중 고급 ~ 3 초고급)
@@ -353,7 +353,19 @@ export interface LuxBrand {
   price: number | null; disc: 0 | 1 | 2 | null; // 가격 수준(%), 할인 정책
   her: number; hist: LuxHeritage[]; // 유산 점수, 연표(최근 histMax건)
   parts?: { key: string; label: string; value: number }[]; target?: number; // 지난달 목표 점수 구성(화면용)
+  // ---------- 5.7.5 고급 브랜드 운영 2부(null = 위임) ----------
+  look: LuxLook | null; // 디자인 언어(위임: 사장이 고른 얼굴, 효과 config.lux.look.auto)
+  rung: Record<string, 0 | 1>; naming: 'alnum' | 'word' | null; // 라인업 자리를 직접 정한 모델(차급 → 입문 0·주력 1, 기함급은 flag), 이름 규칙
+  mkt: (number | null)[]; // 마케팅 갈래별 예산 단계 0~3(모터쇼·후원·홍보대사·오너 행사)
+  org: { studio: number; center: number }; chief: Staff | null; // 전용 조직 등급(0 = 없음), 수석 디자이너(본사 직원 목록에서 빠져 여기 있다)
+  prod: 'manual' | null; // 특별판·연식 변경: null = 위임(사장이 때가 되면 낸다), manual = 직접 지시할 때만
+  sp: LuxSpecial | null; spAt: number; // 판매 중인 특별판, 마지막 특별판을 낸 달
+  spent: { mkt: number; org: number; my: number }; // 누적 지출(마케팅, 조직 건설비 + 유지비 + 수석 디자이너 월급, 연식 변경)
 }
+/** 5.7.5 디자인 언어: 기존 얼굴 부품(render/shapes LampKind·GrilleKind의 이름)과 대표 색 */
+export interface LuxLook { lamp: string; grille: string; color: string }
+/** 5.7.5 특별판: 남은 대수를 끝나는 달까지 나눠 판다 */
+export interface LuxSpecial { body: string; name: string; units: number; left: number; price: number; uc: number; until: number }
 // ---------- 3.5.0 경쟁 2부(설계서 7.4) ----------
 /** 대응 신차: 플레이어가 점유율 상위인 차급에 경쟁사가 맞불 모델을 예고하고 launch 달에 낸다 */
 export interface Counter { id: number; rivalId: string; body: string; announced: number; launch: number; target: string; quiet?: true } // target: 예고 때 그 차급의 내 차 이름. quiet(3.6.0): 같은 차를 겨냥한 예고가 전에 있어 알림 없이 뉴스로만 낸 것(출시도 뉴스로만)
@@ -394,7 +406,7 @@ export interface MotorLimited { name: string; series: string; year: number; unit
 export interface MotorState { plan: Record<string, MotorPlan>; planned?: number; seen?: number; season: { year: number; entries: MotorEntry[] } | null; exp: Record<string, number>; history: MotorRecord[]; boosts: MotorBoost[]; limited: MotorLimited[]; spent: number; earned: number }
 
 export interface CarState {
-  saveVersion: 15;
+  saveVersion: 16;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -511,7 +523,12 @@ export type Command =
   | { type: 'setSubModelPrice'; subId: number; body: string; pct: number | null } // pct: 브랜드 기준 가격의 %(null = 전략대로)
   | { type: 'setSubTarget'; subId: number; target: SubTarget | null }
   // ---------- 5.7.0 고급 브랜드 운영 ----------
-  | { type: 'setLux'; subId: number; key: 'cap' | 'flag' | 'ident' | 'price' | 'disc' | 'slogan'; value: number | string | null } // null = 사장에게 위임(슬로건은 빈 글자)
+  | { type: 'setLux'; subId: number; key: 'cap' | 'flag' | 'ident' | 'price' | 'disc' | 'slogan' | 'look' | 'naming' | 'ladder' | 'prod' | 'mkt0' | 'mkt1' | 'mkt2' | 'mkt3'; value: number | string | LuxLook | null } // null = 사장에게 위임(슬로건은 빈 글자). 5.7.5: look·naming·ladder(null만, 라인업 전부 위임)·prod·mkt0~3
+  | { type: 'setLuxRung'; subId: number; body: string; rung: 0 | 1 | 2 | null } // 5.7.5 라인업 자리(2 = 기함급 = 기함, null = 위임)
+  | { type: 'luxOrg'; subId: number; org: 'studio' | 'center' } // 5.7.5 전용 조직 다음 등급 건설(본사 현금)
+  | { type: 'luxChief'; subId: number; staffId: number | null } // 5.7.5 수석 디자이너 보내기·되돌리기
+  | { type: 'luxSpecial'; subId: number; body: string } // 5.7.5 특별판
+  | { type: 'luxYear'; subId: number; body: string } // 5.7.5 연식 변경
   | { type: 'setLuxPlatform'; subId: number; body: string; platform: 'own' | 'hq' } // 다음 세대부터
   // ---------- 3.5.0 경쟁 2부 ----------
   | { type: 'hireRivalTalent'; talentId: number }

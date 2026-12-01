@@ -1,6 +1,6 @@
 // 균형 점검 봇(설계서 16장): 방치·신중·서툰 플레이·리프트 안 함·새 이름만·가격 올리기·확장 안 함·연구 안 함
 import { config } from '../config';
-import { COMPAT, MARKET, RANDOM_EVENTS, REGIONS, SEGMENTS, TECHS } from '../data';
+import { COMPAT, MARKET, RANDOM_EVENTS, REGIONS, SEGMENTS, TECHS, bodyById } from '../data';
 import { entryCost, officeCost, officeError, openError, plantCapOf, plantCost, plantError, plantLevel, plantSaveEstimate, plantUpkeep, regionCap, regionOf } from './world';
 import { bodiesAt, optionsAt, powertrainsAt, unitCost } from './cars';
 import { eraTimeline, optionTech } from './events';
@@ -22,7 +22,7 @@ import { buyableTechs, listError, rivalRelations } from './rivalry';
 import { SUB_KINDS, autoSpec, badgeCost, foundError, isDirect, newModelName, slotError, subFunds, subPlanPreview, areaBodies } from './subs';
 import { monthOf, monthTime, yearOf } from './time';
 import { SERIES, budgetOf, carChoices, motorState, seriesError } from './motor';
-import { autoIdent as Q_autoIdent } from './lux';
+import { autoIdent as Q_autoIdent, luxCritic as Q_luxCritic } from './lux';
 import type { Battery, Budget, CarState, Equip, Difficulty, ExecRole, Generation, Role, Staff } from './types';
 
 export interface Bot { name: string; step(g: Game): void }
@@ -51,6 +51,7 @@ export interface SteadyOptions {
   ptPick: 'auto' | 'gasoline' | 'newest';
   optPick: 'fit' | 'none' | 'misfit';
   lux?: 'none' | 'rare' | 'mass'; // 5.7.0 측정용(subs와 함께): none = 고급 브랜드를 세우지 않음, rare = 귀하게 팔기(해마다 1월: 연 상한 = 지난해 수요의 75%, 정체성 고정, 가격 수준 105%(격 상한 안), 할인 없음, 공유 범위 넓게면 보통으로, 모든 모델 다음 세대부터 전용 플랫폼), mass = 많이 팔기(상한 없음, 상시 할인, 공유 범위 넓게). 생략하면 위임
+  lux575?: boolean; // 5.7.5 측정용(lux rare·mass와 함께): 2부 요소를 모두 직접(디자인 언어·이름 규칙·라인업 자리·마케팅·전용 조직·수석 디자이너·특별판·연식 변경 직접 지시)
   subDirect?: boolean; // 3.1.0: 브랜드 자회사를 직접 운영(빈 차급에 본사 차 배지 또는 직접 기획, subs와 함께)
   autoDecide?: boolean; // 3.7.0: 결정 자동 승인을 모두 켜고 결정 창에 답하지 않는다(안전선에 걸린 것은 4주 뒤 기본 선택)
   rivalry?: boolean; // 3.5.0: 경쟁사 인재 영입·기술 제휴(기술 구매)·자회사 상장·경쟁사 인수를 쓴다(선택, 기존 균형 봇은 쓰지 않는다)
@@ -87,7 +88,7 @@ export function steady(opts: Partial<SteadyOptions> = {}): Bot {
       if (turn) hireBest(g);
       if (o.research && turn) research(g, o.sloppy);
       if (o.rescue) rescue(g);
-      if (o.subs && g.state.week % config.time.weeksPerMonth === 0) { manageSubs(g, o.lux === 'none'); if (o.lux === 'rare' || o.lux === 'mass') manageLux(g, o.lux); if (o.subDirect) manageSubsDirect(g); }
+      if (o.subs && g.state.week % config.time.weeksPerMonth === 0) { manageSubs(g, o.lux === 'none'); if (o.lux === 'rare' || o.lux === 'mass') manageLux(g, o.lux); if (o.lux575 && (o.lux === 'rare' || o.lux === 'mass')) manageLux575(g, o.lux); if (o.subDirect) manageSubsDirect(g); }
       if (o.rivalry && g.state.week % config.time.weeksPerMonth === 0) manageRivalry(g);
       if (o.world && g.state.week % config.time.weeksPerMonth === 0) { manageWorld(g); if (o.world2) manageWorld2(g); }
       if (o.elite && g.state.week % config.time.weeksPerMonth === 0) manageElite(g);
@@ -185,6 +186,32 @@ function manageLux(g: Game, how: 'rare' | 'mass'): void {
     if (dem > 0) g.command({ type: 'setLux', subId: sub.id, key: 'cap', value: Math.max(config.lux.auto.capStep, Math.round(dem * 0.75 / 100) * 100) });
     g.command({ type: 'setLux', subId: sub.id, key: 'price', value: Math.min(105, config.lux.priceMax[x.tier]) });
     for (const md of sub.models) if ((md.platNext ?? md.plat ?? 'hq') !== 'own' && md.car?.how !== 'badge') g.command({ type: 'setLuxPlatform', subId: sub.id, body: md.body, platform: 'own' });
+  }
+}
+/** 5.7.5 2부 요소를 모두 직접 쓰는 봇(측정용, 달마다): 처음에 디자인 언어(목록 첫 전조등·그릴·첫 색)·글자 + 숫자 이름·라인업 자리(기함 = 평론 최고, 입문 = 가장 싼 차급, 나머지 주력)·마케팅(rare 1·3·2·1, mass 2·2·1·2).
+ *  전용 조직은 본사 현금이 건설비 + 고정비 reserveMonths개월 치 이상이고 지난 1년 흑자면 스튜디오 → 개발 센터 순으로 한 달에 한 등급. 수석 디자이너는 개발 중이 아닌 디자이너 중 능력이 가운데인 사람.
+ *  특별판·연식 변경은 직접 지시(기함에 특별판이 되면, 세대 나이가 주기의 절반·3/4이면 연식 변경) */
+function manageLux575(g: Game, how: 'rare' | 'mass'): void {
+  const s = g.state, L = config.lux, m = monthOf(s.week);
+  for (const sub of [...(s.subs ?? [])].filter((x) => x.lux).sort((a, b) => a.id - b.id)) {
+    const x = sub.lux!;
+    if (!x.look) g.command({ type: 'setLux', subId: sub.id, key: 'look', value: { lamp: L.look.lamps[0], grille: L.look.grilles[0], color: L.look.colors[0][1] } });
+    if (x.naming !== 'alnum') g.command({ type: 'setLux', subId: sub.id, key: 'naming', value: 'alnum' });
+    if (x.prod !== 'manual') g.command({ type: 'setLux', subId: sub.id, key: 'prod', value: 'manual' });
+    (how === 'rare' ? [1, 3, 2, 1] : [2, 2, 1, 2]).forEach((v, i) => { if (x.mkt[i] !== v) g.command({ type: 'setLux', subId: sub.id, key: `mkt${i}` as 'mkt0', value: v }); });
+    if (sub.models.length >= 3) {
+      const byCritic = [...sub.models].sort((a, b) => Q_luxCritic(b) - Q_luxCritic(a) || (a.body < b.body ? -1 : 1)), flag = byCritic[0];
+      const cheap = sub.models.filter((md) => md !== flag).sort((a, b) => bodyById(a.body).basePrice - bodyById(b.body).basePrice || (a.body < b.body ? -1 : 1))[0];
+      if (x.flag !== flag.body) g.command({ type: 'setLuxRung', subId: sub.id, body: flag.body, rung: 2 });
+      for (const md of sub.models) if (md !== flag) { const r = md === cheap ? 0 : 1; if (x.rung[md.body] !== r) g.command({ type: 'setLuxRung', subId: sub.id, body: md.body, rung: r }); }
+    }
+    const yp = s.ledger.slice(-config.time.monthsPerYear).reduce((a, e) => a + e.profit, 0), room = s.cash - fixedCost(s) * B.reserveMonths;
+    const next = (['studio', 'center'] as const).find((k) => x.org[k] < L.org.cost.length && room >= L.org.cost[x.org[k]]);
+    if (yp > 0 && next) g.command({ type: 'luxOrg', subId: sub.id, org: next });
+    if (x.org.studio && !x.chief) { const ds = s.staff.filter((y) => y.role === 'designer' && y.projectId === null).sort((a, b) => b.ability - a.ability || a.id - b.id), d = ds[Math.floor(ds.length / 2)]; if (d) g.command({ type: 'luxChief', subId: sub.id, staffId: d.id }); } // 쉬는 디자이너 중 가운데 능력(본사 최고 인력은 남긴다)
+    const f = sub.models.find((md) => md.body === x.flag);
+    if (f) g.command({ type: 'luxSpecial', subId: sub.id, body: f.body });
+    for (const md of sub.models) { const k = md.myN ?? 0; if (k < L.year.max && m - md.start >= md.cycle * L.year.at[k]) g.command({ type: 'luxYear', subId: sub.id, body: md.body }); }
   }
 }
 /** 3.5.0 경쟁 2부 봇(선택, 달 첫 주): 지난 1년 흑자일 때만. 경쟁사 인재는 같은 직무 최고 능력보다 높으면 영입, 기술 제휴는 사 올 기술이 가장 많은 곳과 맺고 가장 싼 기술을 한 달에 하나 산다,
