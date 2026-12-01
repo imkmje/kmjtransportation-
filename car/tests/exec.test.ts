@@ -270,8 +270,9 @@ describe('위임', () => {
     for (const x of gens) x.lastDemand = capacityOf(g.state);
     const a = profitAlloc(g.state);
     expect(a.after).toBeGreaterThanOrEqual(a.now);
-    const top = a.gens[a.unit.indexOf(Math.max(...a.unit))];
-    expect(a.shares[a.gens.indexOf(top)]).toBeGreaterThan(0.9);
+    const top = a.gens[a.unit.indexOf(Math.max(...a.unit))], sh = a.shares.map((x) => x ?? 0);
+    expect(a.shares[a.gens.indexOf(top)]).toBe(Math.max(...sh)); // 5.6.1 대당 이익이 큰 차가 가장 큰 몫, 이익이 남는 차는 모두 주문 비례 몫의 절반 이상(0대 없음)
+    a.gens.forEach((g, i) => { if (a.unit[i] > 0) expect(sh[i]).toBeGreaterThanOrEqual(Math.floor(g.lastDemand / a.gens.reduce((t, x) => t + x.lastDemand, 0) * config.exec.allocMin * 1e6) / 1e6 - 1e-6); });
   });
 });
 

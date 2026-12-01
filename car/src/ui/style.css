@@ -1386,3 +1386,11 @@ body.sub-premium #top .pill.pend{background:#c93f0c;border-color:#c93f0c} /* 3.1
 .w-rank .w-bar .w-n{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal}
 .w-rank .w-bar .w-n svg{display:inline-block!important;vertical-align:-3px;margin-right:4px}
 .w-rank .w-bar>span .ib{flex:none;display:inline-grid;overflow:visible;gap:0}
+/* 5.6.1 터치 44px: 차 이름 변경·생산 몫 슬라이더·자회사 운영 전환·권역 수출/가격·체크 칸 줄·기록의 접기 줄 */
+.model .rn-btn{min-height:44px}
+input.alloc-r{min-height:44px}
+.sub-rows .sub-go{min-height:44px}
+.w-cars .lnk,.w-cars .btn.sm{min-height:44px}
+label.chk.w-auto,label.chk.e-train{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+label.chk.w-auto input,label.chk.e-train input{width:22px;height:22px;flex:none}
+.rec-crit summary{min-height:44px}

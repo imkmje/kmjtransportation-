@@ -769,7 +769,7 @@ await page.$eval(`.alloc-r[data-gen="${gids[0]}"]`, (el) => { el.value = '80'; e
 check('직접 배분 80% 적용', (await S3((id) => window.__car.game.state.nameplates[0].generations[0].allocShare, gids[0])) === 0.8);
 await act('allocManual', `[data-id="${gids[1]}"]`);
 await page.$eval(`.alloc-r[data-gen="${gids[1]}"]`, (el) => { el.value = '50'; el.dispatchEvent(new Event('change', { bubbles: true })); });
-check('직접 배분 합이 100%를 넘으면 이유 표시, 적용 안 됨', (await page.locator('.alloc-why').innerText()).includes('100%') && (await S3(() => window.__car.game.state.nameplates[1].generations[0].allocShare)) <= 0.2);
+check('직접 배분 합이 100%를 넘으면 남은 몫으로 맞추고 이유 표시(5.6.1)', (await page.locator('.alloc-why').innerText()).includes('80%라 이 차는 20%로 맞췄습니다') && (await S3(() => window.__car.game.state.nameplates[1].generations[0].allocShare)) === 0.2);
 await page.waitForTimeout(300);
 await shot('co-factory');
 await page.click('#tabs button[data-tab="fin"]');
@@ -3195,6 +3195,47 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   check('5.6.0 시장 조사 임원 위임 「모터스포츠 예산 자동 조정」 켬', (await MG(() => window.__car.game.state.execs.delegations.market?.includes('autoMotor'))) === true);
   await MG(() => { const c = window.__car; c.tick(8); c.render(); }); // 1·2월 결산(2월에 확정)
   check('5.6.0 위임이면 2월 결산에 연 예산 합이 현금의 10% 안, 오늘 탭 계획 할 일 없음', await MG(() => { const s = window.__car.game.state, e = s.motor.season; return !!e && e.year === 2006 && e.entries.reduce((a, x) => a + x.budget, 0) <= s.cash * 0.1 * 1.2 && !window.__car.todos().some((t) => t.kind === 'motor'); }));
+  await mctx.close(); }
+
+// ---- 5.6.1 버그 수정: 생산 배분 위임 0대, 공장 생산 표시(수출 포함), 오늘 탭 안쪽 스크롤 유지, 모터스포츠 예산 배수·계획 머리, 전담팀 배치 중 기획, 터치 44px(CAR_SMOKE_561=폴더면 캡처) ----
+{ const fctx = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+  const fp = await fctx.newPage(); fp.on('pageerror', (e) => errors.push(String(e))); fp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const FG = (fn, a) => fp.evaluate(fn, a), S561 = process.env.CAR_SMOKE_561 ?? '';
+  const s61 = async (n) => { if (S561) await fp.screenshot({ path: `${S561}/${n}.png` }); };
+  await fp.goto(URL0); await fp.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([fp.waitForEvent('filechooser'), fp.click('[data-act="import"]')]); await ch.setFiles('car/tests/fixtures/save-v11.json'); }
+  await fp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await FG(() => { const c = window.__car; c.setSpeed(0); c.tick(4); c.game.state.events.pending.length = 0; document.getElementById('toasts').innerHTML = ''; c.goCo('factory'); });
+  const rows = await FG(() => [...document.querySelectorAll('.fac-prod .prod')].map((e) => e.querySelector('.prod-h small').textContent));
+  check('5.6.1 생산 배분 위임(2003년 판, 한도 부족): 주문이 있는 차가 0대가 아니다', rows.length === 8 && rows.every((t) => !/생산 0대/.test(t)), rows.join(' / '));
+  check('5.6.1 공장 화면 생산 대수 = 주문 − 못 판 대수(수출 포함)', await FG(() => window.__car.Q.factoryInfo(window.__car.game.state).cars.every((c) => { const g = window.__car.Q.generationById(window.__car.game.state, c.generationId); return c.produced === Math.max(0, Math.round(g.lastDemand - g.lostSales)); })));
+  check('5.6.1 생산 몫 슬라이더·자동/직접 단추 44px 이상', await FG(() => [...document.querySelectorAll('.fac-prod input.alloc-r, .fac-prod .alloc .seg button')].every((b) => b.getBoundingClientRect().height >= 44)));
+  await FG(() => document.querySelector('.fac-prod')?.scrollIntoView({ block: 'start' })); await s61('factory');
+  await fp.locator('#tabs button[data-tab="today"]').tap(); await fp.waitForTimeout(150);
+  await FG(() => { const l = document.querySelector('.td-l'); l.scrollTop = 150; });
+  const y0 = await FG(() => document.querySelector('.td-l').scrollTop);
+  await FG(() => { const c = window.__car; c.tick(4); c.game.state.events.pending.length = 0; c.render(); });
+  check('5.6.1 오늘 탭 왼쪽 칸: 시간이 흘러 화면이 바뀌어도 스크롤 자리 유지', y0 > 0 && Math.abs((await FG(() => document.querySelector('.td-l').scrollTop)) - y0) <= 2, `${y0}`);
+  await fp.locator('#tabs button[data-tab="car"]').tap(); await fp.waitForTimeout(300);
+  check('5.6.1 차 무대 [이름 변경] 44px 이상', await FG(() => { const b = document.querySelector('#ov .rn-btn'); return !b || b.getBoundingClientRect().height >= 44; }));
+  await fctx.close(); }
+{ const mctx = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+  const mp = await mctx.newPage(); mp.on('pageerror', (e) => errors.push(String(e))); mp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const MG = (fn, a) => mp.evaluate(fn, a), S561 = process.env.CAR_SMOKE_561 ?? '';
+  await mp.goto(URL0); await mp.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([mp.waitForEvent('filechooser'), mp.click('[data-act="import"]')]); await ch.setFiles('car/tests/fixtures/save-v13.json'); }
+  await mp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await MG(() => { const c = window.__car; c.setSpeed(0); c.tick(4); c.game.state.events.pending.length = 0; c.game.command({ type: 'setMotor', series: 'touring', step: 3 }); document.getElementById('toasts').innerHTML = ''; c.render(); });
+  await mp.locator('#tabs button[data-tab="market"]').tap(); await mp.locator('#panel [data-act="sec"][data-v="motor"]').tap(); await mp.waitForTimeout(200);
+  const head = await mp.locator('#panel .ms-head').innerText();
+  check('5.6.1 모터스포츠 머리: 1~2월(확정 전)에는 계획한 급·계획한 연 예산', head.includes('계획한 급') && head.includes('계획한 연 예산') && !/계획한 연 예산\s*0원/.test(head), head.replace(/\n/g, ' ').slice(0, 120));
+  const mult = await MG(() => window.__car.Q.motorInfo(window.__car.game.state, false).series[0]);
+  check('5.6.1 예산 단계 금액 = 기준 × 회사 규모 배수(매출 큰 2004년 판은 1배 초과), ⓘ 설명', mult.mult > 1 && mult.steps[3].budget > mult.steps[3].base && (await mp.locator('.ms-det .ms-mult [data-info="term:모터스포츠 예산 규모"]').count()) === 1, `${mult.mult}`);
+  if (S561) await mp.screenshot({ path: `${S561}/motor-plan.png` });
+  await MG(() => { const c = window.__car, s = c.game.state; const e = s.staff.filter((x) => x.projectId === null).slice(0, 4); for (const x of e) x.elite = true; c.game.command({ type: 'setMotor', series: 'touring', step: 3, elite: true }); c.tick(8); s.events.pending.length = 0; c.render(); });
+  check('5.6.1 전담팀이 모터스포츠에 배치된 시즌: 전담팀 배치됨', await MG(() => window.__car.Q.motorEliteBusy(window.__car.game.state)));
+  const news = await MG(() => { const c = window.__car, s = c.game.state; c.tick(12); s.events.pending.length = 0; return s.events.news.filter((x) => x.text.startsWith('[모터스포츠] 2005 시즌 경기 결과')).length; });
+  check('5.6.1 경기 결과 뉴스는 시즌당 한 건(3경기 뒤에도 1건)', news === 1, `${news}`);
   await mctx.close(); }
 
 check('콘솔 오류 0건', errors.length === 0, errors.slice(0, 3).join(' | '));

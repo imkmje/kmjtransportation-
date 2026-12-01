@@ -72,11 +72,20 @@ const entryPower = (e: MotorEntry): number => sum(e.parts) - e.parts.budget * (e
 /** 그해 그 급의 상대 팀(ID 순 고정, 인수했거나 아직 등장하지 않은 경쟁사 제외)과 전력 */
 export function rivalField(s: CarState, id: string, year: number): { id: string; power: number }[] {
   const x = seriesById(id)!, si = M.series.indexOf(x), out = new Set(s.rivalry?.out ?? []), list: { id: string; power: number }[] = [];
-  const jit = (i: number) => (hash01(s.seed, 5601, year, si, i) * 2 - 1) * M.rivalJitter;
+  const jit = (i: number) => (hash01(s.seed, 5601, year, si, i) * 2 - 1) * M.rivalJitter + rivalGrowth(x, year); // 5.6.1 시대가 흐르면 상대도 강해진다
   Object.entries(x.rivals).forEach(([rid, p], i) => { const d = RIVALS.find((r) => r.id === rid); if (d && !out.has(rid) && year >= (d.from ?? 0)) list.push({ id: rid, power: p + jit(i) }); });
   if (x.locals && x.localPower) Object.entries(x.localPower).forEach(([rid, p], i) => list.push({ id: rid, power: p + jit(10 + i) }));
   return list;
 }
+/** 5.6.1 상대 팀 전력 성장: 급마다 from년부터 해마다 perYear, 최대 max(config.motorsport.rivalGrowth) */
+export const rivalGrowth = (x: Series, year: number): number => { const G = M.rivalGrowth[x.id as keyof typeof M.rivalGrowth]; return G ? Math.min(G.max, Math.max(0, year - G.from) * G.perYear) : 0; };
+/** 5.6.1 연 예산 배수: 최근 12개월 매출 ÷ 급별 기준 매출(scale.ref)의 exp 제곱, 1~max. 초반(매출이 기준 이하)은 1 */
+export const budgetMult = (s: CarState, x: Series): number => {
+  const rev = s.ledger.slice(-MPY).reduce((a, e) => a + e.revenue, 0), ref = M.scale.ref[x.id as keyof typeof M.scale.ref] ?? Infinity;
+  return Math.min(M.scale.max, Math.max(1, (rev / ref) ** M.scale.exp));
+};
+/** 그 급 예산 단계의 지금 연 예산(기준 금액 × 배수, 억 단위로 반올림) */
+export const budgetOf = (s: CarState, x: Series, step: number): number => Math.round(x.budget[step] * budgetMult(s, x) / 10000) * 10000;
 const STEP_N = M.stepPts.length;
 /** 한 경기 순서(성적 높은 순, 같으면 ID 순) */
 function raceOrder(s: CarState, si: number, year: number, race: number, field: { id: string; power: number }[], salt = 5602, run = 0): string[] {
@@ -91,7 +100,11 @@ export function standings(e: Pick<MotorEntry, 'field' | 'pts'>): { id: string; p
 }
 /** 시즌 전 예상 순위 범위(시드 해시로 forecastRuns 시즌을 굴린 10%·90% 지점)와 우승 확률 */
 export function forecast(s: CarState, id: string, p: MotorPlan, year = planYear(s)): { best: number; worst: number; win: number; of: number; power: number } {
-  const x = seriesById(id)!, si = M.series.indexOf(x), parts = powerParts(s, id, p), power = sum(parts), field = [...rivalField(s, id, year), { id: 'me', power }].sort((a, b) => (a.id < b.id ? -1 : 1));
+  return forecastPower(s, id, sum(powerParts(s, id, p)), year);
+}
+/** 전력이 power인 팀의 시즌 예상(forecast의 계산, 5.6.1 측정용으로 따로 둔다) */
+export function forecastPower(s: CarState, id: string, power: number, year: number): { best: number; worst: number; win: number; of: number; power: number } {
+  const x = seriesById(id)!, si = M.series.indexOf(x), field = [...rivalField(s, id, year), { id: 'me', power }].sort((a, b) => (a.id < b.id ? -1 : 1));
   const ranks: number[] = [];
   for (let k = 0; k < M.forecastRuns; k++) {
     const pts: Record<string, number> = {};
@@ -105,7 +118,7 @@ export function forecast(s: CarState, id: string, p: MotorPlan, year = planYear(
 /** 보상 배수: 우승 1, 그 밖은 0.6 × (팀 수 − 순위) ÷ (팀 수 − 2), 꼴찌 0 */
 export const rewardShare = (rank: number, of: number): number => rank === 1 ? 1 : of <= 2 ? 0 : Math.max(0, 0.6 * (of - rank) / (of - 2));
 /** 연 예산 합(계획) */
-export const planTotal = (s: CarState): number => Object.entries(s.motor?.plan ?? {}).reduce((a, [id, p]) => a + (seriesById(id)?.budget[p.step] ?? 0), 0);
+export const planTotal = (s: CarState): number => Object.entries(s.motor?.plan ?? {}).reduce((a, [id, p]) => { const x = seriesById(id); return a + (x ? budgetOf(s, x, p.step) : 0); }, 0);
 
 // ---------- 명령 ----------
 export function motorCommand(s: CarState, cmd: { type: string; series?: string; step?: number | null; car?: number | null; elite?: boolean }): CommandResult | null {
@@ -158,7 +171,11 @@ export function motorMonth(s: CarState, ev: GameEvent[], m: number, avail: numbe
       const pos = order.indexOf('me') + 1, rank = standings(e).findIndex((t) => t.id === 'me') + 1;
       lines.push(`${seriesById(e.series)!.name} ${pos}위(종합 ${rank}위, ${e.pts.me ?? 0}점)`);
     }
-    if (lines.length) addNews(s, ev, `[모터스포츠] ${mo - M.firstMonth + 1}전: ${lines.join(', ')}${mo - M.firstMonth + 1 < M.races ? `. 남은 경기 ${M.races - (mo - M.firstMonth + 1)}` : ''}.`, 'other', 'news', undefined, 'market'); // 달마다 한 건(급마다 쌓으면 뉴스 보관이 빨리 밀린다)
+    if (lines.length) { // 5.6.1 시즌당 뉴스 한 건: 지난 경기 결과 뉴스를 지우고 새로 쓴다(뉴스 보관이 해마다 10건씩 밀리지 않게)
+      const key = `[모터스포츠] ${year} 시즌 경기 결과`, k = mo - M.firstMonth + 1;
+      s.events.news = s.events.news.filter((x) => !x.text.startsWith(key));
+      addNews(s, ev, `${key}(${k}/${M.races}전): ${lines.join(', ')}${k < M.races ? `. 남은 경기 ${M.races - k}` : ''}.`, 'other', 'news', undefined, 'market');
+    }
     st.spent += out.spend;
     if (mo === M.firstMonth + M.races - 1) out.rep.push(...finishSeason(s, ev, year));
   }
@@ -181,7 +198,7 @@ function lockSeason(s: CarState, ev: GameEvent[], year: number): void {
     if (elite && eliteBusy(s)) { elite = false; addNews(s, ev, `[모터스포츠] 직속 전담팀이 차를 개발 중이라 ${x.name}에 배치하지 못했습니다.`, 'other', 'news', undefined, 'market'); }
     const parts = powerParts(s, x.id, { ...p, ...(elite ? { elite: true as const } : { elite: undefined }) });
     const field = [...rivalField(s, x.id, year), { id: 'me', power: sum(parts) }].sort((a, b) => (a.id < b.id ? -1 : 1));
-    entries.push({ series: x.id, step: p.step, budget: x.budget[p.step], car: g?.id ?? null, carName: g ? npOf(s, g).name : '', elite, parts, due: 0, paid: 0, field, pts: {}, races: 0, last: [] });
+    entries.push({ series: x.id, step: p.step, budget: budgetOf(s, x, p.step), car: g?.id ?? null, carName: g ? npOf(s, g).name : '', elite, parts, due: 0, paid: 0, field, pts: {}, races: 0, last: [] });
   }
   st.season = entries.length ? { year, entries } : null;
   if (entries.length) addNews(s, ev, `[모터스포츠] ${year} 시즌 계획 확정: ${entries.map((e) => `${seriesById(e.series)!.name} ${M.stepNames[e.step]}(${won(e.budget)})`).join(', ')}. 3월부터 10경기를 치릅니다.`, 'other', 'news', undefined, 'market');
@@ -191,13 +208,13 @@ export function autoPlan(s: CarState): void {
   const st = motorState(s), cap = Math.max(0, s.cash) * M.autoShare, before = JSON.stringify(st.plan);
   const plan: Record<string, MotorPlan> = {};
   for (const x of M.series) if (!seriesError(s, x.id)) { const c = carChoices(s, x.id), cur = st.plan[x.id]; plan[x.id] = { step: STEP_N - 1, ...(x.bodies.length && c.length ? { car: c.some((y) => y.nameplate === cur?.car) ? cur!.car : c[0].nameplate } : {}), ...(cur?.elite ? { elite: true as const } : {}) }; }
-  const total = () => Object.entries(plan).reduce((a, [id, p]) => a + seriesById(id)!.budget[p.step], 0);
+  const total = () => Object.entries(plan).reduce((a, [id, p]) => a + budgetOf(s, seriesById(id)!, p.step), 0);
   while (Object.keys(plan).length && total() > cap) {
-    const [id] = Object.entries(plan).sort((a, b) => seriesById(b[0])!.budget[b[1].step] - seriesById(a[0])!.budget[a[1].step] || (a[0] < b[0] ? -1 : 1))[0];
+    const [id] = Object.entries(plan).sort((a, b) => budgetOf(s, seriesById(b[0])!, b[1].step) - budgetOf(s, seriesById(a[0])!, a[1].step) || (a[0] < b[0] ? -1 : 1))[0];
     if (plan[id].step > 0) plan[id].step--; else delete plan[id];
   }
   st.plan = plan; st.planned = planYear(s);
-  if (JSON.stringify(plan) !== before) addReport(s, 'market', 'autoMotor', Object.keys(plan).length ? `올해 모터스포츠 예산을 현금의 ${Math.round(M.autoShare * 100)}% 안으로 정했습니다: ${Object.entries(plan).map(([id, p]) => `${seriesById(id)!.name} ${M.stepNames[p.step]}(${won(seriesById(id)!.budget[p.step])})`).join(', ')}.` : `현금의 ${Math.round(M.autoShare * 100)}% 안에서는 가장 작은 예산도 낼 수 없어 올해는 모터스포츠에 나가지 않습니다.`, [`현금 ${won(s.cash)}`], { tab: 'motor' }, true);
+  if (JSON.stringify(plan) !== before) addReport(s, 'market', 'autoMotor', Object.keys(plan).length ? `올해 모터스포츠 예산을 현금의 ${Math.round(M.autoShare * 100)}% 안으로 정했습니다: ${Object.entries(plan).map(([id, p]) => `${seriesById(id)!.name} ${M.stepNames[p.step]}(${won(budgetOf(s, seriesById(id)!, p.step))})`).join(', ')}.` : `현금의 ${Math.round(M.autoShare * 100)}% 안에서는 가장 작은 예산도 낼 수 없어 올해는 모터스포츠에 나가지 않습니다.`, [`현금 ${won(s.cash)}`], { tab: 'motor' }, true);
 }
 /** 12월 결산: 최종 순위, 보상(평판·판매·인지도·연구·전 차종), 기록, 우승 기념 한정판 결정 */
 function finishSeason(s: CarState, ev: GameEvent[], year: number): { value: number; reason: string }[] {
@@ -235,8 +252,9 @@ export function limitedPlan(s: CarState, x: Series, g: Generation): { name: stri
   const gt = variantById('gt')!, L = M.limited, ed = currentEdition(g), already = g.variant === 'gt';
   const price = Math.round(genBasePrice(s, g) * (already ? 1 : gt.price) * L.priceMult / 10) * 10;
   const unit = unitCost(g.body, g.powertrain, ed.tier, ed.options, genCostMult(s, g), ptCostAdd(s, g.powertrain, ed.battery, g.evPlatform)) * (already ? 1 : gt.cost);
-  const cost = Math.round(x.units * unit + Math.max(L.devMin, g.devCost * gt.devShare * L.devShare));
-  return { name: `${npOf(s, g).name} ${x.short} 우승 기념판`, units: x.units, price, unit, cost, rep: x.limitedRep };
+  const units = Math.round(x.units * budgetMult(s, x) ** M.scale.limitedExp / 10) * 10; // 5.6.1 회사가 클수록 대수도 조금 늘어난다(예산 배수를 약하게)
+  const cost = Math.round(units * unit + Math.max(L.devMin, g.devCost * gt.devShare * L.devShare));
+  return { name: `${npOf(s, g).name} ${x.short} 우승 기념판`, units, price, unit, cost, rep: x.limitedRep };
 }
 function limitedOffer(s: CarState, ev: GameEvent[], x: Series, e: MotorEntry): void {
   const g = limitedBase(s, e); if (!g) return;
@@ -244,7 +262,7 @@ function limitedOffer(s: CarState, ev: GameEvent[], x: Series, e: MotorEntry): v
   const text = `${x.name} 우승을 기념해 「${npOf(s, g).name}」 바탕 고성능 한정판 「${L.name}」 ${L.units.toLocaleString()}대를 낼 수 있습니다. 대당 ${won(L.price)}, 비용 ${won(L.cost)}(생산·개발), ${M.limited.months}개월에 나눠 모두 팔립니다.`;
   const results = [`비용 ${won(L.cost)}${josa(won(L.cost), '을/를')} 지금 냅니다. ${M.limited.months}개월 동안 ${won(L.units * L.price)}어치가 팔려 약 ${won(profit)}${profit >= 0 ? '이 남고' : '을 잃고'}, 평판이 ${L.rep} 오릅니다.`, '돈은 들지 않습니다. 우승 보상은 그대로 받습니다.'];
   s.events.pending.push({ id, eventId: 'motorLimited', text, week: s.week + 1, deadline: s.week + 1 + config.events.choiceWeeks, genId: g.id, fx: null, ms: { series: x.id, gen: g.id, name: L.name, units: L.units, price: L.price, unit: L.unit, cost: L.cost, rep: L.rep, results } });
-  addNews(s, ev, `[우승 기념 한정판] ${text}`, 'choice', 'choice', id, 'market'); // week: 월 결산 주에 생기지만 결정 자동 승인은 달 첫 주에 그 주에 생긴 결정만 보므로 다음 주(1월 첫 주) 결정으로 둔다
+  addNews(s, ev, `[우승 기념 한정판 · ${x.name}] ${text}`, 'choice', 'choice', id, 'market'); // week: 월 결산 주에 생기지만 결정 자동 승인은 달 첫 주에 그 주에 생긴 결정만 보므로 다음 주(1월 첫 주) 결정으로 둔다
 }
 /** 결정의 효과(game.ts applyChoice가 부른다, 비용은 choiceMoney로 이미 냈다): 한정판 판매를 건다. 평판은 돌려준다(game이 더한다) */
 export function applyLimited(s: CarState, pc: PendingChoice): number {
@@ -288,7 +306,7 @@ export function motorInfo(s: CarState, fc = true) {
     const table = e ? standings(e).map((t, i) => ({ rank: i + 1, id: t.id, name: teamName(s, t.id), pts: t.pts, me: t.id === 'me' })) : [];
     const hist = (st?.history ?? []).filter((h) => h.series === x.id);
     return {
-      id: x.id, name: x.name, short: x.short, hq: x.hq, region: x.region, eligible: !err, why: err, steps: x.budget.map((b, i) => ({ step: i, name: M.stepNames[i], budget: b, pts: M.stepPts[i] })),
+      id: x.id, name: x.name, short: x.short, hq: x.hq, region: x.region, eligible: !err, why: err, steps: x.budget.map((b, i) => ({ step: i, name: M.stepNames[i], budget: budgetOf(s, x, i), base: b, pts: M.stepPts[i] })), mult: budgetMult(s, x),
       plan: p, cars: carChoices(s, x.id), needCar: x.bodies.length > 0, bodies: x.bodies.map((b) => bodyById(b).name),
       parts: p && !err ? powerParts(s, x.id, p) : null, fc: fc && p && !err ? forecast(s, x.id, p) : null, exp: st?.exp[x.id] ?? 0,
       season: e ? { races: e.races, of: M.races, rank: table.find((t) => t.me)!.rank, pts: e.pts.me ?? 0, budget: e.budget, paid: e.paid, step: e.step, car: e.carName, elite: e.elite, last: e.last.map((id) => teamName(s, id)), lastPos: e.last.indexOf('me') + 1, table, power: entryPower(e) } : null,

@@ -1055,12 +1055,17 @@ export function startApp(): void {
     const ae = document.activeElement as HTMLElement | null;
     const busy = (!!ae && panel.contains(ae) && (ae.matches('input[type=text]') || (dragging && ae.matches('input[type=range]')))) || !!pxHold?.isConnected;
     if (v.panel !== lastPanel) {
-      if (!busy) { const y = panel.scrollTop; panel.innerHTML = v.panel; panel.scrollTop = y; lastPanel = v.panel; }
+      if (!busy) { // 5.6.1 패널 안의 스크롤 칸(오늘 탭 두 칸·좌우 칸·표)도 자리를 지킨다(전에는 시간이 흐르며 화면이 바뀔 때마다 맨 위로 튀었다)
+        const y = panel.scrollTop, inner = [...panel.querySelectorAll<HTMLElement>(INNER_SCROLL)].map((e) => [e.scrollTop, e.scrollLeft]);
+        panel.innerHTML = v.panel; panel.scrollTop = y; lastPanel = v.panel;
+        const now = panel.querySelectorAll<HTMLElement>(INNER_SCROLL); if (now.length === inner.length) now.forEach((e, i) => { e.scrollTop = inner[i][0]; e.scrollLeft = inner[i][1]; });
+      }
       else patchLive(v.panel);
     }
     if (tipHover && tipAnchor && !tipAnchor.isConnected) hideTip();
     markMore(panel); refreshDrawer();
   }
+  const INNER_SCROLL = '.td-l,.td-r,.split>.sp-l,.split>.sp-r,.tblwrap,.note-list,.sub-reports,.past-scroll';
   /** 아래로 더 볼 내용이 있으면 .more(아래쪽 흐림 표시) */
   function markMore(el: HTMLElement): void { el.classList.toggle('more', el.scrollHeight - el.scrollTop - el.clientHeight > 8); }
   panel.addEventListener('scroll', () => markMore(panel), { passive: true });
@@ -1348,7 +1353,7 @@ export function startApp(): void {
     return `개발팀 ${n}개가 모두 바쁩니다. 진행 중인 개발이 끝나야 합니다.${w ? ` 출시 대기 중인 ${w}${josa(w.slice(-2, -1), '을/를')} 출시하거나 취소하면 자리가 납니다.` : ''}${s.hqLevel < config.hq.levels.length ? ' 본사를 키우면 개발팀이 늘어납니다.' : ''}`;
   };
   /** 4.1.0 전담팀이 쉬고(개발 없음) 쉬는 팀원이 있다 */
-  const eliteFree = (): boolean => { const s = game!.state, E = Q.eliteInfo(s); return E.open && !E.busy && s.staff.some((x) => x.elite && x.projectId === null); };
+  const eliteFree = (): boolean => { const s = game!.state, E = Q.eliteInfo(s); return E.open && !E.busy && !Q.motorEliteBusy(s) && s.staff.some((x) => x.elite && x.projectId === null); }; // 5.6.1 모터스포츠에 배치된 시즌은 쉬는 전담팀이 아니다
   /** 새 개발을 시작할 자리가 있다(일반 개발팀 또는 전담팀) */
   const canPlan = (): boolean => Q.teamsUsed(game!.state) < Q.devTeams(game!.state) || eliteFree();
   /** 조건 버튼: 안 되면 흐리게 + 이유 */
@@ -1356,7 +1361,7 @@ export function startApp(): void {
 
   /** 차고 카드의 주문 상황 한 줄(지난달 생산 한도 때문에 못 판 차가 있을 때) */
   const orderLine = (g: Generation): string => g.lostSales < 1 ? ''
-    : `<div class="warnbox order-line" style="margin-top:10px">지난달 주문 ${num(g.lastDemand)}대 중 ${num(g.sales.at(-1) ?? 0)}대만 만들었습니다. ${game!.state.factory.build ? '공장 증설 공사가 진행 중입니다.' : '공장 증설을 고려하세요.'}<button class="btn" data-act="goCo" data-v="factory" style="width:100%;margin-top:8px">공장 보기</button></div>`;
+    : `<div class="warnbox order-line" style="margin-top:10px">지난달 주문 ${num(g.lastDemand)}대 중 ${num(Math.max(0, g.lastDemand - g.lostSales))}대만 만들었습니다. ${game!.state.factory.build ? '공장 증설 공사가 진행 중입니다.' : '공장 증설을 고려하세요.'}<button class="btn" data-act="goCo" data-v="factory" style="width:100%;margin-top:8px">공장 보기</button></div>`;
 
   /** 조언 한 줄. 주문 상황 줄(orderLine)이 같은 말(주문이 생산을 넘음)을 하면 생략 */
   const adviceLine = (g: Generation): string => { const a = Q.advice(g, game!.state); return g.lostSales >= 1 && a.startsWith('주문이') ? '' : `<div class="advice">${esc(a)}</div>`; };
@@ -1815,11 +1820,11 @@ export function startApp(): void {
     const sw = (k: 'keepEng' | 'busy', label: string) => `<label class="chk"><input type="checkbox" data-topt="${k}" ${teamOpt[k] ? 'checked' : ''}> ${label}</label>`;
     const auto = spec ? `<div class="auto-team"><button class="btn ink" data-act="autoTeam" data-v="${act}">고객층에 맞게 자동 배치</button>${sw('keepEng', '연구에 엔지니어 1명 남기기')}${sw('busy', '다른 개발 중인 직원도 포함')}</div>
       ${autoNote?.act === act && autoNote.team === [...team].sort((a, b) => a - b).join() ? autoNote.html : ''}` : '';
-    const E = Q.eliteInfo(s), eIdle = list.filter((x) => x.elite && x.projectId === null), withE = team.some((id) => s.staff.find((y) => y.id === id)?.elite);
+    const E = Q.eliteInfo(s), mBusy = Q.motorEliteBusy(s), eIdle = list.filter((x) => x.elite && x.projectId === null), withE = team.some((id) => s.staff.find((y) => y.id === id)?.elite);
     const eMiss = E.missing.filter((r) => !eIdle.some((x) => ROLE_NAME[x.role] === r)), eRoles = (['디자이너', '엔지니어', '테스터'] as const).filter((r) => !eIdle.some((x) => ROLE_NAME[x.role] === r));
-    const elite = !E.open || !E.used ? '' : `<div class="elite-pick"><button class="btn ink" data-act="eliteTeam" data-v="${act}" ${E.busy || !eIdle.length ? 'disabled' : ''}>직속 전담팀 ${eIdle.length}명 고르기</button>${ib('term:직속 전담팀')}
-      ${E.busy ? '<small class="hint">전담팀이 다른 차를 개발 중입니다.</small>' : eRoles.length && eIdle.length ? `<small class="warn-t">전담팀에 지금 쉬는 ${esc(eRoles.join('·'))}${josa(eRoles.at(-1)!, '이/가')} 없습니다${eMiss.length ? '' : '(개발·교육 중)'}.</small>` : withE ? '<small class="hint">전담팀원이 들어가 이 개발은 전담팀 자리를 씁니다.</small>' : ''}</div>`;
-    const regBusy = Q.teamsUsed(s) >= Q.devTeams(s) && !withE ? '<div class="warnbox">일반 개발팀이 모두 바쁩니다. 전담팀원을 넣어야 시작할 수 있습니다.</div>' : '';
+    const elite = !E.open || !E.used ? '' : `<div class="elite-pick"><button class="btn ink" data-act="eliteTeam" data-v="${act}" ${E.busy || mBusy || !eIdle.length ? 'disabled' : ''}>직속 전담팀 ${eIdle.length}명 고르기</button>${ib('term:직속 전담팀')}
+      ${E.busy ? '<small class="hint">전담팀이 다른 차를 개발 중입니다.</small>' : mBusy ? '<small class="hint">전담팀이 올해 모터스포츠에 배치되어 12월 결산까지 차를 개발할 수 없습니다.</small>' : eRoles.length && eIdle.length ? `<small class="warn-t">전담팀에 지금 쉬는 ${esc(eRoles.join('·'))}${josa(eRoles.at(-1)!, '이/가')} 없습니다${eMiss.length ? '' : '(개발·교육 중)'}.</small>` : withE ? '<small class="hint">전담팀원이 들어가 이 개발은 전담팀 자리를 씁니다.</small>' : ''}</div>`;
+    const regBusy = Q.teamsUsed(s) >= Q.devTeams(s) && !withE ? `<div class="warnbox">${mBusy ? '일반 개발팀이 모두 바쁘고 직속 전담팀은 모터스포츠에 배치되어 있습니다. 진행 중인 개발이 끝나면 시작할 수 있습니다.' : '일반 개발팀이 모두 바쁩니다. 전담팀원을 넣어야 시작할 수 있습니다.'}</div>` : '';
     return `<div class="team-pick"><p class="lbl" style="margin-top:14px">개발팀 구성 <span class="team-n">${team.length}명</span></p>
       ${busy ? `<div class="badbox">${esc(busy)}</div>` : ''}${elite}${regBusy}${auto}
       ${list.length ? `<div class="picks">${list.map((x) => `<button class="pick${x.elite ? ' elite' : ''}" data-act="${act}" data-id="${x.id}" aria-pressed="${team.includes(x.id)}"><i aria-hidden="true"></i><span><b>${esc(x.name)}${x.elite ? ' <em class="e-tag">전담</em>' : ''}</b><small>${ROLE_NAME[x.role]} · ${ROLE_SKILL[x.role]} ${x.ability}${x.projectId !== null ? ` · 「${esc(pname(x.projectId))}」 개발 중(넣으면 그 개발에서 빠짐)` : x.status === 'training' ? ` · 교육 중(${x.weeksLeft}주 동안 일 못 함)` : x.status === 'resting' ? ` · 휴식 중(${x.weeksLeft}주)` : x.conditionMult < 1 ? ' · 지침' : ''}</small></span></button>`).join('')}</div>`
@@ -2489,7 +2494,8 @@ export function startApp(): void {
       : on.length ? `${I.year} 시즌 ${on.length}개 급 참가 중 · ${on.map((x) => `${esc(x.short)} ${x.season!.races}/${x.season!.of}전 종합 ${x.season!.rank}위`).join(' · ')}`
       : I.locked ? `${I.year} 시즌에는 나가지 않습니다 · 지금 정하는 계획은 ${I.planYear} 시즌부터` : `<b>${I.year} 시즌 계획을 2월 결산까지 정하세요</b>`;
     const dl = I.delegated ? ` · 시장 조사 임원에게 위임(연 예산 합 현금의 ${Math.round(I.autoShare * 100)}% 안)` : '';
-    return `<div class="card tab-head ms-head"><p class="th-line">${line}${dl}</p><div class="kpis">${kpi('참가 급', `${on.length}<span>/ ${I.series.length}</span>`)}${kpi('올해 예산', money(I.seasonBudget))}${kpi('현재 순위', best === null ? '—' : `${best}<span>위</span>`)}${kpi('통산 우승', `${I.wins}<span>회</span>`)}</div></div>`;
+    const pre = !on.length && !I.locked ? I.series.filter((x) => x.plan && x.eligible) : null; // 5.6.1 1~2월(확정 전)에는 계획한 급·예산을 보인다(전에는 계획이 있어도 0으로 보였다)
+    return `<div class="card tab-head ms-head"><p class="th-line">${line}${dl}</p><div class="kpis">${pre ? `${kpi('계획한 급', `${pre.length}<span>/ ${I.series.length}</span>`)}${kpi('계획한 연 예산', money(I.total))}` : `${kpi('참가 급', `${on.length}<span>/ ${I.series.length}</span>`)}${kpi('올해 예산', money(I.seasonBudget))}`}${kpi('현재 순위', best === null ? '—' : `${best}<span>위</span>`)}${kpi('통산 우승', `${I.wins}<span>회</span>`)}</div></div>`;
   }
   type MsSeries = ReturnType<typeof Q.motorInfo>['series'][number];
   const msLogo = (id: string, z = 20) => id === 'me' ? myLogo(z) : logo(id, z);
@@ -2505,7 +2511,7 @@ export function startApp(): void {
     const pr = x.parts, fc = x.fc, total = pr ? pr.budget + pr.research + pr.car + pr.elite + pr.exp : 0;
     const power = pr ? `<div class="ms-pw"><p class="lbl">팀 전력${ib('term:팀 전력')}</p><table class="tbl ms-pt"><tr><td>예산 단계</td><td class="r">${Math.round(pr.budget)}</td></tr><tr><td>관련 연구</td><td class="r">${Math.round(pr.research)}</td></tr>${x.needCar ? `<tr><td>출전 차</td><td class="r">${Math.round(pr.car)}</td></tr>` : ''}<tr><td>직속 전담팀</td><td class="r">${Math.round(pr.elite)}</td></tr><tr><td>연속 참가 경험</td><td class="r">${Math.round(pr.exp)}</td></tr><tr class="sum"><td>합계</td><td class="r">${Math.round(total)}</td></tr></table>
       ${fc ? `<p class="ms-fc"><b>예상 순위 ${fc.best === fc.worst ? `${fc.best}위` : `${fc.best}~${fc.worst}위`}</b> <small>${fc.of}팀 중 · 우승 확률 약 ${Math.round(fc.win * 100)}%</small>${ib('term:예상 순위')}</p>` : ''}</div>` : '';
-    const planCard = `<section class="ms-plan"><p class="lbl">${py} 시즌 계획${ib('term:모터스포츠 예산')}</p><p class="hint">${I.locked ? `올해 시즌은 2월 결산에 확정되었습니다. 지금 바꾸면 ${py} 시즌부터 적용됩니다.` : '2월 결산에 확정되어 3월부터 10경기를 치릅니다.'}${I.delegated ? ` 시장 조사 임원에게 위임되어 2월 결산 때 예산 단계를 현금의 ${Math.round(I.autoShare * 100)}% 안에서 다시 정합니다.` : ''}</p>${steps}
+    const planCard = `<section class="ms-plan"><p class="lbl">${py} 시즌 계획${ib('term:모터스포츠 예산')}</p>${x.mult > 1.005 ? `<p class="hint ms-mult">회사 규모 배수 ${x.mult.toFixed(2)}배가 들어간 연 예산입니다${ib('term:모터스포츠 예산 규모')}</p>` : ''}<p class="hint">${I.locked ? `올해 시즌은 2월 결산에 확정되었습니다. 지금 바꾸면 ${py} 시즌부터 적용됩니다.` : '2월 결산에 확정되어 3월부터 10경기를 치릅니다.'}${I.delegated ? ` 시장 조사 임원에게 위임되어 2월 결산 때 예산 단계를 현금의 ${Math.round(I.autoShare * 100)}% 안에서 다시 정합니다.` : ''}</p>${steps}
       <p class="lbl">출전 차</p>${cars}<p class="lbl">직속 전담팀 배치${ib('term:전담팀 모터스포츠 배치')}</p>${eliteBtn}<p class="note">배치하면 전력이 크게 오르지만 그 시즌(12월 결산까지) 전담팀은 차를 개발할 수 없습니다.</p>${power}${I.warn ? `<p class="note why ms-warn">${esc(I.warn)}</p>` : ''}</section>`;
     const se = x.season, season = se ? `<section class="ms-season"><p class="lbl">${I.year} 시즌 · ${se.races}/${se.of}전</p><div class="kpis">${kpi('종합 순위', `${se.rank}<span>위 / ${se.table.length}팀</span>`)}${kpi('점수', `${se.pts}<span>점</span>`)}${kpi('낸 예산', `${money(se.paid)}<span> / ${money(se.budget)}</span>`)}${kpi('전력', String(Math.round(se.power)))}</div>
       <p class="hint">${se.car ? `출전 차 「${esc(se.car)}」` : '출전 차 없음'}${se.elite ? ' · 직속 전담팀 배치' : ''}${se.races ? ` · 지난 경기 ${se.lastPos}위` : ' · 3월 결산에 첫 경기'}</p>
@@ -2960,7 +2966,7 @@ export function startApp(): void {
         ${auto ? `<span class="hint">주문에 맞춰 나눕니다(지난달 ${Math.round(x.share * 100)}%)</span>` : `<input type="range" class="alloc-r" data-gen="${x.generationId}" min="0" max="100" step="5" value="${pct}" aria-label="${esc(x.name)} 생산 몫(%)"><b class="alloc-v">${pct}%</b>`}</div></div>`;
     }).join('');
     const prod = `<div class="card fac-prod"><h3>차종별 생산</h3>${f.cars.length ? `<div class="advice" style="margin:0 0 10px">${esc(Q.capacityAdvice(s))}</div>${rows}
-      <p class="hint" style="margin-top:8px">직접 정한 몫 합계 <b class="alloc-sum">${Math.round(manualSum * 100)}%</b> (100%를 넘을 수 없습니다. 나머지는 자동인 차가 주문에 맞춰 나눕니다)</p>${allocWhy ? `<div class="badbox alloc-why" style="margin-top:8px">${esc(allocWhy)}</div>` : ''}
+      <p class="hint" style="margin-top:8px">직접 정한 몫 합계 <b class="alloc-sum">${Math.round(manualSum * 100)}%</b> (100%를 넘을 수 없습니다. 직접 정한 몫은 그 차에 먼저 떼어 두는 양이고, 나머지는 자동인 차가 주문에 맞춰 나눕니다. 그러고도 남는 생산은 주문이 남은 차가 만듭니다)</p>${allocWhy ? `<div class="badbox alloc-why" style="margin-top:8px">${esc(allocWhy)}</div>` : ''}
       <p class="note">막대: 진한 부분은 만든 차, 주황 부분은 주문을 받고도 못 만든 차입니다.</p>` : '<p class="hint">판매 중인 차가 없습니다. 차를 출시하면 여기서 차종별 생산량과 못 판 주문을 봅니다.</p>'}</div>`;
     return `<div class="cols">${cur}${next}${batteryPlantCard()}${prod}</div>`;
   }
@@ -4066,8 +4072,9 @@ export function startApp(): void {
     if (t.dataset.topt === 'keepEng' || t.dataset.topt === 'busy') { teamOpt[t.dataset.topt] = t.checked; lastPanel = ''; render(); return; } // 1.0.0 자동 배치 선택
     if (t.classList.contains('px-r')) render(); // 놓으면 패널 전체를 다시 그린다(예상 평론 등)
     else if (t.classList.contains('alloc-r') && game) { // 직접 배분: 놓을 때 적용. 합이 100%를 넘으면 sim의 이유를 그대로 보여 준다
-      const r = game.command({ type: 'setAllocation', generationId: Number(t.dataset.gen), share: Number(t.value) / 100 });
-      allocWhy = r.ok ? '' : r.reason; if (!r.ok) err(r.reason); dragging = false; lastPanel = ''; render();
+      const id = Number(t.dataset.gen), others = Q.factoryInfo(game.state).cars.reduce((a, x) => a + (x.generationId === id ? 0 : x.manual ?? 0), 0), room = Math.floor((1 - others) * 100 + 1e-6);
+      const want = Number(t.value), r = game.command({ type: 'setAllocation', generationId: id, share: Math.min(want, room) / 100 }); // 5.6.1 다른 차 몫 때문에 넘치면 오류 대신 남은 만큼으로 맞춘다
+      allocWhy = !r.ok ? r.reason : want > room ? `다른 차에 직접 정한 몫이 ${100 - room}%라 이 차는 ${room}%로 맞췄습니다.` : ''; if (!r.ok) err(r.reason); dragging = false; lastPanel = ''; render();
     }
   });
   for (const b of document.querySelectorAll<HTMLElement>('#speeds button')) b.addEventListener('click', () => setSpeed(Number(b.dataset.speed)));
