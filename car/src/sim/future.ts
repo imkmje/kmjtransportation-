@@ -103,6 +103,7 @@ export function futureCommand(s: CarState, cmd: { type: string; project?: string
       if (lv !== null) { const err = futureOpenError(s, d.id); if (err) return fail(err); }
       else if (!s.future?.p[d.id]) return fail('시작하지 않은 과제입니다.');
       const p = projOf(s, d.id); p.lv = lv ?? null; p.ack ??= 0;
+      if (lv === null) { delete p.want; p.stop = true; } else { p.want = lv; delete p.stop; } // 5.8.1 고른 단계를 기억(현금 보호로 낮춘 뒤 돌아갈 곳), 직접 멈춤은 위임이어도 다음 1월까지
       return OK;
     }
     case 'setFutureJoint': {
@@ -162,18 +163,21 @@ export function futureMonth(s: CarState, ev: GameEvent[], m: number, avail: numb
     st.lab = st.labBuild.level; st.labBuild = null;
     news(s, ev, `[미래 기술] 전용 연구소 ${st.lab}등급 공사를 마쳤습니다. 모든 과제의 진척 속도가 ${Math.round(F.lab.levels[st.lab - 1].speed * 100)}% 빨라집니다.`);
   }
-  if (futureDelegated(s) && (m % MPY === 0 || F.projects.some((d) => !futureOpenError(s, d.id) && !finished(d, st.p[d.id]) && st.p[d.id]?.lv == null))) autoPlan(s);
+  if (futureDelegated(s) && (m % MPY === 0 || F.projects.some((d) => !futureOpenError(s, d.id) && !finished(d, st.p[d.id]) && st.p[d.id]?.lv == null && !st.p[d.id]?.stop))) autoPlan(s, m % MPY === 0);
   const live = F.projects.filter((d) => { const p = st.p[d.id]; return p && p.lv !== null && !finished(d, p) && !futureOpenError(s, d.id); });
   const allowed = Math.max(0, avail - monthlyFixed(s) * F.reserveMonths);
   const upkeep = live.length && st.lab ? F.lab.levels[st.lab - 1].upkeep : 0;
   const due = () => live.reduce((a, d) => { const p = st.p[d.id]; return a + annualOf(d, p.lv!, !!p.joint) / MPY; }, 0) + upkeep;
-  const lowered: string[] = [];
+  const prev = live.map((d) => st.p[d.id].lv!);
+  for (const d of live) { const p = st.p[d.id]; if (p.want !== undefined && p.lv! < p.want) p.lv = p.want; } // 5.8.1 현금 보호로 낮춘 단계는 고른 단계로 다시 올려 보고, 아래에서 모자라면 다시 낮춘다
   while (due() > allowed + 1e-6) { // 현금 보호: 가장 비싼 과제부터 한 칸씩
     const top = live.filter((d) => st.p[d.id].lv! > 0).sort((a, b) => annualOf(b, st.p[b.id].lv!, !!st.p[b.id].joint) - annualOf(a, st.p[a.id].lv!, !!st.p[a.id].joint) || (a.id < b.id ? -1 : 1))[0];
     if (!top) break;
-    const p = st.p[top.id]; p.lv!--; p.cut = m;
-    if (!lowered.includes(top.name)) lowered.push(top.name);
+    st.p[top.id].lv!--;
   }
+  const lowered = live.filter((d, i) => st.p[d.id].lv! < prev[i]).map((d) => d.name), raised = live.filter((d, i) => st.p[d.id].lv! > prev[i]);
+  for (const d of live) { const p = st.p[d.id]; if (p.want !== undefined && p.lv! < p.want) p.cut = m; else delete p.cut; }
+  if (raised.length) news(s, ev, `[미래 기술] 현금이 회복되어 ${raised.map((d) => `${d.name} 투자를 ${F.levels[st.p[d.id].lv!]}`).join('·')}${josa(F.levels[st.p[raised.at(-1)!.id].lv!], '으로/로')} 다시 올렸습니다.`);
   const total = due(), ratio = total > 0 ? Math.min(1, allowed / total) : 1;
   if (lowered.length) note(s, ev, `[미래 기술] 현금을 지키려고 ${lowered.join('·')} 투자 단계를 낮췄습니다(운영비 ${F.reserveMonths}개월 치는 남깁니다). 쌓인 진척은 그대로입니다.`);
   if (ratio < 1 - 1e-9 && live.length) note(s, ev, `[미래 기술] 현금이 모자라 이번 달 과제 투자를 ${Math.round(ratio * 100)}%만 냈습니다. 진척은 낸 만큼 쌓이고 사라지지 않습니다.`);
@@ -189,8 +193,8 @@ export function futureMonth(s: CarState, ev: GameEvent[], m: number, avail: numb
       out.rep.push({ value: x.rep, reason: `${d.name} ${x.name}` });
       if (first) out.rep.push({ value: x.rep * F.first.rep, reason: `${d.name} ${x.name} 세계 최초` });
       const fin = p.stage >= d.stages.length;
-      news(s, ev, `[미래 기술] ${d.name} ${i + 1}단계 「${x.name}」${josa(x.name, '을/를')} 마쳤습니다. ${d.targetName} 수요 +${Math.round(x.demand * 100)}%, 새로 내는 차 평론 +${x.critic}${x.ptCut ? `, 동력 원가 가산 −${Math.round(x.ptCut * 100)}%` : ''}${first ? `. 경쟁사보다 먼저 끝내 ${rivalYear(s, d, i)}년까지 수요가 ${Math.round(F.first.demand * 100)}% 더 늘어납니다` : p.joint ? '. 공동 개발이라 독점 기간은 없습니다' : '. 경쟁사가 이미 끝낸 단계라 독점 기간은 없습니다'}.${fin ? ' 과제를 모두 마쳤습니다.' : ''}`);
-      if (fin) { p.lv = null; p.prog = 0; if (st.elite === d.id) st.elite = null; }
+      news(s, ev, `[미래 기술] ${d.name} ${i + 1}단계 「${x.name}」${josa(x.name, '을/를')} 마쳤습니다. ${d.targetName} 수요 +${Math.round(x.demand * 100)}%, 새로 내는 차 평론 +${x.critic}${x.ptCut ? `, 동력 원가 가산 −${Math.round(x.ptCut * 100)}%` : ''}${x.cap ? `, 본사 공장 생산 한도 +${Math.round(x.cap * 100)}%` : ''}${first ? `. 경쟁사보다 먼저 끝내 ${rivalYear(s, d, i)}년까지 수요가 ${Math.round(F.first.demand * 100)}% 더 늘어납니다` : p.joint ? '. 공동 개발이라 독점 기간은 없습니다' : '. 경쟁사가 이미 끝낸 단계라 독점 기간은 없습니다'}.${fin ? ' 과제를 모두 마쳤습니다.' : ''}`);
+      if (fin) { p.lv = null; delete p.want; delete p.cut; p.prog = 0; if (st.elite === d.id) st.elite = null; }
     }
   }
   if (out.spend > 0) { const yl = (s.years ??= {})[y]; if (yl) yl.future = (yl.future ?? 0) + out.spend; }
@@ -201,9 +205,9 @@ const news = (s: CarState, ev: GameEvent[], text: string) => addNews(s, ev, text
 const note = (s: CarState, ev: GameEvent[], text: string) => { news(s, ev, text); if (futureDelegated(s)) addReport(s, 'research', 'autoFuture', text, [`현금 ${won(s.cash)}`], { tab: 'company', sub: 'research' }, true); };
 
 /** 위임: 열린 과제마다 전력에서 시작해 연 투자 합이 현금의 autoShare를 넘지 않게 가장 비싼 과제부터 낮춘다. 낮음 아래로는 내리지 않는다(멈추지 않는다) */
-export function autoPlan(s: CarState): void {
+export function autoPlan(s: CarState, jan = true): void {
   const st = futureState(s), cap = Math.max(0, s.cash) * F.autoShare, before = JSON.stringify(Object.fromEntries(Object.entries(st.p).map(([k, p]) => [k, p.lv])));
-  const open = F.projects.filter((d) => !futureOpenError(s, d.id) && !finished(d, st.p[d.id]));
+  const open = F.projects.filter((d) => !futureOpenError(s, d.id) && !finished(d, st.p[d.id]) && (jan || !st.p[d.id]?.stop)); // 5.8.1 직접 멈춘 과제는 1월에만 다시 정한다
   for (const d of open) projOf(s, d.id).lv = LV_N - 1;
   const total = () => open.reduce((a, d) => a + annualOf(d, st.p[d.id].lv!, !!st.p[d.id].joint), 0);
   while (total() > cap) {
@@ -211,7 +215,7 @@ export function autoPlan(s: CarState): void {
     if (!top) break;
     st.p[top.id].lv!--;
   }
-  for (const d of open) st.p[d.id].ack ??= 0;
+  for (const d of open) { st.p[d.id].ack ??= 0; st.p[d.id].want = st.p[d.id].lv!; delete st.p[d.id].stop; }
   const after = JSON.stringify(Object.fromEntries(Object.entries(st.p).map(([k, p]) => [k, p.lv])));
   if (open.length && after !== before) addReport(s, 'research', 'autoFuture', `미래 기술 투자를 정했습니다: ${open.map((d) => `${d.name} ${F.levels[st.p[d.id].lv!]}(연 ${won(annualOf(d, st.p[d.id].lv!, !!st.p[d.id].joint))})`).join(', ')}. 연 투자 합이 현금의 ${Math.round(F.autoShare * 100)}%를 넘으면 가장 비싼 과제부터 낮추되 낮음 아래로는 내리지 않습니다.`, [`현금 ${won(s.cash)}`], { tab: 'company', sub: 'research' }, true);
 }
@@ -234,6 +238,7 @@ export function futureInfo(s: CarState) {
     return {
       id: d.id, name: d.name, targetName: d.targetName, open: !err, why: err, openYear: d.open.year, hq: d.open.hq, tech: techById(d.open.tech).name,
       lv, stage, of: d.stages.length, prog: p?.prog ?? 0, fin, spent: p?.spent ?? 0, joint: !!p?.joint, elite: f?.elite === d.id, ack: p?.ack ?? null, cut: p?.cut ?? null, started: !!p,
+      want: p?.want ?? lv, lowered: lv !== null && p?.want !== undefined && lv < p.want, // 5.8.1 현금 보호로 낮춘 동안: 고른 단계
       speed: 1 + sp.lab + sp.elite + sp.motor + sp.battery, parts: sp,
       eta: E, steps: F.levels.map((name, i) => ({ lv: i, name, annual: annualOf(d, i, !!p?.joint), etaYear: eta(s, d.id, i).year })),
       stages: d.stages.map((x, i) => ({ ...x, i, done: i < stage, doneAt: p?.doneAt[i] ?? null, first: !!p?.first[i], rivalYear: rivalYear(s, d, i), rivalDone: yearOf(s.week) >= rivalYear(s, d, i), monopoly: !!p && i < stage && monopoly(s, d, p, i, m) })),

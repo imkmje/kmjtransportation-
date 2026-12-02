@@ -24,7 +24,9 @@ export const devTeams = (s: CarState): number => hqDef(s).teams;
 /** 옵션 슬롯(5.4) */
 export const optionSlots = (s: CarState): number => hqDef(s).options;
 /** 월 생산 한도 = 공장 등급 × 사건 배수(감염병·파업, 11장) */
-export const capacityOf = (s: CarState): number => factoryDef(s).capacity * productionMult(s);
+export const capacityOf = (s: CarState): number => factoryDef(s).capacity * productionMult(s) * (1 + futureCapAdd(s));
+/** 5.8.1 미래 기술 과제의 끝낸 단계가 더하는 본사 공장 생산 한도 비율(과제를 쓰지 않았으면 0). future.ts를 부르지 않으려고 여기서 센다 */
+export const futureCapAdd = (s: CarState): number => { const f = s.future; return f ? config.future.projects.reduce((a, d) => a + d.stages.slice(0, f.p[d.id]?.stage ?? 0).reduce((b, x) => b + x.cap, 0), 0) : 0; };
 export const linesOf = (s: CarState): number => factoryDef(s).lines;
 /** 원가 배수 = 공장 등급 × (1 − 연구 원가 인하) × 사건(원자재·환율). 1.2.0 powertrain이 전기면 × (1 − 배터리 자체 생산 절감) */
 export const costMultOf = (s: CarState, powertrain?: string): number => factoryDef(s).costMult * (1 - costCut(s)) * eventCostMult(s) * (1 + eraCostAdd(s.week / config.time.weeksPerMonth / config.time.monthsPerYear + config.time.startYear))

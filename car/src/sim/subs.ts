@@ -20,7 +20,7 @@ import { isOut, myCellShare, rivalModelName } from './rivals';
 import { levelForTier, ptCostAdd, unlockedBodies, unlockedPowertrains } from './research';
 import { hash01, hash32 } from './rng';
 import { capYear, luxCommand, luxLaunch, luxPlatformCommand, luxPriceFx, luxSellMult, luxSettle, luxView, luxVol, luxHqRep, newLux, platCost, platDev } from './lux';
-import { doYear, flagModel, luxChiefCommand, luxCriticAdd, luxLeave, luxOrgCommand, luxRungCommand, mktRate, orgUpkeep, platMonths, releaseChief, specialError, specialMonth, startSpecial, yearError } from './lux'; // 5.7.5
+import { doYear, flagModel, luxChiefCommand, luxCriticAdd, luxLeave, luxOrgCommand, luxRungCommand, mktRate, orgUpkeep, platMonths, releaseChief, specialError, specialMonth, startSpecial, yearError, luxScaleCut } from './lux'; // 5.7.5·5.8.1
 import { monthOf, monthTime, yearOf, yearOfMonth } from './time';
 import { STATS, type Budget, type CarState, type Command, type CommandResult, type GameEvent, type Generation, type PriceBand, type ProjectSpec, type Staff, type Stats, type SubCar, type SubCharacter, type SubKind, type SubModel, type SubMonth, type SubOrder, type SubStrategy, type Subsidiary } from './types';
 
@@ -101,7 +101,7 @@ export const isDirect = (sub: Pick<Subsidiary, 'mode'>): boolean => sub.mode ===
 export const subPrice = (s: CarState, sub: Subsidiary, md: Pick<SubModel, 'body' | 'ev' | 'car' | 'price'>): number => carBase0(s, md) * brandDef(sub.kind as BrandKind).price * priceFx(sub, md, monthOf(s.week)) * bandMult(md) * luxSellMult(sub); // 5.7.0 격·대기 웃돈
 /** 대당 원가(본사 공장·연구·부품 자회사 혜택을 함께 쓴다) × 종류 × 전략 × 공유 범위 × 사장 */
 export function subUnitCost(s: CarState, sub: Subsidiary, md: Pick<SubModel, 'body' | 'ev' | 'car' | 'plat'>): number {
-  const pt = ptOf(md), mult = platCost(md) * costMultOf(s, pt) * brandDef(sub.kind as BrandKind).unitCost * costFx(sub, monthOf(s.week), pt === EV) * S.shareFx[sub.share].cost * (1 - S.presCost * (presQ(sub) - 0.5) * 2);
+  const pt = ptOf(md), mult = platCost(md) * costMultOf(s, pt) * brandDef(sub.kind as BrandKind).unitCost * costFx(sub, monthOf(s.week), pt === EV) * S.shareFx[sub.share].cost * (1 - S.presCost * (presQ(sub) - 0.5) * 2) * (1 - luxScaleCut(sub, monthOf(s.week))); // 5.8.1 규모 원가
   const c = md.car?.spec; // 3.1.0 실제 사양이면 그 동력 등급·기본 장비·배터리
   return c ? unitCost(md.body, pt, c.tier, withRequired(s, specOpts(c)), mult, ptCostAdd(s, pt, c.battery)) : unitCost(md.body, pt, 2, withRequired(s, []), mult, ptCostAdd(s, pt));
 }

@@ -409,7 +409,7 @@ export interface MotorState { plan: Record<string, MotorPlan>; planned?: number;
 // ---------- 5.8.0 미래 기술 대형 과제(설계서 10.5) ----------
 /** 과제 하나: lv 투자 단계(0~3, null = 멈춤·시작 전), stage 끝낸 단계 수, prog 지금 단계의 쌓인 진척(만원), spent 낸 돈, doneAt 단계별 완료 달, first 단계별 경쟁사보다 먼저 끝냈는가(공동 개발이면 false),
  *  joint 공동 개발(기술 제휴), ack 플레이어가 본 단계 수(열림 = 0), cut 현금 보호로 단계를 낮춘 마지막 달 */
-export interface FutureProj { lv: number | null; stage: number; prog: number; spent: number; doneAt: number[]; first: boolean[]; joint?: true; ack?: number; cut?: number }
+export interface FutureProj { lv: number | null; stage: number; prog: number; spent: number; doneAt: number[]; first: boolean[]; joint?: true; ack?: number; cut?: number; want?: number; stop?: true } // want(5.8.1): 고른 투자 단계(현금 보호로 낮춘 lv가 현금이 회복되면 돌아갈 곳, 없으면 lv), stop(5.8.1): 직접 멈춤(위임이어도 다음 1월까지 그대로)
 /** lab 전용 연구소 등급(0 = 없음), labBuild 공사, elite 직속 전담팀을 배치한 과제, spent 과제 투자 합, labSpent 연구소 건설비 + 유지비 */
 export interface FutureState { p: Record<string, FutureProj>; lab: number; labBuild: { level: number; doneMonth: number } | null; elite: string | null; spent: number; labSpent: number }
 

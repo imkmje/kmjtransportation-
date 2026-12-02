@@ -113,10 +113,20 @@ export const platDev = (plat: 'own' | 'hq' | undefined, sub?: Subsidiary): numbe
 
 // ---------- 월 결산 ----------
 /** 목표 점수 구성(화면에 이유로 보인다) */
+/** 국내 판매 ÷ 모델 차급 규모(많이 풀기·규모 원가가 같이 쓴다) */
+export function massShare(sub: Subsidiary, m: number): number {
+  const t = monthTime(m), size = sub.models.reduce((a, md) => a + cellMonthly(md.body, t), 0), sold = sub.models.reduce((a, md) => a + md.sold, 0);
+  return size > 0 ? sold / size : 0;
+}
+/** 5.8.1 규모 원가: 본사와 넓게 공유하고 격이 고급 이하인 브랜드가 많이 팔수록 대당 원가 절감률(0~cut). 위임(공유 보통)은 받지 않는다 */
+export function luxScaleCut(sub: Subsidiary, m: number): number {
+  const x = sub.lux, C = L.scale; if (!x || sub.share !== 2 || x.tier > C.tierMax) return 0;
+  return C.cut * clamp((massShare(sub, m) - C.from) / C.span, 0, 1);
+}
 export function luxParts(s: CarState, sub: Subsidiary, m: number): { key: string; label: string; value: number }[] {
-  const x = sub.lux!, W = L.wait, w = x.wait, t = monthTime(m);
+  const x = sub.lux!, W = L.wait, w = x.wait;
   const scar = w < W.low ? 0 : w <= W.peak ? W.top * (w - W.low) / (W.peak - W.low) : w <= W.long ? W.top : w <= W.max ? W.top - (W.top - W.tail) * (w - W.long) / (W.max - W.long) : W.tail;
-  const size = sub.models.reduce((a, md) => a + cellMonthly(md.body, t), 0), sold = sub.models.reduce((a, md) => a + md.sold, 0), sh = size > 0 ? sold / size : 0;
+  const sh = massShare(sub, m);
   const mass = -L.mass.max * clamp((sh - L.mass.from) / L.mass.span, 0, 1), id = effIdent(sub);
   const fit = id && sub.models.length ? sub.models.filter((md) => fitsIdent(md, id)).length / sub.models.length : 0;
   const rows = [
@@ -377,7 +387,7 @@ export function luxView(s: CarState, sub: Subsidiary) {
   const last = sub.months.at(-1);
   return {
     tier: x.tier, tierName: tierName(x.tier), pts: r1(x.pts), target: x.target ?? null, parts: x.parts ?? luxParts(s, sub, m), platCap: cap, platCapName: tierName(cap), need,
-    effects: { price: L.price[x.tier], vol: L.vol[x.tier], hqRep: L.hqRep[x.tier], priceMax: L.priceMax[x.tier] },
+    effects: { price: L.price[x.tier], vol: L.vol[x.tier], hqRep: L.hqRep[x.tier], priceMax: L.priceMax[x.tier], scaleCut: luxScaleCut(sub, m) }, // 5.8.1 규모 원가
     cap: x.cap, capAuto: x.cap === null, capEff: cy, backlog: Math.round(x.backlog), wait: r1(x.wait), demandYear: Math.round((last?.demand ?? 0) * 12), soldYear: sub.months.slice(-12).reduce((a, y) => a + y.sold, 0),
     flag: f.md ? { body: f.md.body, name: f.md.name, critic: luxCritic(f.md), halo: r1(f.h), bonus: f.bonus, auto: !x.flag || !sub.models.some((md) => md.body === x.flag) } : null,
     ident: id, identName: id ? IDENT_NAMES[id] : null, identAuto: !x.ident, identMult: identMult(sub, m), slogan: x.slogan,
