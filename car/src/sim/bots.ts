@@ -23,6 +23,7 @@ import { SUB_KINDS, autoSpec, badgeCost, foundError, isDirect, newModelName, slo
 import { monthOf, monthTime, yearOf } from './time';
 import { SERIES, budgetOf, carChoices, motorState, seriesError } from './motor';
 import { FUTURE, eta, futureOpenError, labError } from './future';
+import { conceptCost, conceptError, eliteHaloError, haloCost, haloError, shopError } from './special';
 import { autoIdent as Q_autoIdent, luxCritic as Q_luxCritic } from './lux';
 import type { Battery, Budget, CarState, Equip, Difficulty, ExecRole, Generation, Role, Staff } from './types';
 
@@ -57,6 +58,7 @@ export interface SteadyOptions {
   autoDecide?: boolean; // 3.7.0: 결정 자동 승인을 모두 켜고 결정 창에 답하지 않는다(안전선에 걸린 것은 4주 뒤 기본 선택)
   rivalry?: boolean; // 3.5.0: 경쟁사 인재 영입·기술 제휴(기술 구매)·자회사 상장·경쟁사 인수를 쓴다(선택, 기존 균형 봇은 쓰지 않는다)
   future?: 'low' | 'full' | 'delegate' | 'boost'; // 5.8.0 측정용: 열린 미래 기술 과제를 달마다 낮음 / 전력으로, delegate = 연구소장 '미래 기술 투자 자동 조정' 위임(steadyExec), boost = 전력 + 전용 연구소(현금이 건설비 + 운영비 12개월 치 이상이면 다음 등급) + 직속 전담팀 배치(elite와 함께, 남은 진척이 가장 큰 과제) + 공동 개발(기술 제휴가 있으면, rivalry와 함께)
+  special?: 'concept' | 'all' | 'delegate'; // 5.9.0 측정용: concept = 콘셉트카만(24개월마다, 현금의 10% 안 가장 큰 단계), all = + 초고급차(8년마다, 현금의 15% 안, 고급 브랜드 이름·전담팀)·맞춤 제작 부서(현금의 20% 안이면 다음 등급), delegate = 기획 임원 '콘셉트카·특별 주문 자동 처리' 위임 + 부서는 all처럼(steadyExec)
   motorElite?: boolean; // 5.6.1: motor와 함께. 직속 전담팀을 나가는 급 중 가장 비싼 급에 배치(elite와 함께 써야 전담팀이 있다)
   motor?: 'touring' | 'all' | 'allWarn' | 'delegate'; // 5.6.1 delegate: 시장 조사 임원을 두고 '모터스포츠 예산 자동 조정' 위임(steadyExec) // 5.6.0: 해마다 1월에 모터스포츠 계획(투어링만 / 나갈 수 있는 모든 급 / 모든 급이되 연 예산 합이 경고선(현금의 warnShare) 안)을 전력 단계로(allWarn은 넘으면 비싼 급부터 낮춤), 출전 차는 평론이 가장 높은 차. 우승 기념 한정판은 자동 승인(규칙대로)
   world2?: boolean; // 5.5.0: world와 함께. 현지 공장(지난달 수출이 다음 등급 생산의 60% 이상이고 아끼는 관세·운송비가 유지비보다 클 때), 해외 담당 임원(steadyExec), 무역 협정 자동 승인(규칙대로)
@@ -96,6 +98,7 @@ export function steady(opts: Partial<SteadyOptions> = {}): Bot {
       if (o.elite && g.state.week % config.time.weeksPerMonth === 0) manageElite(g);
       if (o.motor && g.state.week % config.time.weeksPerMonth === 0) manageMotor(g, o.motor, !!o.motorElite);
       if (o.future && o.future !== 'delegate' && g.state.week % config.time.weeksPerMonth === 0) manageFuture(g, o.future);
+      if (o.special && g.state.week % config.time.weeksPerMonth === 0) manageSpecial(g, o.special);
       if (g.state.week % config.time.weeksPerMonth === 0) monthly(g, o); // 달 첫 주(전달 결산을 본 뒤, 개발 배치 다음에: 쉬는 직원만 교육)
     },
   };
@@ -124,7 +127,7 @@ export const noResearch = (opts: Partial<SteadyOptions> = {}): Bot => ({ ...stea
 /** 임원을 쓰는 신중(0.7.0 균형 점검): 신중과 같고, 달 첫 주마다 위임이 있는 빈 임원 자리(인사·생산·연구소장)를 채운다(위임을 켤 수 있는 직원이 있으면 임명, 없으면 공고를 내 가장 나은 후보를 채용),
  *  켤 수 있는 위임을 모두 켜고, 교체 고용 제안은 승인한다. 그 밖의 제안(보고)은 읽기만 한다 */
 export const steadyExec = (opts: Partial<SteadyOptions> = {}): Bot => {
-  const base = steady(opts), order: ExecRole[] = [...EXEC_ORDER, ...(opts.world2 ? ['world' as const] : []), ...(opts.motor === 'delegate' ? ['market' as const] : [])]; // 5.5.0 2부 봇은 해외 담당도 채운다
+  const base = steady(opts), order: ExecRole[] = [...EXEC_ORDER, ...(opts.world2 ? ['world' as const] : []), ...(opts.motor === 'delegate' ? ['market' as const] : []), ...(opts.special === 'delegate' ? ['product' as const] : [])]; // 5.5.0 2부 봇은 해외 담당도 채운다
   return { name: 'steadyExec', step(g) { base.step(g); if (g.state.week % config.time.weeksPerMonth === 0) manageExecs(g, order, opts.future === 'delegate'); } }; // 5.8.0 미래 기술 위임은 future: 'delegate'일 때만 켠다(기존 봇 결과 그대로)
 };
 const EXEC_ORDER: ExecRole[] = ['hr', 'production', 'research']; // 봇은 제안을 읽지 않으므로 위임이 있는 자리만 채운다
@@ -270,6 +273,24 @@ function manageFuture(g: Game, mode: 'low' | 'full' | 'boost'): void {
   const L = F.lab.levels[s.future?.lab ?? 0];
   if (L && !labError(s) && s.cash >= L.cost + fixedCost(s) * 12) g.command({ type: 'buildFutureLab' });
   if (!s.future?.elite && eliteMembers(s).length && !eliteBusy(s)) { const big = [...open].sort((a, b) => eta(s, b.id, 0).left - eta(s, a.id, 0).left)[0]; g.command({ type: 'setFutureElite', project: big.id }); }
+}
+/** 5.9.0 특별한 차 봇(측정용) */
+function manageSpecial(g: Game, mode: 'concept' | 'all' | 'delegate'): void {
+  const s = g.state, m = monthOf(s.week), sp = s.special;
+  if (mode !== 'delegate') {
+    const gens = sellingGens(s).filter((x) => x.status === 'onSale').sort((a, b) => a.launchMonth - b.launchMonth || a.id - b.id), body = gens[0]?.body ?? 'sedanS';
+    const theme = Object.values(s.future?.p ?? {}).some((p) => p.stage > 0) ? 'tech' as const : (['future', 'brand', 'tech'] as const)[(sp?.cars.filter((c) => c.kind === 'concept').length ?? 0) % 3];
+    const lastC = Math.max(-Infinity, ...(sp?.cars ?? []).filter((c) => c.kind === 'concept').map((c) => c.start));
+    if (m - lastC >= 24) for (let i = 2; i >= 0; i--) if (conceptCost(s, i) <= s.cash * 0.1 && !conceptError(s, { body, theme, step: i })) { g.command({ type: 'startConcept', body, theme, step: i }); break; }
+  }
+  if (mode === 'concept') return;
+  const brand = (s.subs ?? []).find((x) => x.lux)?.id ?? null, last = Math.max(-Infinity, ...(sp?.cars ?? []).filter((c) => c.kind === 'halo').map((c) => c.start));
+  if (mode === 'all' && m - last >= 96) {
+    const body = ['sports', 'coupe', 'sedanL', 'suvL'].find((b) => !haloError(s, { body: b, step: 0 }));
+    if (body) for (let i = 2; i >= 0; i--) if (haloCost(s, i) <= s.cash * 0.15 && !haloError(s, { body, step: i, brand })) { g.command({ type: 'startHalo', body, step: i, brand, elite: !eliteHaloError(s) }); break; }
+  }
+  const L = config.special.shop.levels[sp?.shop.lv ?? 0];
+  if (L && !shopError(s) && L.cost <= s.cash * 0.2) g.command({ type: 'buildSpecialShop' });
 }
 function manageRivalry(g: Game): void {
   const s = g.state, BR = B.rivalry, floor = fixedCost(s) * BR.cashMonths;

@@ -15,10 +15,11 @@ import { josa } from './josa';
 import { faceliftPreview, advice } from './queries';
 import { motorInfo } from './motor';
 import { FUTURE, futureDelegated, futureOpenError } from './future';
+import { haloOpenError } from './special';
 import { won } from './won';
 import type { CarState } from './types';
 
-export type TodoKind = 'choice' | 'ready' | 'cands' | 'cash' | 'regulation' | 'reports' | 'exec' | 'retrofit' | 'capacity' | 'equip' | 'facelift' | 'fullchange' | 'team' | 'research' | 'tired' | 'hire' | 'motor' | 'motorResult' | 'motorRace' | 'future' | 'futureDone'; // motor·motorResult·motorRace(5.6.0): 올해 모터스포츠 계획·지난 시즌 결과·지난 경기 결과(참고)
+export type TodoKind = 'choice' | 'ready' | 'cands' | 'cash' | 'regulation' | 'reports' | 'exec' | 'retrofit' | 'capacity' | 'equip' | 'facelift' | 'fullchange' | 'team' | 'research' | 'tired' | 'hire' | 'motor' | 'motorResult' | 'motorRace' | 'future' | 'futureDone' | 'special' | 'specialHalo'; // special·specialHalo(5.9.0): 콘셉트카 공개·초고급차 완성(본 뒤 사라짐), 초고급차를 만들 수 있다는 제안 // motor·motorResult·motorRace(5.6.0): 올해 모터스포츠 계획·지난 시즌 결과·지난 경기 결과(참고)
 /** goto.tab: garage(id = 세대) · dev(sub 'launch' + id = 프로젝트, sub 'plan' = 신차 기획) · company(sub = 회사 안쪽 탭) · choice(id = 선택 사건) · reports(보고함) */
 export interface TodoGoto { tab: string; sub?: string; id?: number }
 export interface TodoItem { key: string; kind: TodoKind; title: string; detail: string; goto: TodoGoto; urgent: boolean }
@@ -27,7 +28,7 @@ export interface TodoItem { key: string; kind: TodoKind; title: string; detail: 
 export interface TodoExec { vacant: number; unread: number; lastUnread: number }
 const NO_EXEC: TodoExec = { vacant: 0, unread: 0, lastUnread: 0 };
 
-const ORDER: TodoKind[] = ['choice', 'ready', 'cands', 'cash', 'regulation', 'motorResult', 'motor', 'futureDone', 'future', 'reports', 'exec', 'retrofit', 'capacity', 'equip', 'facelift', 'fullchange', 'team', 'research', 'tired', 'hire', 'motorRace'];
+const ORDER: TodoKind[] = ['choice', 'ready', 'cands', 'cash', 'regulation', 'motorResult', 'motor', 'futureDone', 'future', 'special', 'specialHalo', 'reports', 'exec', 'retrofit', 'capacity', 'equip', 'facelift', 'fullchange', 'team', 'research', 'tired', 'hire', 'motorRace'];
 const nameOfGen = (s: CarState, genId: number) => s.nameplates.find((n) => n.generations.some((g) => g.id === genId))?.name ?? '';
 
 export function todoItems(s: CarState, exec: TodoExec = NO_EXEC): TodoItem[] {
@@ -83,10 +84,18 @@ export function todoItems(s: CarState, exec: TodoExec = NO_EXEC): TodoItem[] {
   if (!s.candidates.length && staffCount(s) < staffCap(s) && !delegationOn(s, 'hr', 'autoHire')) add('hire', 'hire', `정원에 여유가 있습니다(${staffCount(s)}/${staffCap(s)}명)`, '채용 공고를 낼 수 있습니다.', { tab: 'company', sub: 'staff' });
   if (config.motorsport.on) motorTodos(s, add);
   if (config.future.on) futureTodos(s, add);
+  if (config.special.on) specialTodos(s, add);
 
   return out.sort((a, b) => Number(b.urgent) - Number(a.urgent) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
 
+/** 5.9.0 특별한 차: 콘셉트카 공개·초고급차 완성(본 뒤 사라짐), 초고급차를 처음 만들 수 있게 되면 제안(큰 결정이라 위임하지 않는다, 한 번 보면 사라짐) */
+function specialTodos(s: CarState, add: (key: string, kind: TodoKind, title: string, detail: string, goto: TodoGoto, urgent?: boolean) => void): void {
+  const goto = { tab: 'special' };
+  for (const c of s.special?.cars ?? []) if (c.status !== 'build' && !c.ack) add(`special:${c.id}`, 'special', c.kind === 'concept' ? `콘셉트카 「${c.name}」 공개` : `초고급차 「${c.name}」 완성`,
+    c.kind === 'concept' ? `평판 +${Math.round(c.rep ?? 0)}, 수요 +${Math.round((c.demand ?? 0) * 1000) / 10}%, 같은 차급 신차 평론 +${c.critic ?? 0}(양산 반영).` : `평론 ${(c.review ?? 0).toFixed(1)}, ${(c.sold ?? 0) + (c.left ?? 0)}대를 인도합니다. 평판 +${Math.round(c.rep ?? 0)}.`, goto);
+  if (!s.special?.haloSeen && !haloOpenError(s)) add('specialHalo', 'specialHalo', '한정판 초고급차를 만들 수 있습니다', '소량만 만드는 새 독립 차입니다. 개발비가 크고, 이익보다 평판·브랜드 격·유산이 주된 보상입니다. 큰 결정이라 위임하지 않습니다.', goto);
+}
 /** 5.8.0 미래 기술: 과제가 열렸는데 시작하지 않았을 때(위임이면 없음), 단계를 끝냈을 때(본 뒤 사라짐) */
 function futureTodos(s: CarState, add: (key: string, kind: TodoKind, title: string, detail: string, goto: TodoGoto, urgent?: boolean) => void): void {
   const goto = { tab: 'company', sub: 'research' }, del = futureDelegated(s);

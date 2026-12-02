@@ -8,7 +8,7 @@ import { derivativePlan, genCostMult, lineRoot, nameplateOfGen, variantById, var
 import { applyWinsToGen, rollWins, winStats } from './wins';
 import { writeCritiques } from './critiques';
 import { allocate, batteryPlantError, factoryBuildMonths, hqUpkeep, capacityOf, costMultOf, devTeams, factoryExpandError, hqUpgradeError, isAway, isDevRole, linesOf, repEffect, salesAwarenessBonus, severanceOf, staffCap, staffCount, staffTrainCost, teamsUsed, trainCap, trainError, trainWeeksOf, upkeepOf } from './company';
-import { eliteBusy, eliteCommand, eliteLaunched, eliteWeek } from './elite';
+import { eliteBusy, eliteCommand, eliteLaunched, eliteWeek, specialEliteBusy } from './elite';
 import { loanLimit, loanRate } from './finance';
 import { carriedEquity, compareToPrev, faceliftEligibility, faceliftRefresh, retrofitInfo, fullChangeEligibility, lookCandidates, latestGen, nameplateById, rebuyPerMonth } from './lifecycle';
 import { equipOf, expectEffect, optPerCar, optWeights, stdOf, syncOptions } from './equip';
@@ -32,6 +32,7 @@ import { applyRivalChoice, autoChoice, emptyRivalry, rivalryCommand, rivalryMont
 import { addReport, delegationOn, profitAlloc } from './execs';
 import { applyLimited, limitedAffordable, limitedAuto, motorCommand, motorDelegated, motorEliteBusy, motorMonth, motorSalesMult } from './motor';
 import { futureCommand, futureCritic, futureDelegated, futureDemandMult, futureEliteBusy, futureMonth } from './future';
+import { acceptOrder, conceptCritic, specialCommand, specialDelegated, specialDemandMult, specialMonth } from './special';
 import { AUTO_KINDS, autoAnswerOk, autoHold, autoInitial, autoOn, autoPick } from './autodecide';
 import { EXEC_TITLE, execCommand, execExpire, execMonth, execPay, execWeek, monthlyFixed, type ExecCtx } from './execs';
 import { dateLabel, isMonthEnd, monthLabel, monthOf, monthTime, yearOf } from './time';
@@ -39,7 +40,7 @@ import { STATS, type CarState, type Command, type CommandResult, type Edition, t
 
 /** 저장 형식 번호. 2: 차종의 일생(페이스리프트·풀체인지·3D 시드·경쟁 차 교체). 3: 직원·본사·공장(9장). 4: 연구·시대 사건·조합 노트·차체 10종(10·11장, 5.5).
  *  형식 1·2·3은 fromJSON이 올린다 */
-export const SAVE_VERSION = 17; // 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
+export const SAVE_VERSION = 18; // 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
 /** difficulty: 생략하면 'easy'(0.4.1 새 게임 기본) */
 export interface GameOptions { seed: number; companyName?: string; difficulty?: Difficulty; startYear?: number; condition?: StartCondition; challenges?: Challenge[] } // 1.5.0 시작 연도(기본 1970)·조건(기본 보통)·도전 과제(기본 없음)
 
@@ -231,6 +232,7 @@ export class Game {
       if ((g.awardUntil ?? -1) > m) d *= 1 + config.rivalry.awards.salesBoost; // 3.5.0 수상 판매 보너스
       if (s.motor) d *= motorSalesMult(s, g, m); // 5.6.0 모터스포츠 보상
       if (s.future) d *= futureDemandMult(s, { body: g.body, powertrain: g.powertrain, options: currentEdition(g).options }, m); // 5.8.0 미래 기술 과제의 끝낸 단계
+      if (s.special) d *= specialDemandMult(s, m); // 5.9.0 콘셉트카·초고급차 후광
       return d;
     });
     // 4.0.0 해외 권역 수요(자동 가격·자동 수출을 먼저). 생산 쪽 배수(출시 달 주 수·페이스리프트 전환·단종 달)는 수출에도 같다
@@ -291,14 +293,16 @@ export class Game {
     const profit0 = revenue - cogs - salaries - upkeep - dev - marketing - interest - recall - oneOff + (sub?.dividend ?? 0) - (ws ? ws.tariff + ws.ship + ws.upkeep : 0);
     const mo = config.motorsport.on && (s.motor || motorDelegated(s)) ? motorMonth(s, ev, m, s.cash + profit0 + oneOff) : null; // 5.6.0 모터스포츠 예산(남은 현금까지만)·경기·한정판 판매
     const fu = config.future.on && (s.future || futureDelegated(s)) ? futureMonth(s, ev, m, s.cash + profit0 + oneOff - (mo ? mo.spend - mo.rev : 0)) : null; // 5.8.0 미래 기술 과제 투자(현금 보호)·단계 완료
-    const profit = profit0 - (mo ? mo.spend - mo.rev : 0) - (fu?.spend ?? 0);
+    const spc = config.special.on && (s.special || specialDelegated(s)) ? specialMonth(s, ev, m, gens.reduce((a, g, i) => a + (config.special.shop.hqBodies.includes(g.body) ? carRows[i].revenue : 0), 0)) : null; // 5.9.0 특별한 차
+    const profit = profit0 - (mo ? mo.spend - mo.rev : 0) - (fu?.spend ?? 0) - (spc ? spc.spend - spc.rev : 0);
     const research = s.pendingResearch ?? 0;
     s.cash += profit + oneOff; s.pendingDev = 0; s.pendingOneOff = 0; s.pendingResearch = 0; // 일회성 지출은 명령 때 이미 현금에서 나갔다
-    const e: LedgerEntry = { month: m, year, monthOfYear: (m % config.time.monthsPerYear) + 1, revenue, cogs, salaries, upkeep, upkeepHq, dev, marketing, interest, recall, oneOff, profit, cash: s.cash, sold, ...(sub ? { subDiv: sub.dividend, subInv: s.pendingSubInv ?? 0 } : {}), ...(ws ? { world: ws.ledger, tariff: ws.tariff, ship: ws.ship, worldUpkeep: ws.upkeep, worldInv: s.pendingWorldInv ?? 0 } : {}), ...(mo ? { motor: mo.spend, motorRev: mo.rev } : {}), ...(fu?.spend ? { future: fu.spend } : {}), cars: carRows, execPay: xPay, research };
+    const e: LedgerEntry = { month: m, year, monthOfYear: (m % config.time.monthsPerYear) + 1, revenue, cogs, salaries, upkeep, upkeepHq, dev, marketing, interest, recall, oneOff, profit, cash: s.cash, sold, ...(spc && (spc.spend || spc.rev) ? { special: spc.spend, specialRev: spc.rev } : {}), ...(sub ? { subDiv: sub.dividend, subInv: s.pendingSubInv ?? 0 } : {}), ...(ws ? { world: ws.ledger, tariff: ws.tariff, ship: ws.ship, worldUpkeep: ws.upkeep, worldInv: s.pendingWorldInv ?? 0 } : {}), ...(mo ? { motor: mo.spend, motorRev: mo.rev } : {}), ...(fu?.spend ? { future: fu.spend } : {}), cars: carRows, execPay: xPay, research };
     if (ws) { s.pendingWorldInv = 0; const yw = (ylog.world ??= {}); for (const [rid, v] of Object.entries(ws.ledger)) { const y = (yw[rid] ??= { sold: 0, revenue: 0, profit: 0 }); y.sold += v.sold; y.revenue += v.revenue; y.profit += v.profit; } }
     if (sub) { s.pendingSubInv = 0; for (const r of sub.rep) this.addRep(r.value, r.reason ?? `자회사 「${r.name}」의 명성`); }
     for (const r of mo?.rep ?? []) this.addRep(r.value, `모터스포츠 ${r.reason}`); // 5.6.0
     for (const r of fu?.rep ?? []) this.addRep(r.value, `미래 기술 ${r.reason}`); // 5.8.0
+    for (const r of spc?.rep ?? []) this.addRep(r.value, r.reason); // 5.9.0
     s.ledger.push(e);
     ylog.revenue += revenue; ylog.profit += profit; ylog.sold += sold; ylog.months++; ylog.cash = s.cash;
     const everyone = [...s.staff, ...Object.values(s.execs?.seats ?? {}).map((x) => x!.staff), ...presidents(s), ...chiefs(s)];
@@ -737,6 +741,7 @@ export class Game {
       case 'approveReplacement': case 'rejectReplacement': case 'cancelReplacement': case 'setGenAuto': return execCommand(this.execCtx(), cmd)!; // 0.7.0 임원, 1.3.0 세대교체 위임
       case 'hireElite': case 'setElite': case 'setEliteTrain': return eliteCommand({ s, spend: (c) => this.spend(c) }, cmd)!; // 4.1.0 직속 전담팀
       case 'setFuture': case 'setFutureJoint': case 'setFutureElite': case 'buildFutureLab': case 'ackFuture': return config.future.on ? futureCommand(s, cmd, (c) => this.spend(c))! : fail('미래 기술 과제가 꺼져 있습니다.'); // 5.8.0
+      case 'startConcept': case 'startHalo': case 'buildSpecialShop': case 'ackSpecial': { if (!config.special.on) return fail('특별한 차가 꺼져 있습니다.'); const ev: GameEvent[] = [], r = specialCommand(s, cmd, ev)!; return r.ok && ev.length ? { ok: true, events: ev } : r; } // 5.9.0
       case 'setMotor': case 'confirmMotor': case 'ackMotor': return config.motorsport.on ? motorCommand(s, cmd)! : fail('모터스포츠가 꺼져 있습니다.'); // 5.6.0
       case 'openRegion': case 'setExport': case 'setRegionPrice': case 'investOffice': case 'setRegionAuto': case 'setDomFirst': case 'buildPlant': case 'setPlantCars': return worldCommand({ s, spend: (c) => this.spend(c) }, cmd, [])!; // 4.0.0 세계 시장
       case 'foundSubsidiary': case 'setSubStrategy': case 'setSubArea': case 'setSubDividend': case 'investSub': case 'setSubPresident': case 'setSubShare':
@@ -786,12 +791,13 @@ export class Game {
       case 'warFollow': case 'retain': applyRivalChoice(s, pc, e.type); break; // 3.5.0
       case 'tradeLobby': break; // 5.5.0 비용은 choiceMoney, 협정은 아래
       case 'motorLimited': { const r = applyLimited(s, pc); if (r) this.addRep(r, `우승 기념 한정판 「${pc.ms!.name}」`); break; } // 5.6.0 비용은 choiceMoney
+      case 'specialOrder': { if (!pc.so) break; const r = acceptOrder(s, pc.so); if (r) this.addRep(r.value, r.reason); break; } // 5.9.0 대금은 그달 결산
     }
     if (pc.rv && !choice.effects.length) applyRivalChoice(s, pc, 'none');
     if (pc.tr) applyTradeChoice(s, pc, choice.effects.some((e) => e.type === 'tradeLobby'));
-    const result = pc.rv?.results[idx] ?? pc.tr?.results[idx] ?? pc.ms?.results[idx] ?? choice.result;
+    const result = pc.rv?.results[idx] ?? pc.tr?.results[idx] ?? pc.ms?.results[idx] ?? pc.so?.results[idx] ?? choice.result;
     if (approved) addNews(s, ev, `자동 승인: ${choiceName(pc)} → ${choice.label} 선택 — ${result}`, 'result', 'news', undefined, 'auto'); // 3.7.0
-    else addNews(s, ev, `[${choiceName(pc)}] ${choice.label}${auto ? '(답하지 않아 기본 선택)' : ''} — ${result}`, 'result', 'news', undefined, pc.rv ? 'rival' : pc.tr ? 'world' : pc.ms ? 'market' : undefined);
+    else addNews(s, ev, `[${choiceName(pc)}] ${choice.label}${auto ? '(답하지 않아 기본 선택)' : ''} — ${result}`, 'result', 'news', undefined, pc.rv ? 'rival' : pc.tr ? 'world' : pc.ms || pc.so ? 'market' : undefined);
   }
   /** 3.5.0 위임: 재무 임원 '가격 전쟁 대응'·인사 임원 '이직 제안 대응'이 켜져 있으면 결정 창을 바로 처리하고 보고함에 남긴다 */
   private autoRivalry(ev: GameEvent[]): void {
@@ -832,7 +838,8 @@ export class Game {
     const s = this.state;
     if (typeof team !== 'string' && team.some((x) => x.elite)) return eliteBusy(s) ? '직속 전담팀이 이미 다른 차를 개발 중입니다. 전담팀원을 빼고 고르거나 그 개발을 끝내세요.'
       : motorEliteBusy(s) ? '직속 전담팀이 올해 모터스포츠에 배치되어 있어 시즌이 끝날 때(12월)까지 차를 개발할 수 없습니다. 전담팀원을 빼고 고르세요.' // 5.6.0
-      : futureEliteBusy(s) ? '직속 전담팀이 미래 기술 과제에 배치되어 있습니다. 연구 화면에서 빼거나 전담팀원을 빼고 고르세요.' : null; // 5.8.0
+      : futureEliteBusy(s) ? '직속 전담팀이 미래 기술 과제에 배치되어 있습니다. 연구 화면에서 빼거나 전담팀원을 빼고 고르세요.' // 5.8.0
+      : specialEliteBusy(s) ? '직속 전담팀이 초고급차를 개발 중입니다. 완성될 때까지 기다리거나 전담팀원을 빼고 고르세요.' : null; // 5.9.0
     return teamsUsed(s) >= devTeams(s) ? '개발팀이 모두 바쁩니다. 진행 중인 개발을 끝내거나 취소하세요.' : null;
   }
   /** 배치할 팀: 생략하면 쉬고 있는 개발 직무 전원. 문제가 있으면 이유(문자열) */
@@ -940,6 +947,8 @@ export class Game {
       }
       const fcr = futureCritic(s, p); // 5.8.0 미래 기술 과제의 끝낸 단계: 대상 차 평론 가산
       if (fcr > 0) { for (let i = 0; i < reviews.length; i++) reviews[i] = Math.round(Math.min(c.max, reviews[i] + fcr) * 10) / 10; events.push({ kind: 'news', category: 'research', text: `「${p.name}」 평론: 회사가 끝낸 미래 기술 과제가 담겨 점수가 ${Math.round(fcr * 10) / 10}점 올랐다.` }); }
+      const ccr = s.special ? conceptCritic(s, p.body, month) : null; // 5.9.0 양산 반영: 같은 차급 콘셉트카의 디자인
+      if (ccr?.car) { for (let i = 0; i < reviews.length; i++) reviews[i] = Math.round(Math.min(c.max, reviews[i] + ccr.add) * 10) / 10; events.push({ kind: 'news', category: 'other', text: `「${p.name}」 평론: 콘셉트카 「${ccr.car.name}」의 디자인을 양산차에 옮겨 점수가 ${ccr.add}점 올랐다.` }); }
       const fx = expectEffect(equipOf(p, s), p.body, year); // 1.1.0 시대의 기대: 기대 장비가 없으면 평론 감점, 드문 장비를 기본으로 넣으면 가점
       if (fx.review) for (let i = 0; i < reviews.length; i++) reviews[i] = Math.round(Math.min(c.max, Math.max(c.min, reviews[i] + fx.review)) * 10) / 10;
       if (fx.missing.length) { const names = fx.missing.map((id) => optionById(id).name).join('·'); events.push({ kind: 'news', category: 'other', text: `「${p.name}」 평론: 요즘 이 차급이면 있어야 할 ${names}${josa(names, '이/가')} 없다.` }); }
@@ -1019,6 +1028,7 @@ export class Game {
     if ((st.saveVersion as number) === 14) { for (const x of st.subs ?? []) if (luxEligible(x)) x.lux = newLux(Math.floor(st.week / config.time.weeksPerMonth)); (st as { saveVersion: number }).saveVersion = 15; } // 형식 14 → 15(5.7.0): 고급 브랜드는 고급 격·모두 위임(지금 수익 그대로), 플랫폼은 본사 공유
     if ((st.saveVersion as number) === 15) { for (const x of st.subs ?? []) if (x.lux) Object.assign(x.lux, lux575()); (st as { saveVersion: number }).saveVersion = 16; } // 형식 15 → 16(5.7.5): 새 칸은 모두 위임·조직 없음, 이미 나온 모델은 디자인 언어 없음(다음 세대부터)
     if ((st.saveVersion as number) === 16) (st as { saveVersion: number }).saveVersion = 17; // 형식 16 → 17(5.8.0): 미래 기술 과제 없음(future 없음과 같다)
+    if ((st.saveVersion as number) === 17) (st as { saveVersion: number }).saveVersion = 18; // 형식 17 → 18(5.9.0): 특별한 차 없음(special 없음과 같다)
     fillRivalCells(st); // 0.6.0 소형·대형 SUV처럼 나중에 더한 칸(저장 형식은 그대로 4)
     return new Game(st);
   }

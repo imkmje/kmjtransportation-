@@ -165,7 +165,7 @@ function rollRandom(s: CarState, m: number, ev: GameEvent[]): void {
     if (mon !== m % MPY) return;
     const gens = onSaleGens(s), defect = gens.filter((g) => g.editions[g.editions.length - 1].defects > 0);
     const room = staffCount(s) < staffCap(s);
-    const ok = RANDOM_EVENTS.filter((d) => d.needs !== 'rivalry' && d.needs !== 'world' && d.needs !== 'motorsport').filter((d) => d.needs === 'none' || (d.needs === 'defectCar' ? defect.length > 0 : d.needs === 'staffRoom' ? room : gens.length > 0));
+    const ok = RANDOM_EVENTS.filter((d) => d.needs !== 'rivalry' && d.needs !== 'world' && d.needs !== 'motorsport' && d.needs !== 'special').filter((d) => d.needs === 'none' || (d.needs === 'defectCar' ? defect.length > 0 : d.needs === 'staffRoom' ? room : gens.length > 0));
     if (!ok.length) return;
     const def = ok[Math.floor(hash01(s.seed, 53, year, k) * ok.length)];
     const pool = def.needs === 'defectCar' ? defect : gens, g = def.needs === 'none' || def.needs === 'staffRoom' ? undefined : pool[Math.floor(hash01(s.seed, 54, year, k) * pool.length)];
@@ -277,14 +277,14 @@ export function choiceMoney(s: CarState, pc: PendingChoice, idx: number): number
 const moneyText = (x: number): string | null => { const v = Math.abs(x); if (v < 1) return null; const t = won(v); return `${x < 0 ? '비용' : '수입'} 약 ${t}`; };
 /** 답을 기다리는 사건. choices[].cost: 지출(만원, 수입이면 음수), costText: "비용 약 3.2억원"(돈 변화가 없으면 null). 0.5.1 */
 /** 결정 제목: 사건 이름. 5.6.1 우승 기념 한정판은 급 이름을 붙인다(같은 해 여러 급 우승을 구분) */
-export const choiceName = (pc: Pick<PendingChoice, 'eventId' | 'ms'>): string => {
+export const choiceName = (pc: Pick<PendingChoice, 'eventId' | 'ms' | 'so'>): string => {
   const name = RANDOM_EVENTS.find((d) => d.id === pc.eventId)!.name, ms = pc.ms && config.motorsport.series.find((x) => x.id === pc.ms!.series);
-  return ms ? `${name} · ${ms.name}` : name;
+  return ms ? `${name} · ${ms.name}` : pc.so ? `${name} · ${pc.so.name}` : name; // 5.9.0 특별 주문은 의뢰 이름
 };
 export function pendingChoices(s: CarState) {
   return s.events.pending.map((p) => {
     const def = RANDOM_EVENTS.find((d) => d.id === p.eventId)!;
-    return { id: p.id, eventId: p.eventId, name: choiceName(p), text: p.text, choices: def.choices.map((c, i) => { const mny = choiceMoney(s, p, i); return { label: c.label, result: p.rv?.results[i] ?? p.tr?.results[i] ?? p.ms?.results[i] ?? c.result, cost: -mny, costText: moneyText(mny) }; }), defaultChoice: def.defaultChoice, weeksLeft: p.deadline - s.week };
+    return { id: p.id, eventId: p.eventId, name: choiceName(p), text: p.text, choices: def.choices.map((c, i) => { const mny = choiceMoney(s, p, i); return { label: c.label, result: p.rv?.results[i] ?? p.tr?.results[i] ?? p.ms?.results[i] ?? p.so?.results[i] ?? c.result, cost: -mny, costText: moneyText(mny) }; }), defaultChoice: def.defaultChoice, weeksLeft: p.deadline - s.week };
   });
 }
 /** 뉴스 기록(최신이 앞). category가 없는 예전 항목은 'other' */

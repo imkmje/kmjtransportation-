@@ -2,9 +2,19 @@
 // 문체: 사전 풀이처럼 담백하게. 무엇인지 → 게임에서 어떤 효과인지.
 import { BODIES, OPTIONS, POWERTRAINS, SEGMENTS, TECHS } from '../data';
 import { config } from '../config';
+import { won as WON } from '../sim/won';
+const SPC = (x: number) => `${Math.round(x * 1000) / 10}%`;
 
 /** 게임 용어 */
 export const TERMS: Record<string, string> = {
+  // 5.9.0 특별한 차
+  '콘셉트카': `팔지 않고 모터쇼에서 보여 주는 전시용 차. 차급·주제·예산 단계(${config.special.concept.steps.join('·')})를 골라 ${config.special.concept.months[0]}~${config.special.concept.months[2]}개월 만든다. 공개하면 평판이 오르고, 한동안 본사(또는 고른 브랜드) 차 수요가 +${SPC(config.special.concept.demand[0])}~+${SPC(config.special.concept.demand[2])} 늘고, 본사 디자이너 상위 ${config.special.concept.expN}명의 능력이 오른다. 실패하지 않는다. 예산이 적으면 효과가 작을 뿐이다. 착수비는 회사가 클수록 크다(최대 ${config.special.scale.max}배).`,
+  '양산 반영': `콘셉트카를 공개한 뒤 일정 기간(${config.special.concept.window[0]}~${config.special.concept.window[2]}개월, 미래 디자인 주제는 +${config.special.concept.themes[0].window}개월) 안에 같은 차급으로 출시하는 본사 신차는 콘셉트카의 디자인을 옮겨 출시 평론이 오른다(+${config.special.concept.critic[0]}~+${config.special.concept.critic[2]}, 미래 디자인 주제는 +50%). 새 차종·풀체인지·파생 모델 모두 받는다.`,
+  '콘셉트카 주제': `미래 디자인: 양산 반영이 크고 길다. 기술 시연: 평판이 +50%, 미래 기술 과제 단계를 하나라도 끝냈으면 모든 효과가 +${Math.round(config.special.concept.futureBoost * 100)}% 더. 브랜드 선언: 수요 가산이 +50%.`,
+  '초고급차': `소량(${config.special.halo.units.join('·')}대)만 만드는 새 독립 차. 본사 ${config.special.halo.hq}등급·평판 ${config.special.halo.minRep}부터. 개발비가 크고(${config.special.halo.months[0]}~${config.special.halo.months[2]}개월), 대당 값은 차급 기준가의 ${config.special.halo.price}배다. 평론이 높을수록 많이 팔리고(평론 9 이상이면 전부), 완성하면 평판과 본사 차 수요(${config.special.halo.demandMonths}개월)가 오른다. 고급 브랜드 이름으로 내면 그 브랜드의 유산·격 목표 점수(${config.special.halo.brand.ptsMonths}개월)·모델 수요가 오르고 본사 평판은 ${Math.round(config.special.halo.brand.hqRep * 100)}%만 오른다. 직속 전담팀이 맡으면 평론 +${config.special.halo.eliteCritic}, 평판 +${Math.round(config.special.halo.eliteRep * 100)}%(그동안 전담팀은 다른 차를 개발하지 않는다). 우승 기념 한정판·고급 브랜드 특별판은 판매 중인 모델의 변형이고, 초고급차는 따로 개발하는 차다.`,
+  '맞춤 제작 부서': `본사 ${config.special.shop.hq}등급부터 세우는 부서(1~${config.special.shop.levels.length}등급, 공사비 ${config.special.shop.levels.map((l) => WON(l.cost)).join('·')}). 고급 브랜드(없으면 본사 대형 세단·대형 SUV·쿠페·스포츠카) 구매자 중 ${config.special.shop.levels.map((l) => SPC(l.rate)).join('·')}가 맞춤 주문을 하고 값의 ${config.special.shop.levels.map((l) => SPC(l.prem)).join('·')}를 더 낸다. 브랜드 격이 한 단계 높을수록 비율 +${SPC(config.special.shop.tier.rate)}, 웃돈 +${SPC(config.special.shop.tier.prem)}. 재료·공임을 뺀 ${Math.round(config.special.shop.margin * 100)}%가 본사 수입이다. 달마다 유지비가 든다.`,
+  '특별 주문': `맞춤 제작 부서에 가끔(한 달 ${config.special.shop.order.chance.map(SPC).join('·')} 확률) 들어오는 단 한 대 제작 의뢰. 받으면 대금이 그달 결산에 들어오고 고급 브랜드 유산(브랜드가 없으면 본사 평판)이 오른다. 거절해도 벌칙은 없다.`,
+  '특별한 차 위임': `기획 임원의 위임 '콘셉트카·특별 주문 자동 처리'. ${config.special.concept.auto.gap}개월마다 착수비가 현금의 ${Math.round(config.special.concept.auto.share * 100)}% 안인 가장 큰 예산 단계로 콘셉트카를 내고(곧 다음 세대를 낼 차의 차급), 특별 주문은 받는다. 돈이 모자라 미루면 보고한다. 초고급차 개발과 맞춤 제작 부서 건설은 위임하지 않는다.`,
   // 5.8.0 미래 기술 대형 과제
   '미래 기술 과제': `여러 해에 걸쳐 큰돈을 들이는 장기 연구(자율 주행·전고체 배터리·수소 연료 전지). 과제마다 열리는 해·본사 등급·먼저 할 연구가 있고, 3~4단계로 나뉜다. 단계마다 정한 진척 금액을 채우면 끝나며 실패하지 않는다. 끝낸 단계마다 대상 차의 수요와 출시 평론이 오르고(한 차가 받는 수요 가산 합은 +${Math.round(config.future.demandCap * 100)}%까지), 평판이 오르며, 전고체·수소는 동력 원가 가산이 줄어든다. 자율 주행 3·4단계(공장 자동화)와 전고체 3단계(대량 양산)는 본사 공장 생산 한도를 ${config.future.projects.flatMap((d) => d.stages.filter((x) => x.cap).map((x) => `+${Math.round(x.cap * 100)}%`)).join('·')} 늘린다. 자회사·고급 브랜드·인수 브랜드의 차도 같은 이득을 받는다. 지출은 월 결산의 '미래 기술 과제' 줄로 보인다.`,
   '투자 단계': `과제마다 고르는 연 투자 수준(${config.future.levels.join('·')}). 연 투자 = 과제의 전력 연 투자 × ${config.future.share.map((x) => `${Math.round(x * 100)}%`).join('·')}, 한 달에 12분의 1씩 월 결산에서 낸다. 낸 돈만큼 진척이 쌓이므로 적게 넣으면 기간만 늘어난다. 멈춤을 골라도 쌓인 진척은 남는다.`,

@@ -5,7 +5,7 @@ import { config } from '../config';
 import { RIVALS, REGIONS, TECHS, bodyById } from '../data';
 import { unitCost } from './cars';
 import { genCostMult, variantById } from './derive';
-import { eliteBusy, eliteMembers } from './elite';
+import { eliteBusy, eliteMembers, specialEliteBusy } from './elite';
 import { addNews } from './events';
 import { addReport, delegationOn, monthlyFixed } from './execs';
 import { josa } from './josa';
@@ -196,7 +196,8 @@ function lockSeason(s: CarState, ev: GameEvent[], year: number): void {
     let g = carGen(s, x, p.car);
     if (x.bodies.length && !g) { const c = carChoices(s, x.id)[0]; g = c ? gensOf(s).find((y) => y.id === c.gen)! : null; if (g) p.car = npOf(s, g).id; }
     let elite = !!p.elite && eliteMembers(s).length > 0;
-    if (elite && eliteBusy(s)) { elite = false; addNews(s, ev, `[모터스포츠] 직속 전담팀이 차를 개발 중이라 ${x.name}에 배치하지 못했습니다.`, 'other', 'news', undefined, 'market'); }
+    if (elite && (eliteBusy(s) || specialEliteBusy(s))) { elite = false; // 5.9.0 초고급차 개발 중도 같다
+      addNews(s, ev, `[모터스포츠] 직속 전담팀이 차를 개발 중이라 ${x.name}에 배치하지 못했습니다.`, 'other', 'news', undefined, 'market'); }
     const parts = powerParts(s, x.id, { ...p, ...(elite ? { elite: true as const } : { elite: undefined }) });
     const field = [...rivalField(s, x.id, year), { id: 'me', power: sum(parts) }].sort((a, b) => (a.id < b.id ? -1 : 1));
     entries.push({ series: x.id, step: p.step, budget: budgetOf(s, x, p.step), car: g?.id ?? null, carName: g ? npOf(s, g).name : '', elite, parts, due: 0, paid: 0, field, pts: {}, races: 0, last: [] });

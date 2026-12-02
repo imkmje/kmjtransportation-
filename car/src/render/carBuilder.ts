@@ -46,6 +46,14 @@ export function createCarMaterials(color: string): CarMaterials {
   };
 }
 
+/** 5.9.0 특별한 차 마감: 콘셉트카는 진주빛(무지개 간섭) 도장과 따뜻한 흰 띠, 초고급차는 금속감이 깊은 도장과 금색 캘리퍼. 일반 차는 처음 값으로 되돌린다 */
+export function applyFinish(M: CarMaterials, look: CarLook): void {
+  const c = look.show === 'concept', h = look.show === 'halo';
+  Object.assign(M.paint, { metalness: c ? .55 : h ? .7 : .35, roughness: c ? .14 : h ? .18 : .22, iridescence: c ? 1 : 0, iridescenceIOR: 1.6, sheen: h ? .4 : 0 });
+  M.crease.metalness = M.paint.metalness; M.crease.roughness = M.paint.roughness;
+  M.accent.color.set(c ? 0xfff2d2 : 0x00b8d4); M.accent.emissive.set(c ? 0xffe2a0 : 0x0092b0); M.accent.emissiveIntensity = c ? 1.6 : .8;
+  M.caliper.color.set(h ? 0xc9a24a : 0xb3201c);
+}
 export function disposeCar(group: THREE.Object3D): void {
   group.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
 }
@@ -79,7 +87,7 @@ const dense = (pts: P2[], step = .04): P2[] => {
 export function buildCar(look: CarLook, M: CarMaterials): THREE.Group {
   const carG = new THREE.Group();
   const p = chassisOf(look), fc = faceOf(look), sd = p.side, era = eraOf(look), id = look.bodyId, E = eraStyle(look);
-  const ev = look.powertrain === 'ev', gt = look.variant === 'gt', evV = look.variant === 'ev' && ev;
+  const ev = look.powertrain === 'ev', gt = look.variant === 'gt' || !!look.show, evV = look.variant === 'ev' && ev; // 5.9.0 특별한 차는 고성능판 부품(넓은 펜더·에어로)을 쓴다
   const tw = TIRE_W[id] + (gt ? .02 : 0);
   const B = carBody(p, E, { gt, era, tireW: tw });
   const h = B.h, hw = B.hw;
@@ -471,6 +479,10 @@ export function buildCar(look: CarLook, M: CarMaterials): THREE.Group {
     for (const s of [1, -1] as const) fill(s, roundRect(-fw * .62, fw * .62, p.clr + .09, p.clr + .112, .006), .012, M.accent, null);
     const cx = p.wb - p.archR - .14, cy = B.beltLine(cx) - .1;
     sideRibbon(lineX(cx - .06, cx + .06, () => cy, .03), .04, .003, M.trim); sideRibbon(lineX(cx - .02, cx + .02, () => cy, .02), .012, .006, M.accent);
+  }
+  if (look.show === 'concept') { // 5.9.0 콘셉트카: 옆 아래·앞뒤 아래 빛나는 띠(accent 색은 applyFinish가 정한다)
+    sideRibbon(lineX(-h + .4, h - .4, () => yLip + (sd.clad ? .1 : .05)).filter(q => !B.archAt(q[0])), .024, .005, M.accent);
+    for (const s of [1, -1] as const) fill(s, roundRect(-fw * .7, fw * .7, p.clr + .09, p.clr + .114, .006), .012, M.accent, null);
   }
   // ── 차종 고유 ──
   if (p.bed != null) { // 픽업: 짐칸 벽 위 레일, 꼬리문 선
