@@ -763,7 +763,7 @@ body{word-break:keep-all;overflow-wrap:break-word} /* 0.5.1: 한국어가 글자
 .s-chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--card)}.s-chip[aria-pressed="true"] small{color:#fffb}
 .srow-w.head{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line);margin-bottom:4px}
 .srow.head{padding:0 10px}
-.srow.head .sh{min-height:44px;border:0;background:transparent;font:inherit;font-weight:800;color:inherit;padding:0 6px 0 0;text-align:left;white-space:nowrap}
+.srow.head .sh{min-height:44px;min-width:44px;border:0;background:transparent;font:inherit;font-weight:800;color:inherit;padding:0 6px 0 0;text-align:left;white-space:nowrap}
 .srow.head .sh[aria-pressed="true"]{color:var(--ink)}.srow.head .sh i{font-style:normal;margin-left:2px;font-size:10px}
 .sh2{display:flex;flex-wrap:wrap;column-gap:6px}
 /* 0.8.0 연 보고서 */
@@ -845,7 +845,7 @@ button.gtr:active{border-color:var(--ink)}
 .gtr-w.head{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line);margin-bottom:2px}
 .gtr-w.head .s-pick{height:0}
 .gtr.head{min-height:0;padding:0 8px;font-size:12px;font-weight:800;color:var(--ink3)}
-.gtr.head .sh{min-height:44px;border:0;background:transparent;font:inherit;font-weight:800;color:inherit;padding:0;text-align:left;white-space:nowrap}
+.gtr.head .sh{min-height:44px;min-width:44px;border:0;background:transparent;font:inherit;font-weight:800;color:inherit;padding:0;text-align:left;white-space:nowrap}
 .gtr.head .sh[aria-pressed="true"]{color:var(--ink)}.gtr.head .sh i{font-style:normal;margin-left:2px;font-size:10px}
 .gtr.head .r{text-align:right}
 .g-th img,.g-th svg{width:88px;height:55px;object-fit:cover;border-radius:8px;display:block;background:radial-gradient(120% 90% at 50% 62%,var(--stage1) 0,var(--stage2) 60%,var(--stage3) 100%)}
@@ -1325,6 +1325,7 @@ body.sub-premium #top .pill.pend{background:#c93f0c;border-color:#c93f0c} /* 3.1
 .wm-r[data-act]{cursor:pointer}
 .wm-r[data-act]:focus-visible path{stroke:var(--accent);stroke-width:3}
 .w-sum tr[data-act]{cursor:pointer}
+.w-sum tr[data-act] td{height:44px} /* 6.0.1 누르는 줄 44px */
 .w-sum tr.on td{background:var(--soft)}
 .w-sum td,.w-sum th{white-space:nowrap}
 .w-bars{display:grid;gap:4px;margin:6px 0 8px}
@@ -1350,7 +1351,7 @@ body.sub-premium #top .pill.pend{background:#c93f0c;border-color:#c93f0c} /* 3.1
 .w-mk p{margin:2px 0}
 .sub-wt td{vertical-align:middle}
 .sub-rseg button{min-height:44px;min-width:52px}
-.w-auto{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.w-auto{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;min-height:44px;cursor:pointer}
 .w-cars .btn{min-height:36px;padding:0 10px;font-size:13px}
 .w-cars td{vertical-align:middle}
 .w-cars .lnk{min-height:32px}

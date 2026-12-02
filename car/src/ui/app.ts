@@ -1705,6 +1705,8 @@ export function startApp(): void {
   function musLook(x: Q.Exhibit): CarLook | null {
     const s = game!.state;
     if (x.genId !== undefined) { const g = Q.generationById(s, x.genId); return g ? genLook(g) : null; }
+    if (x.baseGenId !== undefined) { const g = Q.generationById(s, x.baseGenId), e = g && currentEdition(g); return g && e ? lookOf({ body: g.body, powertrain: g.powertrain, tier: e.tier, color: e.color, wheels: 2, year: x.from, chassisSeed: g.chassisSeed, faceSeed: e.faceSeed, variant: 'gt' }) : null; } // 6.0.1 우승 기념 한정판: 바탕 세대의 고성능판
+    if (x.look) { const k = x.look; return lookOf({ body: x.body, powertrain: k.pt, tier: k.tier, color: k.c, wheels: 1, year: x.from, chassisSeed: k.cs, faceSeed: k.fs, face: k.f ? { lamp: k.f[0], grille: k.f[1] } : null }); } // 6.0.1 기록으로 남은 차
     if (x.subId !== undefined) { const sub = s.subs?.find((y) => y.id === x.subId), md = sub?.models.find((m) => m.body === x.body); return sub && md ? subLook(Q.subModelView(s, sub, md)) : null; }
     const c = s.special?.cars.find((y) => y.id === x.specialId); return c ? spLook({ ...c, year: yearOfMonth(c.start) }) : null;
   }
@@ -1727,20 +1729,20 @@ export function startApp(): void {
     const decs = [...new Set(items.map((x) => Math.floor(x.from / 10) * 10))];
     if (musDec !== null && !decs.includes(musDec)) musDec = null;
     const dec = musDec ?? decs.at(-1) ?? null;
-    const ov = `<div class="ov tl"><div class="eyebrow"><i></i>차 박물관 · ${Math.floor(sel.from / 10) * 10}년대 · ${esc(sel.bodyName)}</div><div class="model">${esc(sel.name)}<small>${esc(sel.label)}</small><button class="btn rn-btn" data-act="phOpen">사진 모드</button></div><div class="spec">${esc(sel.maker)} · ${esc(musYears(sel))}${sel.sold ? ` · 누적 ${num(sel.sold)}대` : ''}</div></div>${ovHint}`;
+    const ov = `<div class="ov tl"><div class="eyebrow"><i></i>차 박물관 · ${Math.floor(sel.from / 10) * 10}년대 · ${esc(sel.bodyName)}</div><div class="model">${esc(sel.name)}<small>${esc(sel.label)}</small><button class="btn rn-btn" data-act="phOpen">사진 모드</button></div><div class="spec">${esc(sel.maker)} · ${esc(musYears(sel))}${sel.sold ? ` · ${sel.kind === 'limited' ? '' : '누적 '}${num(sel.sold)}대` : ''}</div></div>${ovHint}`;
     const recCard = recs.length ? `<div class="card mus-rec"><p class="lbl">기록 보유 차${ib('term:기록 보유 차')}</p><div class="sp-items" role="list">${recs.map((r) => { const x = all.find((y) => y.key === r.exhibit)!; return `<button class="sp-it${x.key === sel!.key ? ' on' : ''}" role="listitem" data-act="musSel" data-v="${x.key}"><span><small>${esc(r.label)}</small><b>${esc(x.name)} <small>${esc(x.label)}</small></b></span><span class="mus-v">${esc(r.value)}</span></button>`; }).join('')}</div></div>` : '';
     const row = (k: string, v: string) => `<tr><td>${k}</td><td class="r">${v}</td></tr>`;
     const det = `<div class="card mus-det"><p class="lbl">${sel.group === 'hq' ? '본사 차' : sel.group === 'brand' ? `브랜드 차 · ${esc(sel.maker)}` : '특별한 차'} · ${esc(sel.bodyName)}</p><h2>${esc(sel.name)} <small class="hint">${esc(sel.label)}</small></h2>
-      <table class="tbl">${row(sel.kind === 'concept' ? '공개' : sel.kind === 'halo' ? '완성' : '출시', `${sel.from}년`)}${sel.kind === 'concept' ? '' : row(sel.kind === 'halo' ? '인도' : '단종', sel.to === null ? esc(sel.status) : `${sel.to}년`)}
-      ${row('누적 판매', sel.sold === null ? (sel.kind === 'sub' ? '<span class="hint">모델별 기록 없음</span>' : '—') : `${num(sel.sold)}대`)}${sel.best ? row('한 달 최고 판매', `${num(sel.best.v)}대 <small class="hint">${Q.monthLabel(sel.best.m)}</small>`) : ''}
-      ${row('평론', sel.review === null ? '—' : score(sel.review))}${row('받은 상', sel.awards.length ? `${sel.awards.length}회` : '없음')}</table>
+      <table class="tbl">${row(sel.kind === 'concept' ? '공개' : sel.kind === 'halo' ? '완성' : '출시', `${sel.from}년`)}${sel.kind === 'concept' || sel.kind === 'limited' ? '' : row(sel.kind === 'halo' ? '인도' : '단종', sel.to === null ? esc(sel.status) : `${sel.to}년`)}
+      ${sel.kind === 'concept' ? '' : row(sel.kind === 'limited' ? '대수' : sel.kind === 'halo' ? '인도한 대수' : '누적 판매', sel.sold === null ? (sel.kind === 'sub' ? '<span class="hint">기록 없음(6.0.1 이전)</span>' : '—') : `${num(sel.sold)}대`)}${sel.best ? row('한 달 최고 판매', `${num(sel.best.v)}대 <small class="hint">${Q.monthLabel(sel.best.m)}</small>`) : ''}
+      ${sel.review === null && (sel.kind === 'concept' || sel.kind === 'limited') ? '' : row('평론', sel.review === null ? '—' : score(sel.review))}${sel.kind === 'concept' || sel.kind === 'limited' ? '' : row('받은 상', sel.awards.length ? `${sel.awards.length}회` : '없음')}</table>
       ${sel.awards.length ? `<p class="hint aw-line"><b>수상</b> ${sel.awards.map(esc).join(' · ')}</p>` : ''}${sel.tags.length ? `<p class="hint">${sel.tags.map((t) => `<span class="mus-tag">${esc(t)}</span>`).join('')}</p>` : ''}
       ${sel.quote ? `<blockquote class="mus-q">${esc(sel.quote)}</blockquote>` : ''}<button class="btn ink" data-act="phOpen" style="width:100%;margin-top:10px">사진 모드</button></div>`;
     const pr = musPair(sel), pair = pr ? `<div class="card sp-cmp"><p class="lbl">같은 이름의 ${pr.a.number}세대와 ${pr.b.number}세대</p><div class="sp-pair"><figure>${thumb(genLook(pr.a), -0.65, 240, 150)}<figcaption>${pr.a.number}세대 · ${genYear(pr.a)}년</figcaption></figure><figure>${thumb(genLook(pr.b), -0.65, 240, 150)}<figcaption>${pr.b.number}세대 · ${genYear(pr.b)}년</figcaption></figure></div></div>` : '';
     const bodies = [...new Set(all.map((x) => x.body))].map((b) => ({ id: b, name: bodyById(b).name }));
     const filt = `<div class="card mus-f"><p class="lbl">차 박물관${ib('term:차 박물관')} · ${all.length}대</p><div class="seg mus-g" role="group" aria-label="갈래">${MUS_GROUP.map(([v, l]) => `<button data-act="musGroup" data-v="${v}" aria-pressed="${musGroup === v}">${l}<small>${all.filter((x) => v === 'all' || x.group === v).length}대</small></button>`).join('')}</div>
       <label class="mus-b"><span>차급</span><select data-mus="body" aria-label="차급으로 거르기"><option value="all">모든 차급</option>${bodies.map((b) => `<option value="${b.id}"${musBody === b.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
-      ${decs.length ? `<div class="seg mus-d" role="group" aria-label="시대">${decs.map((d) => `<button data-act="musDec" data-v="${d}" aria-pressed="${dec === d}">${d}년대<small>${items.filter((x) => Math.floor(x.from / 10) * 10 === d).length}대</small></button>`).join('')}</div>` : ''}</div>`;
+      ${decs.length ? `<div class="seg mus-d" role="group" aria-label="시대">${decs.map((d) => `<button data-act="musDec" data-v="${d}" aria-pressed="${dec === d}">${d}년대<small>${items.filter((x) => Math.floor(x.from / 10) * 10 === d).length}대</small></button>`).join('')}</div>` : ''}${Q.archiveFrom(s) !== null ? `<p class="hint">이 판은 6.0.1 이전 기록(자회사 모델의 지난 세대·누적 판매, 한정판·특별판)이 남아 있지 않습니다.</p>` : ''}</div>`;
     const shown = items.filter((x) => Math.floor(x.from / 10) * 10 === dec);
     const list = `<div class="card sp-list mus-list"><p class="lbl">${dec ?? ''}년대 · ${shown.length}대</p>${shown.length ? `<div class="sp-items" role="list">${shown.map((x) => `<button class="sp-it${x.key === sel!.key ? ' on' : ''}" role="listitem" data-act="musSel" data-v="${x.key}" aria-pressed="${x.key === sel!.key}"><span><b>${esc(x.name)} <small>${esc(x.label)}</small></b><small>${x.group === 'brand' ? `${esc(x.maker)} · ` : ''}${esc(x.bodyName)} · ${esc(musYears(x))}${x.sold ? ` · ${num(x.sold)}대` : ''}${x.awards.length ? ` · 수상 ${x.awards.length}` : ''}</small></span></button>`).join('')}</div>` : '<p class="hint">이 조건에 맞는 차가 없습니다.</p>'}</div>`;
     return { ov, panel: pcols(det + pair + recCard, filt + list), look: musLook(sel) };
@@ -2594,7 +2596,7 @@ export function startApp(): void {
     const start = s.start?.year ?? config.time.startYear, keyKinds = new Set(['found', 'first', 'profit', 'sold']);
     const keys = all.filter((x) => keyKinds.has(x.kind)).sort((a, b) => a.m - b.m);
     const left = `<div class="card chr-sum"><p class="lbl">회사 연대기${ib('term:회사 연대기')}</p><h2>${start}년 창립 · 기록 ${all.length}건</h2>
-      <p class="hint">한 해에 일이 많으면 중요한 ${config.museum.show}건만 보이고 나머지는 펼쳐 봅니다.</p>
+      <p class="hint">한 해에 일이 많으면 중요한 ${config.museum.show}건만 보이고 나머지는 펼쳐 봅니다.</p>${Q.archiveFrom(s) !== null ? `<p class="hint">이 판은 6.0.1 이전 기록 일부(고급 브랜드 격 변화·자회사 매각)가 최근 뉴스에 남은 만큼만 보입니다.</p>` : ''}
       <div class="seg chr-d" role="group" aria-label="시대">${decs.map((d) => `<button data-act="chrDec" data-v="${d}" aria-pressed="${chrDec === d}">${d}년대<small>${ys.filter((y) => Math.floor(y.year / 10) * 10 === d).reduce((a, y) => a + y.top.length + y.more.length, 0)}건</small></button>`).join('')}</div></div>
       ${keys.length ? `<div class="card chr-keys"><p class="lbl">이정표</p><ul class="chr-l">${keys.map((x) => `<li><span class="chr-m wide">${Q.monthLabel(x.m)}</span><span class="chr-t">${esc(x.text)}</span></li>`).join('')}</ul></div>` : ''}`;
     const right = ys.filter((y) => Math.floor(y.year / 10) * 10 === chrDec).map((y) => `<div class="card chr-y"><h3>${y.year}년</h3><ul class="chr-l">${y.top.map(li).join('')}</ul>
@@ -2614,11 +2616,11 @@ export function startApp(): void {
     rest: 'M214 22 C240 12 300 10 330 18 C346 24 344 38 330 44 C318 50 300 48 286 54 C270 60 254 62 240 58 C226 54 216 44 214 22 Z M290 120 C304 112 330 114 336 126 C340 138 324 146 306 144 C292 142 284 130 290 120 Z',
     domestic: 'M300 58 C304 56 308 58 308 63 C308 69 305 73 302 72 C299 70 298 62 300 58 Z',
   };
-  const WLABEL: Record<string, [number, number]> = { na: [66, 52], eu: [188, 40], em: [194, 104], domestic: [320, 82] };
+  const WLABEL: Record<string, [number, number]> = { na: [66, 52], eu: [186, 35], em: [194, 104], domestic: [320, 82] };
   function worldMap(views: WD.RegionView[]): string {
     const s = game!.state, dom = sellingGens(s).reduce((a, g) => a + (g.sales.at(-1) ?? 0), 0);
     const shape = (id: string, cls: string, label: string, sub: string) => { const [x, y] = WLABEL[id]; return `<g class="wm-r ${cls}" ${id === 'domestic' ? '' : `data-act="wSel" data-v="${id}" role="button" tabindex="0" aria-label="${esc(label)} ${esc(sub)}"`}><path d="${WMAP[id]}"/><text x="${x}" y="${y}" text-anchor="middle">${esc(label)}</text><text class="wm-sub" x="${x}" y="${y + 11}" text-anchor="middle">${esc(sub)}</text></g>`; };
-    const st = (v: WD.RegionView) => (v.open ? (v.office ? `판매 법인 ${v.office}등급` : '수출') : '진출 전');
+    const st = (v: WD.RegionView) => (v.open ? (v.office ? `법인 ${v.office}등급` : '수출') : '진출 전'); // 6.0.1 유럽 윤곽이 좁아 '판매 법인'이 넘쳤다(표와 같은 줄임말)
     return `<svg class="wmap" viewBox="0 0 360 172" role="group" aria-label="세계 지도"><path class="wm-rest" d="${WMAP.rest}"/>${views.map((v) => shape(v.id, `${v.open ? 'open' : v.error ? 'shut' : 'ready'}${worldSel === v.id ? ' sel' : ''}`, v.name, st(v))).join('')}${shape('domestic', 'home', '국내', `${num(dom)}대`)}</svg>`;
   }
   function worldTab(): string {
@@ -4069,7 +4071,7 @@ export function startApp(): void {
       case 'phClose': photo = null; photoUI(); lastPanel = ''; render(); return;
       case 'spOpen': spSel = null; devFrom = 'car'; go('special'); return;
       case 'spGo': sheet.hidden = true; closeDrawer(); if (v === 'halo') { spSel = null; spMake.kind = 'halo'; } else spSel = Number(v) || null; go('special'); return;
-      case 'spSel': spSel = el.dataset.id ? Number(el.dataset.id) : null; lastPanel = ''; render(); return;
+      case 'spSel': spSel = el.dataset.id ? Number(el.dataset.id) : null; lastPanel = ''; render(); $('#main').scrollTo({ top: 0, behavior: 'smooth' }); return; // 6.0.1 고른 차가 무대에 보이게(위쪽 카드 높이가 바뀌어 목록이 튀던 것도 함께)
       case 'spKind': spMake.kind = v === 'halo' ? 'halo' : 'concept'; spMake.step = v === 'halo' ? 0 : 1; if (v === 'halo' && game && !game.state.special?.haloSeen && !Q.haloOpenError(game.state)) game.command({ type: 'ackSpecial', id: 0 }); lastPanel = ''; render(); return;
       case 'spBody': spMake.body = v; lastPanel = ''; render(); return;
       case 'spTheme': spMake.theme = v as typeof spMake.theme; lastPanel = ''; render(); return;

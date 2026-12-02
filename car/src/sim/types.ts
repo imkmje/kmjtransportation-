@@ -435,7 +435,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 18;
+  saveVersion: 19;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -473,6 +473,7 @@ export interface CarState {
   former?: FormerStaff[]; // 4.1.0 전 직원(형식 12). 없으면 없음
   special?: SpecialState; // 5.9.0 특별한 차(형식 18). 없으면 아직 쓰지 않음(결과가 5.8.1과 같다)
   future?: FutureState; // 5.8.0 미래 기술 대형 과제(형식 17). 없으면 아직 쓰지 않음(결과가 5.7.5와 같다)
+  archive?: ArchiveState; // 6.0.1 박물관·연대기용 짧은 기록(형식 19). 없으면 아직 남길 일이 없었음. 판매·현금·평판 계산은 읽지 않는다
   motor?: MotorState; // 5.6.0 모터스포츠(형식 14). 없으면 아직 쓰지 않음(결과가 5.5.1과 같다)
   pendingWorldInv?: number; // 4.0.0 이번 달 진출비·판매 법인 투자(pendingOneOff에 들어 있음)
   pendingSubInv?: number; // 3.0.0 이번 달 자회사 설립·투자(pendingOneOff에 들어 있음, 장부의 subInv 칸용)
@@ -618,3 +619,15 @@ export interface ReputationEvent { kind: 'reputation'; text: string; delta: numb
 export interface ExecReportEvent { kind: 'execReport'; text: string; count: number }
 export interface ReplacementEvent { kind: 'replacement'; text: string }
 export type GameEvent = BasicEvent | DevWeekEvent | ReputationEvent | ExecReportEvent | ReplacementEvent;
+
+// ---------- 6.0.1 박물관·연대기용 짧은 기록(설계서 9.13) ----------
+/** 차 모습을 되살릴 값: 동력, 등급, 색, 차대·얼굴 시드, 디자인 언어 얼굴(등·그릴) */
+export interface ArchLook { pt: string; tier: number; c: string; cs: number; fs: number; f?: [string, string] }
+/** 자회사 모델의 끝난 세대: 자회사 ID·그때 이름, 모델 이름, 차급, 세대 번호, 시작·끝 달, 누적 판매(6.0.1 전부터 팔던 세대는 null), 평론, 그 세대의 상, 모습 */
+export interface ArchGen { sid: number; mk: string; nm: string; bd: string; no: number; f: number; t: number; sold: number | null; cr: number; aw?: string[]; lk: ArchLook }
+/** 한정판(motor 우승 기념 · lux 고급 브랜드 특별판): 이름, 낸 달, 대수, 바탕 차 이름, 만든 곳, 차급, 바탕 본사 세대 ID(motor) 또는 모습(lux) */
+export interface ArchLimited { k: 'motor' | 'lux'; nm: string; m: number; u: number; base: string; mk: string; bd: string; gid?: number; lk?: ArchLook }
+/** 연대기 한 줄: 고급 브랜드 격 변화(t 새 격, up 올랐나), 자회사 매각 */
+export interface ArchLog { m: number; k: 'lux' | 'sell'; nm: string; t?: number; up?: boolean }
+/** since: 이 달부터 기록이 남는다(6.0.1 전 저장을 변환한 판만), run: 자회사 모델(자회사 ID:차급)의 이번 세대 누적 판매 */
+export interface ArchiveState { since?: number; gens: ArchGen[]; ltd: ArchLimited[]; log: ArchLog[]; run: Record<string, number> }

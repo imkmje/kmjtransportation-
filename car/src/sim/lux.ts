@@ -3,6 +3,7 @@
 // 게임 난수를 쓰지 않는다. 수치는 config.lux. subs.ts가 가격·수요·원가·월 결산에서 이 파일을 부른다(이 파일은 subs.ts를 부르지 않는다)
 import { config } from '../config';
 import { RIVALS, bodyById } from '../data';
+import { archLog } from './archive';
 import { josa } from './josa';
 import { basePriceOf, cellMonthly, rivalBase } from './market';
 import { payOf } from './cars';
@@ -159,6 +160,7 @@ export function luxSettle(s: CarState, ev: GameEvent[], sub: Subsidiary, backlog
   if (c1 && c1.pts && c1.her && c1.cap) x.tier = t0 + 1;
   else if (t0 > 0 && (x.pts < L.pts[t0] - L.hold || x.her < L.her[t0] || t0 > platCap(sub))) x.tier = t0 - 1;
   if (x.tier === t0) return;
+  archLog(s, { m, k: 'lux', nm: sub.name, t: x.tier, up: x.tier > t0 }); // 6.0.1 연대기
   const why = x.tier > t0 ? '' : t0 > platCap(sub) ? ' 본사와 공유하는 몫이 커 격 상한이 낮아졌습니다.'
     : ` 목표 점수 ${Math.round(target)}, 가장 크게 깎은 것: ${[...parts].sort((a, b) => a.value - b.value)[0].label}.`;
   news(`「${sub.name}」의 브랜드 격이 ${tierName(x.tier)}${josa(tierName(x.tier), '으로/로')} ${x.tier > t0 ? '올랐습니다' : '내려갔습니다'}.${why}`);

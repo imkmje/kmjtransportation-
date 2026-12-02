@@ -23,6 +23,7 @@ import { hash01, hash32 } from './rng';
 import { capYear, luxCommand, luxLaunch, luxPlatformCommand, luxPriceFx, luxSellMult, luxSettle, luxView, luxVol, luxHqRep, newLux, platCost, platDev } from './lux';
 import { doYear, flagModel, luxChiefCommand, luxCriticAdd, luxLeave, luxOrgCommand, luxRungCommand, mktRate, orgUpkeep, platMonths, releaseChief, specialError, specialMonth, startSpecial, yearError, luxScaleCut } from './lux'; // 5.7.5·5.8.1
 import { monthOf, monthTime, yearOf, yearOfMonth } from './time';
+import { archLimited, archLog, archLook, archRun, archSubGen } from './archive';
 import { STATS, type Budget, type CarState, type Command, type CommandResult, type GameEvent, type Generation, type PriceBand, type ProjectSpec, type Staff, type Stats, type SubCar, type SubCharacter, type SubKind, type SubModel, type SubMonth, type SubOrder, type SubStrategy, type Subsidiary } from './types';
 
 const S = config.subs;
@@ -184,6 +185,14 @@ function launchModel(s: CarState, ev: GameEvent[], sub: Subsidiary, md: SubModel
   news(s, ev, sub, `「${sub.name}」, 「${md.name}」 ${first ? '' : `${md.n + 1}세대 `}출시. ${bodyById(md.body).name}${md.ev ? ' 전기차' : ''}, 추정 평론 ${criticOf(md).toFixed(1)}.${shared}`);
 }
 
+/** 6.0.1 세대가 끝날 때(세대교체·단종·매각) 박물관용 짧은 기록 */
+const endGen = (s: CarState, sub: Subsidiary, md: SubModel): void => archSubGen(s, sub, md, subModelView(s, sub, md));
+/** 5.7.5 특별판을 내고 6.0.1 기록을 남긴다 */
+function goSpecial(s: CarState, ev: GameEvent[], sub: Subsidiary, md: SubModel, m: number): void {
+  startSpecial(s, sub, md, m, subPrice(s, sub, md), subUnitCost(s, sub, md), (t) => news(s, ev, sub, t));
+  const sp = sub.lux!.sp!; archLimited(s, { k: 'lux', nm: sp.name, m, u: sp.units, base: md.name, mk: sub.name, bd: md.body, lk: archLook(subModelView(s, sub, md)) });
+}
+
 // ---------- 3.1.0 실제 사양이 있는 자회사 차(직접 기획·제작 지시·배지) ----------
 const WPM = config.time.weeksPerMonth;
 /** 팀 능력을 대신하는 가상 팀: 직무 config.subs.team.roles, 능력 = max(floor, 본사 개발 직원 평균) + presBonus × 사장 능력/100. 컨디션 최상 */
@@ -243,6 +252,7 @@ function badgeCar(s: CarState, g: Generation): SubCar {
 /** 차를 그 차급에 낸다: 모델이 있으면 다음 세대, 없으면 새 모델(추가 지시처럼 전략이 줄이지 않는다) */
 function putCar(s: CarState, ev: GameEvent[], sub: Subsidiary, body: string, car: SubCar, name: string | undefined, m: number, plat?: 'own' | 'hq'): void {
   const old = sub.models.find((x) => x.body === body), n = old ? old.n + 1 : 0;
+  if (old) endGen(s, sub, old); // 6.0.1 지난 세대 기록
   const md: SubModel = old ?? { body, name: '', n: 0, start: m, cycle: 0, base: 0, a: 0, sold: 0, keep: true };
   const add = car.how === 'badge' ? 0 : luxCriticAdd(sub, plat); // 5.7.5 전용 조직: 평론가 4명 모두에 더한다
   if (add) { car.reviews = car.reviews.map((r) => Math.min(10, r + add)); car.critic = r1(mean(car.reviews)); }
@@ -293,17 +303,18 @@ export function subsMonthStart(s: CarState, ev: GameEvent[], m: number): void {
       }
     }
     const pend = new Set((sub.orders ?? []).map((o) => o.body));
-    for (const md of sub.models.filter((x) => !area.has(x.body))) { sub.models = sub.models.filter((x) => x !== md); news(s, ev, sub, `「${sub.name}」, 맡은 영역에서 빠진 「${md.name}」${josa(md.name, '을/를')} 단종했습니다.`); }
+    for (const md of sub.models.filter((x) => !area.has(x.body))) { endGen(s, sub, md); sub.models = sub.models.filter((x) => x !== md); news(s, ev, sub, `「${sub.name}」, 맡은 영역에서 빠진 「${md.name}」${josa(md.name, '을/를')} 단종했습니다.`); }
     const target = targetCount(s, sub);
     for (const md of [...sub.models].sort((a, b) => (a.body < b.body ? -1 : 1))) {
       if (m - md.start < md.cycle || pend.has(md.body)) continue; // 3.1.0 그 차급의 새 차를 개발 중이면 기다린다
       if (md.car) { relaunchCar(s, ev, sub, md, m); continue; } // 3.1.0 실제 사양이 있는 차
       if (!direct && !md.keep && sub.models.length > target) { // 세대교체 대신 단종(전략이 모델 수를 줄인다). 3.1.0 직접 운영에서는 스스로 단종하지 않는다
-        sub.models = sub.models.filter((x) => x !== md);
+        endGen(s, sub, md); sub.models = sub.models.filter((x) => x !== md);
         news(s, ev, sub, `「${sub.name}」, ${stratName(sub.strategy)} 전략에 따라 「${md.name}」${josa(md.name, '을/를')} 후속 없이 단종했습니다.`);
         continue;
       }
       const n = md.n + 1;
+      endGen(s, sub, md);
       if (md.platNext) { if (md.platNext === 'own') md.plat = 'own'; else delete md.plat; delete md.platNext; } // 5.7.0 다음 세대 플랫폼
       Object.assign(md, { n, start: m, cycle: cycleOf(s, sub, md.body, n), base: newBase(s, sub, md.body, n, m, md.plat) });
       if (evNext(s, sub, m, md)) md.ev = true; else if (sub.strategy !== 'ev') delete md.ev;
@@ -324,7 +335,7 @@ export function subsMonthStart(s: CarState, ev: GameEvent[], m: number): void {
 /** 5.7.5 위임된 특별판·연식 변경: 간격이 되면 기함에 특별판, 세대 나이가 주기의 year.at이면 연식 변경(자본이 있을 때) */
 function luxProd(s: CarState, ev: GameEvent[], sub: Subsidiary, m: number): void {
   const f = flagModel(sub), Y = config.lux.year;
-  if (f && !specialError(sub, f, m)) startSpecial(s, sub, f, m, subPrice(s, sub, f), subUnitCost(s, sub, f), (t) => news(s, ev, sub, t));
+  if (f && !specialError(sub, f, m)) goSpecial(s, ev, sub, f, m);
   for (const md of sub.models) { const k = md.myN ?? 0; if (k < Y.max && m - md.start >= md.cycle * Y.at[k] && !yearError(s, sub, md, subFunds(sub))) doYear(s, sub, md); }
 }
 // ---------- 5.5.0 자회사 해외 판매(본사가 진출한 권역, 본사 판매 법인을 함께 쓴다) ----------
@@ -410,7 +421,7 @@ export function subsSettle(s: CarState, ev: GameEvent[], m: number, hq: { revenu
     let sold = 0, demand = 0, revenue = 0, cost = 0, backlog = 0;
     if (isBrand(sub.kind)) {
       const b = brandMonth(s, sub, m); backlog = b.backlog;
-      sub.models.forEach((md, i) => { md.sold = b.each[i]; });
+      sub.models.forEach((md, i) => { md.sold = b.each[i]; archRun(s, sub, md, b.each[i]); });
       if (Object.keys(b.abroad).length) sub.abroad = b.abroad; else delete sub.abroad; // 5.5.0
       ({ sold, demand, revenue, cost } = b);
       if (sub.lux) { // 5.7.5 특별판 판매, 마케팅·전용 조직 지출
@@ -601,7 +612,7 @@ export function subCommand(c: SubCtx, cmd: Command, ev: GameEvent[]): CommandRes
     case 'subDropModel': {
       const sub = subOf(s, cmd.subId); if (typeof sub === 'string') return fail(sub);
       const md = sub.models.find((x) => x.body === cmd.body); if (!md) return fail('그 차급에 모델이 없습니다.');
-      sub.models = sub.models.filter((x) => x !== md); sub.dropped.push(md.body);
+      endGen(s, sub, md); sub.models = sub.models.filter((x) => x !== md); sub.dropped.push(md.body);
       news(s, ev, sub, `「${sub.name}」, 본사 지시로 「${md.name}」${josa(md.name, '을/를')} 단종했습니다.`);
       return { ok: true, events: ev };
     }
@@ -619,6 +630,7 @@ export function subCommand(c: SubCtx, cmd: Command, ev: GameEvent[]): CommandRes
       const sub = subOf(s, cmd.subId); if (typeof sub === 'string') return fail(sub);
       const price = sellPrice(sub);
       c.spend(-price); releasePresident(s, sub); releaseChief(s, sub); // 5.7.5 수석 디자이너도 본사로
+      for (const md of sub.models) endGen(s, sub, md); archLog(s, { m, k: 'sell', nm: sub.name }); // 6.0.1
       s.subs = s.subs!.filter((x) => x !== sub);
       // 3.6.0 인수 브랜드를 팔면 그 회사는 경쟁사로 돌아온다(인수됨 표시 해제). 라인업은 인수 뒤에도 s.rivals에서 이어 온 그 회사 것 그대로
       const back = sub.from && s.rivalry?.out.includes(sub.from) ? s.rivals.find((r) => r.id === sub.from) : undefined;
@@ -730,7 +742,7 @@ export function subCommand(c: SubCtx, cmd: Command, ev: GameEvent[]): CommandRes
       const sub = subOf(s, cmd.subId); if (typeof sub === 'string') return fail(sub);
       const md = sub.models.find((x) => x.body === cmd.body); if (!md) return fail('그 차급에 모델이 없습니다.');
       const e = specialError(sub, md, m); if (e) return fail(e);
-      startSpecial(s, sub, md, m, subPrice(s, sub, md), subUnitCost(s, sub, md), (t) => news(s, ev, sub, t));
+      goSpecial(s, ev, sub, md, m);
       return { ok: true, events: ev };
     }
     case 'luxYear': {
