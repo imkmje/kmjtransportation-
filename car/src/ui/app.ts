@@ -30,7 +30,7 @@ import * as I from './insight';
 import * as V from './views';
 import * as EQ from './equip';
 
-type Screen = 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor' | 'special'; // special: 5.9.0 차 › 특별한 차 // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
+type Screen = 'museum' | 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor' | 'special'; // special: 5.9.0 차 › 특별한 차 // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
 /** 5.0.0 아래쪽 주 메뉴 7탭. 기존 화면(Screen)을 탭 아래로 묶는다(mainTab) */
 type Main = 'today' | 'car' | 'research' | 'people' | 'group' | 'market' | 'fin';
 type PlanTab = 'sum' | 'prev' | 'body' | 'look' | 'seg' | 'power' | 'opt' | 'dir' | 'budget';
@@ -39,7 +39,7 @@ type Draft = ProjectSpec & { equip?: EQ.Equip; equipMode?: 'rec' | 'prev' | 'cus
 /** 페이스리프트 기획 */
 interface LiftSet { genId: number; faceSeed: number; options: string[]; tier: number; team: number[]; equip?: EQ.Equip } // 1.1.0 equip: 장비 구성(options는 sim에 넘기는 파생값)
 type RecTab = 'cars' | 'hall' | 'awards' | 'combo' | 'news' | 'years' | 'stats' | 'past'; // awards: 3.5.0 시상식 // stats·past: 1.5.0 통계·지난 판의 차
-type CoTab = 'sum' | 'staff' | 'hq' | 'factory' | 'exec' | 'sub' | 'world'; // 4.0.0 'world': 세계 시장 // 1.0.0 첫 화면 'sum'(요약 칸)
+type CoTab = 'chron' | 'sum' | 'staff' | 'hq' | 'factory' | 'exec' | 'sub' | 'world'; // 4.0.0 'world': 세계 시장 // 1.0.0 첫 화면 'sum'(요약 칸)
 type GSort = 'name' | 'launch' | 'price' | 'sold' | 'unit' | 'profit' | 'life' | 'review'; // 0.9.0 차고 요약 표 정렬
 type View = { ov: string; panel: string; look?: CarLook | null; office?: OfficeView; keys?: string }; // keys: 0.9.0 무대 아래 핵심 수치 띠
 interface LaunchSet { pid: number; price: number; marketing: number; color: string; wheels: 0 | 1 | 2 }
@@ -479,7 +479,7 @@ export function startApp(): void {
         if (look.bodyId === 'pickup' && !lookKey.includes('"bodyId":"pickup"')) stage.setYaw(PICKUP_YAW); // 픽업은 짐칸이 보이게 뒤 3/4에서 시작
         stage.setCar(look);
       } else stage.setColor(look.color);
-      stage.aim(screen === 'lift' || (screen === 'plan' && planTab === 'look') ? LP.aimYaw() : null); // 1.0.0 외관을 고를 때는 고르는 부품이 보이는 각도로
+      stage.aim(photo ? PH_YAW[photo.angle] : screen === 'lift' || (screen === 'plan' && planTab === 'look') ? LP.aimYaw() : null); // 1.0.0 외관을 고를 때는 고르는 부품이 보이는 각도로
     }
     else { const fb = $('#fb'); fb.hidden = false; fb.innerHTML = silhouetteSvg(look, { color: look.color }); }
     lookKey = key;
@@ -925,6 +925,7 @@ export function startApp(): void {
       case 'records': go('records'); return;
       case 'motor': mkLast = 'motor'; go('motor'); return; // 5.6.0
       case 'special': go('special'); return; // 5.9.0
+      case 'museum': go('museum'); return; // 6.0.0
       case 'choice': showChoice(); return;
       case 'reports': showTodo('reports'); return;
       default: go(screen);
@@ -1046,7 +1047,7 @@ export function startApp(): void {
     }
     isShow = false;
     const v: View = sx && screen !== 'plan' ? (screen === 'garage' ? subGarageView(sx.id) : screen === 'dev' ? subDevView(sx.id) : screen === 'records' ? subRecordsView(sx.id) : { ov: '', panel: subBar(sx) + subDetailView(sx.id), look: undefined })
-      : screen === 'today' ? todayView() : screen === 'rivals' ? { ov: '', panel: rivalsView(), look: undefined } : screen === 'motor' ? { ov: '', panel: motorView(), look: undefined } : screen === 'special' ? specialView()
+      : screen === 'today' ? todayView() : screen === 'rivals' ? { ov: '', panel: rivalsView(), look: undefined } : screen === 'motor' ? { ov: '', panel: motorView(), look: undefined } : screen === 'special' ? specialView() : screen === 'museum' ? museumView()
       : screen === 'garage' ? (garageSub && s.subs?.some((x) => x.id === garageSub!.id) ? subGarageView(garageSub.id, true) : garageView()) : screen === 'start' ? startView() : screen === 'plan' ? planView() : screen === 'lift' ? liftView() : screen === 'derive' ? deriveView()
       : screen === 'dev' ? devView() : screen === 'launch' ? launchView()
       : { ov: '', panel: screen === 'company' ? companyView() : screen === 'research' ? researchTab() : screen === 'fin' ? finTab() : recordsView(), look: undefined };
@@ -1063,7 +1064,7 @@ export function startApp(): void {
     { const kb = $('#keys'), kh = v.look !== undefined && !v.office ? v.keys ?? '' : ''; if (kb.dataset.v !== kh) { kb.dataset.v = kh; kb.innerHTML = kh; } kb.hidden = !kh; $('#main').classList.toggle('haskeys', !!kh); } // 0.9.0 무대 아래 핵심 수치 띠
     placeToasts();
     showOffice(v.office ?? null);
-    stage?.setZoom($('#main').classList.contains('show') ? 1.32 : 1);
+    stage?.setZoom(photo ? 1.1 : $('#main').classList.contains('show') ? 1.32 : 1);
     if (v.look !== undefined && !v.office) showLook(v.look);
     const ae = document.activeElement as HTMLElement | null;
     const busy = (!!ae && panel.contains(ae) && (ae.matches('input[type=text]') || (dragging && ae.matches('input[type=range]')))) || !!pxHold?.isConnected;
@@ -1126,7 +1127,7 @@ export function startApp(): void {
       case 'car': garageSum = false; devFrom = 'car'; go('garage'); return; // 차 탭은 고른 차의 무대부터(전 차종 표는 왼쪽 목록 맨 위)
       case 'research': go('research'); return;
       case 'people': if (coTab !== 'staff' && coTab !== 'exec') coTab = 'staff'; go('company'); return;
-      case 'group': if (!['sum', 'hq', 'factory', 'sub'].includes(coTab)) coTab = 'sum'; go('company'); return;
+      case 'group': if (!['sum', 'hq', 'factory', 'sub', 'chron'].includes(coTab)) coTab = 'sum'; go('company'); return;
       case 'market': if (mkLast === 'world') { coTab = 'world'; go('company'); } else if (mkLast === 'awards') { recTab = 'awards'; go('records'); } else go(mkLast === 'motor' ? 'motor' : 'rivals'); return;
       case 'fin': go('fin'); return;
     }
@@ -1134,7 +1135,7 @@ export function startApp(): void {
   /** 탭 안에 화면이 여럿이면 위쪽 구역 전환 줄. [act, v, 이름] */
   const SECS: Partial<Record<Main, [string, string, string][]>> = {
     people: [['psec', 'staff', '직원'], ['psec', 'hire', '채용'], ['psec', 'elite', '직속 전담팀'], ['cotab', 'exec', '임원'], ['sec', 'office', '사무실']],
-    group: [['cotab', 'sum', '그룹 종합'], ['cotab', 'hq', '본사'], ['cotab', 'factory', '공장'], ['cotab', 'sub', '자회사']],
+    group: [['cotab', 'sum', '그룹 종합'], ['cotab', 'hq', '본사'], ['cotab', 'factory', '공장'], ['cotab', 'sub', '자회사'], ['cotab', 'chron', '연대기']], // 6.0.0 연대기
     market: [['sec', 'rivals', '경쟁사'], ['cotab', 'world', '세계'], ['sec', 'motor', '모터스포츠'], ['rectab', 'awards', '시상식']], // 5.6.0 모터스포츠
     fin: [['sec', 'fin', '재무'], ['sec', 'records', '기록']],
   };
@@ -1182,7 +1183,7 @@ export function startApp(): void {
     const dev = (p: Project) => `<button class="cl-it dev${screen === 'dev' && devSel === p.id ? ' on' : ''}" data-act="carDev" data-id="${p.id}"><b>${esc(p.name)}</b><small>${p.auto ? '위임 · ' : ''}${left(p)}</small></button>`;
     const plan = draft || lift ? `<button class="cl-it dev${deciding() ? ' on' : ''}" data-act="devTab"><b>${esc(draftName())}</b><small>기획 중 · 이어서 하기</small></button>` : `<button class="cl-it dev${screen === 'dev' && devSel === null ? ' on' : ''}" data-act="devTab"><b>개발 현황</b><small>사무실 · 개발팀</small></button>`;
     return `<div class="cl" role="list">${GL.length >= 2 ? `<button class="cl-it all${screen === 'garage' && garageSum ? ' on' : ''}" data-act="gsum"><b>전 차종 비교</b><small>판매 중 ${GL.length}대</small></button>` : ''}${GL.map(car).join('')}${GL.length ? '' : '<p class="cl-none">판매 중인 차가 없습니다</p>'}
-      <p class="cl-h">개발 중</p>${plan}${s.projects.map(dev).join('')}${spSide()}</div><button class="cl-new" data-act="plan">새 차 기획</button>`;
+      <p class="cl-h">개발 중</p>${plan}${s.projects.map(dev).join('')}${spSide()}${allGens(s).length || s.special?.cars.length ? `<p class="cl-h">기록</p><button class="cl-it mus${screen === 'museum' ? ' on' : ''}" data-act="musOpen" aria-current="${screen === 'museum'}"><b>차 박물관</b><small>만든 차 전부 · 사진 모드</small></button>` : ''}</div><button class="cl-new" data-act="plan">새 차 기획</button>`;
   }
   // ---------- 5.0.0 오늘 탭: 내가 정할 일(할 일 목록과 같은 계산) · 알아서 돌아가는 일 · 상세(창 없이) ----------
   let todaySel: string | null = null; // 고른 일(키). null = 맨 위, '' = 아무것도 펼치지 않음(세로 화면)
@@ -1651,7 +1652,7 @@ export function startApp(): void {
     const np0 = Q.nameplateOf(s, g.id)!, fc0 = elig(Q.fullChangeEligibility(s, np0.id)), isDeriv = np0.baseOf !== undefined, shr = Q.myCellShare(s, g.body);
     const stLine = ending ? '이번 달 말에 단종됩니다' : `나온 지 ${ageText(g).replace(/ 지남$/, '')}${fc0.ok && !isDeriv ? ' · 세대교체할 수 있습니다' : g.lostSales >= 1 ? ' · 주문이 생산을 넘습니다' : ''}`;
     const ovh = `<div class="ov tl show-h"><div class="eyebrow"><i></i>${esc(bodyById(g.body).name)} · ${g.number}세대 · ${genYear(g)}년 출시 · ${ending ? '이번 달 말 단종' : '판매 중'}${lines >= 2 ? ` · 생산 라인 <span class="lines">${gens.length}/${lines}</span>` : ''}</div>
-      <div class="model">${esc(name)}<small>${editionName(g)}</small><button class="btn rn-btn" data-act="renameOpen" data-id="${np0.id}">이름 변경</button></div>
+      <div class="model">${esc(name)}<small>${editionName(g)}</small><button class="btn rn-btn" data-act="renameOpen" data-id="${np0.id}">이름 변경</button><button class="btn rn-btn" data-act="phOpen">사진 모드</button></div>
       <div class="show-st">${esc(stLine)}${msTag(g)}</div><div class="spec">${derivLine(g) ? `${esc(derivLine(g))} · ` : ''}${esc(specLine(g.body, g.powertrain, e.tier, g.segment))} · ${esc(paintName(e.color))}</div><div class="spec when">${esc(launchWhen(g))}</div></div>
       <aside class="ov show-k" aria-label="이 차의 수치"><div class="sk-rv"><b>${score(g.reviewAvg)}</b><small>평론</small></div><div class="sk-g"><div><small>지난달</small><b>${lastSale === null ? '—' : `${qty(lastSale)}대`}</b></div><div><small>대당 이익</small><b>${esc(money(Q.generationUnitProfit(g, s), true))}</b></div><div><small>차급 점유</small><b>${Math.round(shr * 100)}%</b></div><div><small>가격</small><b>${num(e.price)}만원</b></div></div></aside>
       <div class="ov show-a" role="group" aria-label="이 차로 할 일">${isDeriv ? `<button class="sa-main" data-act="carJump" data-v="next">다음 세대(파생)</button>` : `<button class="sa-main" data-act="showFull" data-id="${np0.id}" ${fc0.ok ? '' : `aria-disabled="true" title="${esc(fc0.reason ?? '')}"`}>세대교체 기획</button>`}<button data-act="carJump" data-v="price">가격·광고</button><button data-act="showCmp" data-id="${g.id}">경쟁 차와 비교</button><button data-act="carJump" data-v="fac">판매 분석</button></div>`;
@@ -1695,6 +1696,111 @@ export function startApp(): void {
     // 키 큰 화면(1366×1024 등): 성적 카드(판매 그래프·조언)를 무대 아래로 옮겨 무대를 차에 맞는 비율로 줄이고 오른쪽 칸 스크롤을 줄인다
     const t = false && tallStage(), c1 = t ? '' : card1; // 5.0.0 무대가 화면 높이를 다 쓰고 아래 칸은 스크롤이라 성적 카드는 패널에
     return { ov: ovh, panel: card2 ? pcols(card2 + fac, c1 + pnl + card3 + devCard + planCard + subCarsCard()) : c1 + fac + pnl + card3 + devCard + planCard + subCarsCard(), look: genLook(g), keys: keys + (t ? `<div class="key-more">${card1}</div>` : '') };
+  }
+
+  // ----- 6.0.0 차 박물관(차 탭 구역)·사진 모드 -----
+  let musSel: string | null = null, musGroup: 'all' | Q.MuseumGroup = 'all', musBody = 'all', musDec: number | null = null;
+  const MUS_GROUP: ['all' | Q.MuseumGroup, string][] = [['all', '전체'], ['hq', '본사'], ['brand', '브랜드'], ['special', '특별한 차']];
+  /** 전시 차의 그 시대 모습(세대는 마지막 판, 자회사는 지금 세대, 특별한 차는 전시 비례) */
+  function musLook(x: Q.Exhibit): CarLook | null {
+    const s = game!.state;
+    if (x.genId !== undefined) { const g = Q.generationById(s, x.genId); return g ? genLook(g) : null; }
+    if (x.subId !== undefined) { const sub = s.subs?.find((y) => y.id === x.subId), md = sub?.models.find((m) => m.body === x.body); return sub && md ? subLook(Q.subModelView(s, sub, md)) : null; }
+    const c = s.special?.cars.find((y) => y.id === x.specialId); return c ? spLook({ ...c, year: yearOfMonth(c.start) }) : null;
+  }
+  const musYears = (x: Q.Exhibit) => x.kind === 'concept' ? `${x.from}년 공개` : x.to === null ? `${x.from}년~ · ${x.status}` : x.to === x.from ? `${x.from}년 · ${x.status}` : `${x.from}~${x.to}년`;
+  /** 같은 이름의 짝(첫 세대 ↔ 지금 고른 세대, 첫 세대를 고르면 마지막 세대) */
+  function musPair(x: Q.Exhibit): { a: Generation; b: Generation } | null {
+    if (x.genId === undefined) return null;
+    const np = game!.state.nameplates.find((n) => n.id === x.nameplateId), G = np?.generations.filter((g) => g.editions.length) ?? [];
+    if (G.length < 2) return null;
+    const cur = G.find((g) => g.id === x.genId)!;
+    return cur === G[0] ? { a: G[0], b: G.at(-1)! } : { a: G[0], b: cur };
+  }
+  function museumView(): View {
+    const s = game!.state, all = Q.museumItems(s), recs = Q.museumRecords(s, all);
+    const items = all.filter((x) => (musGroup === 'all' || x.group === musGroup) && (musBody === 'all' || x.body === musBody));
+    let sel = all.find((x) => x.key === musSel) ?? null;
+    if (!sel) { sel = items.at(-1) ?? all.at(-1) ?? null; musSel = sel?.key ?? null; }
+    isShow = true;
+    if (!sel) return { ov: `<div class="ov empty"><div><h3>아직 전시할 차가 없습니다</h3><p>첫 차를 출시하면 박물관에 들어옵니다.</p></div></div>`, panel: '', look: null };
+    const decs = [...new Set(items.map((x) => Math.floor(x.from / 10) * 10))];
+    if (musDec !== null && !decs.includes(musDec)) musDec = null;
+    const dec = musDec ?? decs.at(-1) ?? null;
+    const ov = `<div class="ov tl"><div class="eyebrow"><i></i>차 박물관 · ${Math.floor(sel.from / 10) * 10}년대 · ${esc(sel.bodyName)}</div><div class="model">${esc(sel.name)}<small>${esc(sel.label)}</small><button class="btn rn-btn" data-act="phOpen">사진 모드</button></div><div class="spec">${esc(sel.maker)} · ${esc(musYears(sel))}${sel.sold ? ` · 누적 ${num(sel.sold)}대` : ''}</div></div>${ovHint}`;
+    const recCard = recs.length ? `<div class="card mus-rec"><p class="lbl">기록 보유 차${ib('term:기록 보유 차')}</p><div class="sp-items" role="list">${recs.map((r) => { const x = all.find((y) => y.key === r.exhibit)!; return `<button class="sp-it${x.key === sel!.key ? ' on' : ''}" role="listitem" data-act="musSel" data-v="${x.key}"><span><small>${esc(r.label)}</small><b>${esc(x.name)} <small>${esc(x.label)}</small></b></span><span class="mus-v">${esc(r.value)}</span></button>`; }).join('')}</div></div>` : '';
+    const row = (k: string, v: string) => `<tr><td>${k}</td><td class="r">${v}</td></tr>`;
+    const det = `<div class="card mus-det"><p class="lbl">${sel.group === 'hq' ? '본사 차' : sel.group === 'brand' ? `브랜드 차 · ${esc(sel.maker)}` : '특별한 차'} · ${esc(sel.bodyName)}</p><h2>${esc(sel.name)} <small class="hint">${esc(sel.label)}</small></h2>
+      <table class="tbl">${row(sel.kind === 'concept' ? '공개' : sel.kind === 'halo' ? '완성' : '출시', `${sel.from}년`)}${sel.kind === 'concept' ? '' : row(sel.kind === 'halo' ? '인도' : '단종', sel.to === null ? esc(sel.status) : `${sel.to}년`)}
+      ${row('누적 판매', sel.sold === null ? (sel.kind === 'sub' ? '<span class="hint">모델별 기록 없음</span>' : '—') : `${num(sel.sold)}대`)}${sel.best ? row('한 달 최고 판매', `${num(sel.best.v)}대 <small class="hint">${Q.monthLabel(sel.best.m)}</small>`) : ''}
+      ${row('평론', sel.review === null ? '—' : score(sel.review))}${row('받은 상', sel.awards.length ? `${sel.awards.length}회` : '없음')}</table>
+      ${sel.awards.length ? `<p class="hint aw-line"><b>수상</b> ${sel.awards.map(esc).join(' · ')}</p>` : ''}${sel.tags.length ? `<p class="hint">${sel.tags.map((t) => `<span class="mus-tag">${esc(t)}</span>`).join('')}</p>` : ''}
+      ${sel.quote ? `<blockquote class="mus-q">${esc(sel.quote)}</blockquote>` : ''}<button class="btn ink" data-act="phOpen" style="width:100%;margin-top:10px">사진 모드</button></div>`;
+    const pr = musPair(sel), pair = pr ? `<div class="card sp-cmp"><p class="lbl">같은 이름의 ${pr.a.number}세대와 ${pr.b.number}세대</p><div class="sp-pair"><figure>${thumb(genLook(pr.a), -0.65, 240, 150)}<figcaption>${pr.a.number}세대 · ${genYear(pr.a)}년</figcaption></figure><figure>${thumb(genLook(pr.b), -0.65, 240, 150)}<figcaption>${pr.b.number}세대 · ${genYear(pr.b)}년</figcaption></figure></div></div>` : '';
+    const bodies = [...new Set(all.map((x) => x.body))].map((b) => ({ id: b, name: bodyById(b).name }));
+    const filt = `<div class="card mus-f"><p class="lbl">차 박물관${ib('term:차 박물관')} · ${all.length}대</p><div class="seg mus-g" role="group" aria-label="갈래">${MUS_GROUP.map(([v, l]) => `<button data-act="musGroup" data-v="${v}" aria-pressed="${musGroup === v}">${l}<small>${all.filter((x) => v === 'all' || x.group === v).length}대</small></button>`).join('')}</div>
+      <label class="mus-b"><span>차급</span><select data-mus="body" aria-label="차급으로 거르기"><option value="all">모든 차급</option>${bodies.map((b) => `<option value="${b.id}"${musBody === b.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
+      ${decs.length ? `<div class="seg mus-d" role="group" aria-label="시대">${decs.map((d) => `<button data-act="musDec" data-v="${d}" aria-pressed="${dec === d}">${d}년대<small>${items.filter((x) => Math.floor(x.from / 10) * 10 === d).length}대</small></button>`).join('')}</div>` : ''}</div>`;
+    const shown = items.filter((x) => Math.floor(x.from / 10) * 10 === dec);
+    const list = `<div class="card sp-list mus-list"><p class="lbl">${dec ?? ''}년대 · ${shown.length}대</p>${shown.length ? `<div class="sp-items" role="list">${shown.map((x) => `<button class="sp-it${x.key === sel!.key ? ' on' : ''}" role="listitem" data-act="musSel" data-v="${x.key}" aria-pressed="${x.key === sel!.key}"><span><b>${esc(x.name)} <small>${esc(x.label)}</small></b><small>${x.group === 'brand' ? `${esc(x.maker)} · ` : ''}${esc(x.bodyName)} · ${esc(musYears(x))}${x.sold ? ` · ${num(x.sold)}대` : ''}${x.awards.length ? ` · 수상 ${x.awards.length}` : ''}</small></span></button>`).join('')}</div>` : '<p class="hint">이 조건에 맞는 차가 없습니다.</p>'}</div>`;
+    return { ov, panel: pcols(det + pair + recCard, filt + list), look: musLook(sel) };
+  }
+
+  /** 사진 모드: 화면의 단추·글자를 감추고 무대만. 각도·배경·글자·두 대 나란히, PNG 저장 */
+  type PhAngle = 'front' | 'side' | 'rear' | 'top';
+  let photo: { angle: PhAngle; bg: 'hall' | 'white' | 'dark'; cap: boolean; pair: boolean; bar: boolean } | null = null;
+  const PH_YAW: Record<PhAngle, number> = { front: -0.65, side: 0, rear: 0.75, top: -0.65 };
+  const PH_ANGLE: [PhAngle, string][] = [['front', '앞 3/4'], ['side', '옆'], ['rear', '뒤 3/4'], ['top', '위']];
+  const PH_BG: ['hall' | 'white' | 'dark', string][] = [['hall', '전시장'], ['white', '흰 배경'], ['dark', '어두운 무대']];
+  /** 찍을 차: 박물관의 고른 차 또는 차 화면의 차. pair: 두 대 나란히(같은 이름의 두 세대) */
+  function phSubject(): { look: CarLook; name: string; sub: string; pair: { look: CarLook; sub: string }[] | null } | null {
+    const s = game!.state;
+    if (screen === 'museum') {
+      const x = Q.museumItems(s).find((y) => y.key === musSel), look = x && musLook(x); if (!x || !look) return null;
+      const pr = musPair(x);
+      return { look, name: x.name, sub: `${x.label} · ${musYears(x)}`, pair: pr ? [pr.a, pr.b].map((g) => ({ look: genLook(g), sub: `${g.number}세대 · ${genYear(g)}년` })) : null };
+    }
+    const g = Q.generationById(s, garageId); if (!g || screen !== 'garage') return null;
+    return { look: genLook(g), name: nameOf(g), sub: `${g.number}세대 · ${genYear(g)}년`, pair: null };
+  }
+  function photoUI(): void {
+    const host = $('#photo'), on = !!photo, x = on ? phSubject() : null;
+    document.body.classList.toggle('photo', on && !!x);
+    for (const [b] of PH_BG) $('#stage').classList.toggle(`bg-${b}`, on && photo!.bg === b);
+    stage?.setAutoRotate(!on); stage?.setTop(on && photo!.angle === 'top'); stage?.setBackdrop(on ? photo!.bg : 'hall'); stage?.setRevealLight(on && photo!.bg === 'dark' ? 'lit' : 'off');
+    if (!on || !x) { photo = null; host.hidden = true; host.innerHTML = ''; $('#stage').classList.remove('pairing'); return; }
+    const P = photo!, yaw = PH_YAW[P.angle];
+    stage?.setYaw(yaw); stage?.aim(yaw);
+    const pairOk = !!x.pair && !!stage, pairOn = P.pair && pairOk;
+    const seg = (act: string, list: [string, string][], cur: string, label: string) => `<div class="seg ph-seg" role="group" aria-label="${label}">${list.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
+    const pic = pairOn ? `<div class="ph-pair">${x.pair!.map((p) => `<figure><img src="${stage!.renderThumb(p.look, 640, 420, yaw, undefined, P.angle === 'top')}" alt=""><figcaption>${esc(p.sub)}</figcaption></figure>`).join('')}</div>` : '';
+    host.innerHTML = `${pic}${P.cap ? `<div class="ph-cap"><b>${esc(x.name)}</b><span>${esc(pairOn ? '같은 이름의 두 세대' : x.sub)}</span></div>` : ''}
+      ${P.bar ? `<div class="ph-bar" role="group" aria-label="사진 모드">${seg('phAngle', PH_ANGLE, P.angle, '각도')}${seg('phBg', PH_BG, P.bg, '배경')}
+        <div class="ph-row"><button class="btn" data-act="phCap" aria-pressed="${P.cap}">이름·연도 ${P.cap ? '켜짐' : '꺼짐'}</button>${pairOk ? `<button class="btn" data-act="phPair" aria-pressed="${P.pair}">두 대 나란히 ${P.pair ? '켜짐' : '꺼짐'}</button>` : ''}<button class="btn" data-act="phHide">단추 감추기</button><button class="btn ink" data-act="phSave">사진 저장</button><button class="btn" data-act="phClose">닫기</button></div></div>` : '<button class="ph-show" data-act="phShow" aria-label="사진 모드 단추 보이기"></button>'}`;
+    host.hidden = false;
+    $('#stage').classList.toggle('pairing', pairOn);
+  }
+  const loadImg = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  /** 사진 저장: 배경 + 무대 사진(1~2대) + 이름·연도 글자를 1600×1000 PNG로 */
+  async function savePhoto(): Promise<string | null> {
+    const x = photo && phSubject(); if (!x || !stage || !photo) return null;
+    const P = photo, W = 1600, H = 1000, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d')!, light = P.bg === 'white';
+    const gr = light ? g.createLinearGradient(0, 0, 0, H) : g.createRadialGradient(W / 2, H * .6, 40, W / 2, H * .6, W * .7);
+    if (light) { gr.addColorStop(0, '#FFFFFF'); gr.addColorStop(1, '#F5F7FA'); } else if (P.bg === 'dark') { gr.addColorStop(0, '#141a22'); gr.addColorStop(1, '#030405'); } else { gr.addColorStop(0, '#2a3340'); gr.addColorStop(1, '#0f141b'); }
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const top = P.angle === 'top', yaw = PH_YAW[P.angle], cars = P.pair && x.pair ? x.pair : [{ look: x.look, sub: x.sub }], cw = W / cars.length;
+    for (const [i, car] of cars.entries()) { const img = await loadImg(stage.renderThumb(car.look, Math.round(cw), H, yaw, cars.length > 1 ? 5.4 : undefined, top)); g.drawImage(img, i * cw, 0, cw, H); }
+    if (P.cap) {
+      g.fillStyle = light ? '#0B1F3A' : '#FFFFFF'; g.textBaseline = 'alphabetic'; g.font = '700 56px system-ui, sans-serif'; g.fillText(x.name, 64, 132);
+      g.font = '500 30px system-ui, sans-serif'; g.fillStyle = light ? '#4a5568' : '#c9d0da'; g.fillText(cars.length > 1 ? cars.map((y) => y.sub).join('  ·  ') : x.sub, 64, 180);
+      g.fillStyle = '#FFC94A'; g.fillRect(64, 60, 56, 6);
+    }
+    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png')); if (!blob) return null;
+    const url = URL.createObjectURL(blob), a = document.createElement('a'); // 큰 data URL은 파일 이름이 빠지는 브라우저가 있어 Blob 주소로. 파일 이름은 영문(한글 이름을 버리는 브라우저가 있다)
+    a.href = url; a.download = `car-photo-${x.look.era ?? ''}-${P.angle}${cars.length > 1 ? '-pair' : ''}.png`; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return url;
   }
 
   // ----- 5.9.0 특별한 차(차 탭 구역): 콘셉트카·초고급차 목록과 새로 만들기, 전시 무대 -----
@@ -2471,15 +2577,32 @@ export function startApp(): void {
   }
 
   // ----- 회사(9장): 안쪽 탭 재무 / 직원 / 본사 / 공장 -----
-  const CO_TABS: [CoTab, string][] = [['sum', '요약'], ['staff', '직원'], ['exec', '임원'], ['hq', '본사'], ['factory', '공장'], ['sub', '자회사'], ['world', '세계']];
+  const CO_TABS: [CoTab, string][] = [['sum', '요약'], ['staff', '직원'], ['exec', '임원'], ['hq', '본사'], ['factory', '공장'], ['sub', '자회사'], ['world', '세계'], ['chron', '연대기']];
   const ROLE_ORDER: Role[] = ['designer', 'engineer', 'tester', 'sales'];
   const condWord = (c: number) => (c < config.staff.condition.low ? '지침' : c < config.staff.condition.mid ? '보통' : '좋음');
   const growWord = (gap: number) => (gap >= 25 ? '성장 여지 큼' : gap >= 15 ? '성장 여지 보통' : '성장 여지 작음');
   const SALES_EFFECT = '영업 직원이 있으면 인지도가 빨리 오르고 법인 판매가 늘어납니다.';
   /** 비교 줄. cost = 늘면 나쁜 값(유지비) */
   const cmpRow = (label: string, a: string, b: string, cost = false) => `<tr><td>${label}</td><td class="r">${a}</td><td class="r"><b class="${a === b ? '' : cost ? 'neg' : 'pos'}">${b}</b></td></tr>`;
+  // ----- 6.0.0 회사 연대기(그룹 탭): 시대(10년)를 고르고 연도별 주요 일. 한 해에 많으면 중요한 것만, 나머지는 펼치기 -----
+  let chrDec: number | null = null;
+  function chronTab(): string {
+    const s = game!.state, ys = Q.chronicleYears(s), all = ys.flatMap((y) => [...y.top, ...y.more]);
+    const decs = [...new Set(ys.map((y) => Math.floor(y.year / 10) * 10))];
+    if (chrDec === null || !decs.includes(chrDec)) chrDec = decs[0] ?? null;
+    const li = (x: Q.ChronItem) => `<li><span class="chr-m">${(x.m % 12) + 1}월</span><span class="chr-t${x.w === 3 ? ' big' : ''}">${esc(x.text)}</span></li>`;
+    const start = s.start?.year ?? config.time.startYear, keyKinds = new Set(['found', 'first', 'profit', 'sold']);
+    const keys = all.filter((x) => keyKinds.has(x.kind)).sort((a, b) => a.m - b.m);
+    const left = `<div class="card chr-sum"><p class="lbl">회사 연대기${ib('term:회사 연대기')}</p><h2>${start}년 창립 · 기록 ${all.length}건</h2>
+      <p class="hint">한 해에 일이 많으면 중요한 ${config.museum.show}건만 보이고 나머지는 펼쳐 봅니다.</p>
+      <div class="seg chr-d" role="group" aria-label="시대">${decs.map((d) => `<button data-act="chrDec" data-v="${d}" aria-pressed="${chrDec === d}">${d}년대<small>${ys.filter((y) => Math.floor(y.year / 10) * 10 === d).reduce((a, y) => a + y.top.length + y.more.length, 0)}건</small></button>`).join('')}</div></div>
+      ${keys.length ? `<div class="card chr-keys"><p class="lbl">이정표</p><ul class="chr-l">${keys.map((x) => `<li><span class="chr-m wide">${Q.monthLabel(x.m)}</span><span class="chr-t">${esc(x.text)}</span></li>`).join('')}</ul></div>` : ''}`;
+    const right = ys.filter((y) => Math.floor(y.year / 10) * 10 === chrDec).map((y) => `<div class="card chr-y"><h3>${y.year}년</h3><ul class="chr-l">${y.top.map(li).join('')}</ul>
+      ${y.more.length ? fold(`chr${y.year}`, `나머지 ${y.more.length}건`, esc(y.more.map((x) => x.text).slice(0, 2).join(' · ')), `<div class="card"><ul class="chr-l">${y.more.map(li).join('')}</ul></div>`) : ''}</div>`).join('');
+    return pcols(left, right || '<div class="card"><p class="hint">아직 기록이 없습니다.</p></div>');
+  }
   function companyView(): string {
-    return (coTab === 'sum' ? V.companySummary(game!.state) : coTab === 'exec' ? execTab() : coTab === 'hq' ? hqTab() : coTab === 'factory' ? factoryTab() : coTab === 'sub' ? subTab() : coTab === 'world' ? worldTab() : staffTab());
+    return (coTab === 'chron' ? chronTab() : coTab === 'sum' ? V.companySummary(game!.state) : coTab === 'exec' ? execTab() : coTab === 'hq' ? hqTab() : coTab === 'factory' ? factoryTab() : coTab === 'sub' ? subTab() : coTab === 'world' ? worldTab() : staffTab());
   }
   // ----- 4.0.0 세계 시장 -----
   let worldSel = 'na';
@@ -3931,6 +4054,19 @@ export function startApp(): void {
       // ---- 회사(9장) ----
       case 'techSel': futSel = null; showTech(v); return;
       // 5.9.0 특별한 차
+      case 'musOpen': devFrom = 'car'; go('museum'); return; // 6.0.0 차 박물관
+      case 'musSel': musSel = v; lastPanel = ''; render(); $('#main').scrollTo({ top: 0, behavior: 'smooth' }); return; // 고른 차가 무대에 보이게
+      case 'musGroup': musGroup = v as typeof musGroup; musDec = null; lastPanel = ''; render(); return;
+      case 'musDec': musDec = Number(v); lastPanel = ''; render(); return;
+      case 'chrDec': chrDec = Number(v); lastPanel = ''; render(); return; // 6.0.0 연대기
+      case 'phOpen': photo = { angle: 'front', bg: 'hall', cap: true, pair: false, bar: true }; photoUI(); render(); return; // 6.0.0 사진 모드
+      case 'phAngle': if (photo) { photo.angle = v as PhAngle; photoUI(); } return;
+      case 'phBg': if (photo) { photo.bg = v as 'hall' | 'white' | 'dark'; photoUI(); } return;
+      case 'phCap': if (photo) { photo.cap = !photo.cap; photoUI(); } return;
+      case 'phPair': if (photo) { photo.pair = !photo.pair; photoUI(); } return;
+      case 'phHide': case 'phShow': if (photo) { photo.bar = a === 'phShow'; photoUI(); } return;
+      case 'phSave': { const u = await savePhoto(); if (u) toast('사진을 PNG로 저장했습니다.'); else err('사진을 만들 수 없습니다(3D 무대를 쓸 수 없는 기기).'); return; }
+      case 'phClose': photo = null; photoUI(); lastPanel = ''; render(); return;
       case 'spOpen': spSel = null; devFrom = 'car'; go('special'); return;
       case 'spGo': sheet.hidden = true; closeDrawer(); if (v === 'halo') { spSel = null; spMake.kind = 'halo'; } else spSel = Number(v) || null; go('special'); return;
       case 'spSel': spSel = el.dataset.id ? Number(el.dataset.id) : null; lastPanel = ''; render(); return;
@@ -4441,6 +4577,8 @@ export function startApp(): void {
     if ([...sheetBody.querySelectorAll<HTMLInputElement>('input[type=text]')].some((x) => x.value.trim())) return;
     sheetBody.querySelector<HTMLElement>('[data-act="closeReview"],[data-act="closeSheet"],[data-act="later"]')?.click();
   });
+  panel.addEventListener('change', (e) => { const t = e.target as HTMLSelectElement; if (t.dataset.mus === 'body') { musBody = t.value; musDec = null; lastPanel = ''; render(); } }); // 6.0.0 박물관 차급 거르기
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && photo) { photo = null; photoUI(); lastPanel = ''; render(); } }); // 6.0.0 사진 모드 닫기
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     const t = e.target as HTMLElement;
@@ -4461,7 +4599,8 @@ export function startApp(): void {
     get office() { return { on: officeOn, view: officeLast, scores: officeScores }; },
     get skip() { return !!skip; }, todos: () => (game ? todos() : []), Q,
     get garageId() { return garageId; }, get coTab() { return coTab; }, get recTab() { return recTab; }, get mainTab() { return mainTab(); }, get todaySel() { return todaySel; }, get garageSum() { return garageSum; }, goTarget, showMonth, goCo, showYearReport, showSettings, showReview: (id: number) => { const g = game && Q.generationById(game.state, id); if (g) showReview(g); }, // goCo(4.0.0 점검용), 5.5.1 탭 안 전체 구역 점검용
-    get noteSet() { return noteSet; }, // 1.3.0 점검용: 알림 유형 켜고 끄기(기기 저장소에는 쓰지 않음)
+    get noteSet() { return noteSet; }, get photo() { return photo; }, savePhoto, // 6.0.0 점검용
+    // 1.3.0 점검용: 알림 유형 켜고 끄기(기기 저장소에는 쓰지 않음)
   };
 
   makeStage();

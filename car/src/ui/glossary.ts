@@ -7,6 +7,10 @@ const SPC = (x: number) => `${Math.round(x * 1000) / 10}%`;
 
 /** 게임 용어 */
 export const TERMS: Record<string, string> = {
+  // 6.0.0 차 박물관·회사 연대기
+  '차 박물관': '지금까지 만든 차를 시대(10년)별로 모아 보는 곳. 본사 차는 단종한 차와 옛 세대까지, 자회사·고급 브랜드 차는 지금 세대, 콘셉트카·초고급차는 공개·완성한 차가 들어간다. 갈래와 차급으로 거를 수 있고, 고른 차는 그 시대 모습으로 무대에 오른다. 기록을 보기만 하며 판매·현금·평판에는 영향이 없다.',
+  '기록 보유 차': '차 기록으로 셀 수 있는 최고 기록: 누적 판매, 출시 평론(콘셉트카 제외), 판매 기간, 수상 횟수, 한 이름으로 이어 낸 세대 수. 값이 같으면 먼저 나온 차. 자회사 모델은 모델별 누적 판매 기록이 없어 판매 기록에서 빠진다.',
+  '회사 연대기': `창립부터 지금까지 연도별 주요 일. 차 출시·세대교체, 첫 흑자, 본사 등급, 공장·해외 진출, 자회사 설립·인수·상장·매각, 고급 브랜드 격, 수상, 모터스포츠 우승, 미래 기술 단계, 콘셉트카·초고급차, 본사 누적 판매 이정표, 시대 사건을 이미 있는 기록에서 모은다. 고급 브랜드 격 변화와 판 자회사 이름은 뉴스 기록(최근 ${config.events.newsMax}건)에 남은 만큼만 보인다.`,
   // 5.9.0 특별한 차
   '콘셉트카': `팔지 않고 모터쇼에서 보여 주는 전시용 차. 차급·주제·예산 단계(${config.special.concept.steps.join('·')})를 골라 ${config.special.concept.months[0]}~${config.special.concept.months[2]}개월 만든다. 공개하면 평판이 오르고, 한동안 본사(또는 고른 브랜드) 차 수요가 +${SPC(config.special.concept.demand[0])}~+${SPC(config.special.concept.demand[2])} 늘고, 본사 디자이너 상위 ${config.special.concept.expN}명의 능력이 오른다. 실패하지 않는다. 예산이 적으면 효과가 작을 뿐이다. 착수비는 회사가 클수록 크다(최대 ${config.special.scale.max}배).`,
   '양산 반영': `콘셉트카를 공개한 뒤 일정 기간(${config.special.concept.window[0]}~${config.special.concept.window[2]}개월, 미래 디자인 주제는 +${config.special.concept.themes[0].window}개월) 안에 같은 차급으로 출시하는 본사 신차는 콘셉트카의 디자인을 옮겨 출시 평론이 오른다(+${config.special.concept.critic[0]}~+${config.special.concept.critic[2]}, 미래 디자인 주제는 +50%). 새 차종·풀체인지·파생 모델 모두 받는다.`,

@@ -303,7 +303,7 @@ check('확인하면 가격 1500만원·정책 수동', await G(() => { const g =
 
 // ---- 회사·기록 ----
 await page.click('#tabs button[data-tab="group"]');
-check('회사 화면(5.0.0 그룹 탭): 구역 줄 그룹 종합·본사·공장·자회사, 처음은 그룹 종합. 직원·임원·사무실은 사람 탭, 세계는 시장 탭', (await page.locator('#panel .secbar button').allInnerTexts()).join() === '그룹 종합,본사,공장,자회사' && (await page.locator('#panel [data-act="cotab"][data-v="sum"]').getAttribute('aria-selected')) === 'true'
+check('회사 화면(5.0.0 그룹 탭): 구역 줄 그룹 종합·본사·공장·자회사·연대기(6.0.0), 처음은 그룹 종합. 직원·임원·사무실은 사람 탭, 세계는 시장 탭', (await page.locator('#panel .secbar button').allInnerTexts()).join() === '그룹 종합,본사,공장,자회사,연대기' && (await page.locator('#panel [data-act="cotab"][data-v="sum"]').getAttribute('aria-selected')) === 'true'
   && await (async () => { await page.click('#tabs button[data-tab="people"]'); const a = (await page.locator('#panel .secbar button').allInnerTexts()).join(); await page.click('#tabs button[data-tab="market"]'); const b = (await page.locator('#panel .secbar button').allInnerTexts()).join(); await page.click('#tabs button[data-tab="group"]'); return a === '직원,채용,직속 전담팀,임원,사무실' && b === '경쟁사,세계,모터스포츠,시상식'; })());
 await page.click('#tabs button[data-tab="fin"]');
 const ctext = await page.locator('#panel').innerText();
@@ -3488,6 +3488,72 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await SG(() => window.__car.showMonth(window.__car.game.state.ledger.length - 1)); await sp.waitForTimeout(200);
   check(`5.9.0 월 결산에 '특별한 차' 줄(${tag})`, (await SG(() => document.querySelector('#sheet')?.innerText ?? '')).includes('특별한 차'));
   await sctx.close();
+}
+
+// ---- 6.0.0 차 박물관(차 탭)·회사 연대기(그룹 탭)·사진 모드(박물관·차 화면 무대) ----
+for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+  const mctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true, acceptDownloads: true });
+  const mp = await mctx.newPage(); mp.on('pageerror', (e) => errors.push(String(e))); mp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const MG = (fn, a) => mp.evaluate(fn, a), S600 = process.env.CAR_SMOKE_600 ?? '', tag = vw > vh ? 'land' : 'port';
+  const shot = async (n, q) => { if (S600) { await mp.evaluate((sel) => { document.getElementById('toasts').innerHTML = ''; if (sel) document.querySelector(sel)?.scrollIntoView({ block: 'start' }); }, q); await mp.waitForTimeout(900); await mp.screenshot({ path: `${S600}/${tag}-${n}.png` }); } };
+  const fits = (q) => MG((sel) => [...document.querySelectorAll(sel)].every((b) => !b.offsetParent || b.getBoundingClientRect().height >= 44) && document.documentElement.scrollWidth <= innerWidth, q);
+  await mp.goto(URL0); await mp.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([mp.waitForEvent('filechooser'), mp.click('[data-act="import"]')]); await ch.setFiles('car/tests/fixtures/save-v17.json'); }
+  await mp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await MG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; });
+  await mp.locator('#tabs button[data-tab="car"]').tap(); await mp.locator('#side [data-act="musOpen"]').tap(); await mp.waitForSelector('#panel .mus-det');
+  const nAll = await MG(() => window.__car.Q.museumItems(window.__car.game.state).length);
+  check(`6.0.0 차 탭 왼쪽 목록 '차 박물관' → 박물관(무대·자세히·목록·만든 차 ${nAll}대)(${tag})`, (await MG(() => window.__car.screen)) === 'museum' && (await mp.locator('#panel .mus-list .sp-it').count()) > 0 && (await MG(() => !!window.__car.look)) && (await mp.locator('#panel .mus-f').innerText()).includes(`${nAll}대`));
+  check(`6.0.0 기록 보유 차 4줄 이상·단추 44px·가로 넘침 없음(${tag})`, (await mp.locator('#panel .mus-rec .sp-it').count()) >= 4 && await fits('#panel .mus-rec button, #panel .mus-f button, #panel .mus-f select, #panel .mus-list button, #panel .mus-det button'));
+  await shot('list', '#panel .mus-f');
+  const rk = await mp.locator('#panel .mus-rec [data-act="musSel"]').first().getAttribute('data-v'); await mp.locator('#panel .mus-rec [data-act="musSel"]').first().tap(); await mp.waitForTimeout(200);
+  check(`6.0.0 기록 보유 차를 누르면 그 차가 무대·자세히에(${tag})`, (await mp.locator(`#panel .mus-rec .sp-it.on[data-v="${rk}"]`).count()) === 1 && (await mp.locator('#panel .mus-det h2').innerText()).length > 0);
+  await shot('records', '#panel .mus-rec');
+  await mp.locator('#panel [data-act="musGroup"][data-v="brand"]').tap(); await mp.waitForTimeout(150);
+  const wantB = await MG(() => { const it = window.__car.Q.museumItems(window.__car.game.state).filter((x) => x.group === 'brand'), d = Math.max(...it.map((x) => Math.floor(x.from / 10) * 10)); return it.filter((x) => Math.floor(x.from / 10) * 10 === d).length; });
+  check(`6.0.0 갈래 '브랜드'로 거르기(${tag})`, (await mp.locator('#panel .mus-list .sp-it').count()) === wantB && wantB > 0);
+  await mp.locator('#panel [data-act="musGroup"][data-v="all"]').tap(); await mp.selectOption('#panel select[data-mus="body"]', 'sedanM'); await mp.waitForTimeout(150);
+  check(`6.0.0 차급(중형 세단)으로 거르기(${tag})`, (await mp.locator('#panel .mus-list .sp-it').count()) > 0 && (await mp.locator('#panel .mus-list .sp-it > span > small').allInnerTexts()).every((t) => t.includes('중형 세단')));
+  await mp.selectOption('#panel select[data-mus="body"]', 'all'); await mp.locator('#panel [data-act="musDec"][data-v="1970"]').tap();
+  const first = await MG(() => window.__car.Q.museumItems(window.__car.game.state)[0]);
+  await mp.locator(`#panel .mus-list [data-act="musSel"][data-v="${first.key}"]`).tap(); await mp.waitForTimeout(300);
+  check(`6.0.0 한 대 고르기: 1970년대 첫 차가 그 시대 모습으로 무대에, 기록(출시·단종·누적 판매·평론·한 줄 평)(${tag})`, await MG((f) => { const L = JSON.parse(window.__car.look || '{}'), d = document.querySelector('#panel .mus-det')?.textContent ?? ''; return L.era === f.from && L.bodyId === f.body && d.includes(f.name) && d.includes('누적 판매') && d.includes('평론') && !!document.querySelector('#panel .mus-q'); }, first));
+  check(`6.0.0 같은 이름의 두 세대 나란히 그림 2장(${tag})`, (await mp.locator('#panel .sp-cmp figure').count()) === 2);
+  await shot('detail', '.stage');
+  // 사진 모드
+  await mp.locator('#ov [data-act="phOpen"]').tap(); await mp.waitForSelector('#photo .ph-bar');
+  check(`6.0.0 사진 모드: 위쪽 줄·주 메뉴·패널이 숨고 무대만, 단추 44px(${tag})`, (await MG(() => document.body.classList.contains('photo'))) && !(await mp.locator('#top').isVisible()) && !(await mp.locator('#tabs').isVisible()) && !(await mp.locator('#panel').isVisible()) && await fits('#photo button') && (await MG(() => { const r = document.getElementById('stage').getBoundingClientRect(); return r.width >= innerWidth - 1 && r.height >= innerHeight - 1; })));
+  await shot('photo-hall');
+  for (const [a, b] of [['side', 'white'], ['rear', 'dark'], ['top', 'hall']]) { await mp.locator(`#photo [data-act="phAngle"][data-v="${a}"]`).tap(); await mp.locator(`#photo [data-act="phBg"][data-v="${b}"]`).tap(); await shot(`photo-${b}-${a}`); }
+  check(`6.0.0 각도·배경 바꾸기(위·전시장)(${tag})`, (await MG(() => [window.__car.photo.angle, window.__car.photo.bg].join())) === 'top,hall' && (await mp.locator('#photo [data-act="phAngle"][data-v="top"][aria-pressed="true"]').count()) === 1);
+  await mp.locator('#photo [data-act="phAngle"][data-v="front"]').tap(); await mp.locator('#photo [data-act="phCap"]').tap();
+  check(`6.0.0 이름·연도 글자 끄기(${tag})`, (await mp.locator('#photo .ph-cap').count()) === 0); await mp.locator('#photo [data-act="phCap"]').tap();
+  await mp.locator('#photo [data-act="phPair"]').tap(); await mp.waitForSelector('#photo .ph-pair img');
+  check(`6.0.0 두 대 나란히(같은 이름의 1세대와 다른 세대)(${tag})`, (await mp.locator('#photo .ph-pair figure').count()) === 2); await shot('photo-pair');
+  const [dl] = await Promise.all([mp.waitForEvent('download'), mp.locator('#photo [data-act="phSave"]').tap()]);
+  const pth = await dl.path(), { statSync, readFileSync } = await import('node:fs'), head = readFileSync(pth).subarray(0, 8).toString('hex');
+  check(`6.0.0 사진 저장: PNG 내려받기(${dl.suggestedFilename()}, ${Math.round(statSync(pth).size / 1024)}KB)(${tag})`, dl.suggestedFilename().endsWith('.png') && head === '89504e470d0a1a0a' && statSync(pth).size > 20000);
+  if (S600) await dl.saveAs(`${S600}/${tag}-saved.png`);
+  await mp.locator('#photo [data-act="phHide"]').tap();
+  check(`6.0.0 단추 감추기: 차만 남고, 누르면 다시(${tag})`, (await mp.locator('#photo .ph-bar').count()) === 0); await shot('photo-bare');
+  await mp.locator('#photo .ph-show').tap(); await mp.locator('#photo [data-act="phClose"]').tap();
+  check(`6.0.0 사진 모드 닫기: 화면이 돌아온다(${tag})`, !(await MG(() => document.body.classList.contains('photo'))) && (await mp.locator('#panel .mus-det').isVisible()) && (await mp.locator('#tabs').isVisible()));
+  // 차 화면에서도
+  const gid = await MG(() => window.__car.game.state.nameplates.flatMap((n) => n.generations).find((g) => g.status === 'onSale').id);
+  await mp.locator(`#side [data-act="carOpen"][data-id="${gid}"]`).tap(); await mp.locator('#ov [data-act="phOpen"]').tap();
+  check(`6.0.0 차 화면의 [사진 모드](${tag})`, (await MG(() => document.body.classList.contains('photo'))) && (await mp.locator('#photo .ph-cap').innerText()).length > 0);
+  await mp.locator('#photo [data-act="phClose"]').tap();
+  // 연대기
+  await mp.locator('#tabs button[data-tab="group"]').tap(); await mp.locator('#panel [data-act="cotab"][data-v="chron"]').tap(); await mp.waitForSelector('#panel .chr-sum');
+  check(`6.0.0 그룹 › 연대기: 창립·이정표·시대 단추·연도 카드(${tag})`, (await mp.locator('#panel .chr-sum').innerText()).includes('창립') && (await mp.locator('#panel .chr-keys li').count()) >= 3 && (await mp.locator('#panel .chr-y').count()) > 0 && await fits('#panel .chr-d button, #panel .chr-y summary'));
+  await shot('chron');
+  await mp.locator('#panel [data-act="chrDec"][data-v="2000"]').tap();
+  const fd = mp.locator('#panel .chr-y details.fold').first();
+  check(`6.0.0 연대기: 한 해에 많으면 접힘(${tag})`, (await fd.count()) === 1 && !(await fd.evaluate((d) => d.open)));
+  await fd.locator('summary').tap(); await mp.waitForTimeout(150);
+  check(`6.0.0 연대기 펼치기(${tag})`, await mp.locator('#panel .chr-y details.fold').first().evaluate((d) => d.open && d.querySelectorAll('li').length > 0));
+  await shot('chron-open', '#panel .chr-y details.fold');
+  await mctx.close();
 }
 
 check('콘솔 오류 0건', errors.length === 0, errors.slice(0, 3).join(' | '));
