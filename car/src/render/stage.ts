@@ -149,7 +149,7 @@ export class Stage {
   /** 조명·원판 색을 목표로 조금씩(시대가 바뀔 때·출시 연출) */
   private tickLights(dt: number) {
     const a = Math.min(1, dt * 1.2), b = Math.min(1, dt * this.lkRate), E = this.eraT, k = this.lk, T = this.lkT;
-    this.key.color.lerp(E.key, a); this.hemi.color.lerp(E.sky, a); this.hemi.groundColor.lerp(E.ground, a); this.disc.color.lerp(E.disc, a);
+    this.key.color.lerp(E.key, a); this.hemi.color.lerp(E.sky, a); this.hemi.groundColor.lerp(E.ground, a); this.disc.color.lerp(this.bdDisc ?? E.disc, a);
     for (const n of ['main', 'rim', 'spot', 'env'] as const) k[n] += (T[n] - k[n]) * b;
     this.hemi.intensity = .35 * LEGACY * k.main; this.key.intensity = 1.1 * LEGACY * k.main;
     this.rim.intensity = .9 * LEGACY * k.rim; this.spot.intensity = 2.8 * LEGACY * k.spot; this.spot.visible = k.spot > .01;
@@ -188,7 +188,21 @@ export class Stage {
     const d = Math.max(7.8, 10.8 / cam.aspect) * this.zoomK; // 차 길이(약 5m)가 무대 폭의 약 75~90%(5.0.0 차 탭 큰 무대는 zoomK로 물러나 글자·단추 자리를 남긴다)
     // 세로로 긴 무대: 위쪽 이름 글자를 피해 차를 화면 가운데보다 조금 아래(높이의 약 55%)에 둔다. 카메라 높이는 그대로 두고 보는 점만 올린다(위에서 내려다보지 않게)
     const below = Math.min(.08, Math.max(0, 1 - cam.aspect) * .25), ty = .5 + 2 * below * Math.tan(cam.fov * Math.PI / 360) * d;
-    cam.position.set(0, d * .22 + .5, d); cam.lookAt(0, ty, 0); cam.updateProjectionMatrix();
+    if (this.top) { cam.position.set(0, d * 1.3, d * .62); cam.lookAt(0, .2, 0); } // 6.0.0 사진 모드 '위'
+    else { cam.position.set(0, d * .22 + .5, d); cam.lookAt(0, ty, 0); }
+    cam.updateProjectionMatrix();
+  }
+
+  // ---------- 6.0.0 사진 모드 ----------
+  private top = false;
+  private bdDisc: THREE.Color | null = null;
+  /** 위에서 내려다보기 켜기·끄기 */
+  setTop(on: boolean): void { if (on !== this.top) { this.top = on; this.size(); } }
+  /** 배경에 맞춘 원판 색: 전시장(null, 시대 색)·흰 배경(밝은 원판)·어두운 무대(검은 원판) */
+  setBackdrop(b: 'hall' | 'white' | 'dark'): void {
+    this.bdDisc = b === 'white' ? new THREE.Color(0xe6eaf0) : b === 'dark' ? new THREE.Color(0x07090c) : null;
+    this.disc.color.copy(this.bdDisc ?? this.eraT.disc);
+    this.ringMat.color.set(b === 'white' ? 0xc9d0d9 : this.show ? 0xffc94a : 0x3a4352);
   }
 
   private zoomK = 1;
@@ -241,7 +255,7 @@ export class Stage {
 
   /** 작은 PNG(data URL): 후보 썸네일·차종 계보 사진. 본 무대의 차·회전·크기를 잠시 바꿨다가 같은 틱 안에 되돌린다.
       yaw: 무대 회전(기본 앞 3/4, 0=옆, −π/2=정면, π/2=뒷면). fit: 보이는 폭(m)을 고정해 여러 차의 실제 크기를 비교할 때 */
-  renderThumb(look: CarLook, w: number, h: number, yaw = -.65, fit?: number): string {
+  renderThumb(look: CarLook, w: number, h: number, yaw = -.65, fit?: number, top = false): string {
     const { R, table, carG, blob } = this, M = createCarMaterials(look.color); applyFinish(M, look); const car = buildCar(look, M), c = chassisOf(look);
     const { contact } = this, old = { pr: R.getPixelRatio(), size: R.getSize(new THREE.Vector2()), yaw: table.rotation.y, vis: blob.visible, sc: blob.scale.clone(), cv: contact.visible, cs: contact.scale.clone() };
     const show0 = this.show; this.showcase(!!look.show); // 5.9.0 사진도 그 차의 전시대로
@@ -251,6 +265,7 @@ export class Stage {
     const ext = fit ?? Math.max(2.6, Math.abs(Math.cos(yaw)) * c.L + Math.abs(Math.sin(yaw)) * c.W);
     const cam = new THREE.PerspectiveCamera(28, w / h, .1, 100), d = Math.max(ext * 1.4, ext * 2 * h / w) + Math.abs(Math.sin(yaw)) * (c.L - c.W) / 2; // 정면·뒷면이면 가까운 끝까지의 거리를 더한다
     const ly = .62 - .2 * Math.abs(Math.sin(yaw)); cam.position.set(0, d * .22 + ly - .12, d); cam.lookAt(0, ly, 0); // 정면·뒷면은 범퍼까지 보이게 조금 낮춰 본다
+    if (top) { cam.position.set(0, d * 1.3, d * .62); cam.lookAt(0, .2, 0); } // 6.0.0 사진 모드 '위'
     let url = '';
     try {
       R.setPixelRatio(1); R.setSize(w, h, false);
