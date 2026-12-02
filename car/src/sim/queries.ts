@@ -5,7 +5,7 @@ import { avgGrade, finalStats, grade, grades, lifeFactor, payOf, standard, unitC
 import { equipOf, optPerCar, optWeights, stdOf } from './equip';
 import { withRequired, devScale, designWeek, devCostPerWeek, faceliftWeekByStaff, faceliftWeekCost, fullChangeCostMult, testCut, weeklyDevCost } from './dev';
 import { allGens, linesUsed, rehireFee, sellingGens } from './game';
-import { factoryBuildMonths, factoryUpkeep, hqUpkeep, capacityOf, conditionMult, costMultOf, factoryExpandError, hqUpgradeError, isDevRole, isResting, isTraining, linesOf, staffCap, staffCount, staffTrainCost, trainCap, trainError, trainingsThisYear, trainWeeksOf, upkeepOf } from './company';
+import { factoryBuildMonths, factoryUpkeep, futureCapAdd, hqUpkeep, capacityOf, conditionMult, costMultOf, factoryExpandError, hqUpgradeError, isDevRole, isResting, isTraining, linesOf, staffCap, staffCount, staffTrainCost, trainCap, trainError, trainingsThisYear, trainWeeksOf, upkeepOf } from './company';
 import { carriedEquity, compareToPrev, faceliftEligibility, faceliftRefresh, fullChangeEligibility, launchAvgGrade, nameplateById, latestGen, rebuyPerMonth, type Eligibility } from './lifecycle';
 export { basePriceOf, carBasePrice, genBasePrice, optionValue } from './market';
 import { REGION, carBasePrice, genBasePrice, awarenessStart, awarenessTarget, currentEdition, monthlyDemand, toSaleCar, lifeAge } from './market';
@@ -278,7 +278,7 @@ export interface FactoryCar { generationId: number; name: string; demand: number
 export function factoryInfo(s: CarState): {
   current: FactoryLevelInfo; next: FactoryLevelInfo | null; canExpand: boolean; reason: string | null;
   building: { level: number; monthsLeft: number } | null; linesUsed: number; upkeepTotal: number;
-  cars: FactoryCar[]; demand: number; produced: number; ratio: number;
+  cars: FactoryCar[]; demand: number; produced: number; ratio: number; capacity: number; futureCap: number;
 } {
   const reason = factoryExpandError(s), cap = capacityOf(s), b = s.factory.build;
   const cars = sellingGens(s).map((g): FactoryCar => {
@@ -289,7 +289,7 @@ export function factoryInfo(s: CarState): {
   return {
     current: factoryLevelInfo(s, s.factory.level), next: s.factory.level < config.factory.levels.length ? factoryLevelInfo(s, s.factory.level + 1) : null,
     canExpand: reason === null, reason, building: b ? { level: b.level, monthsLeft: b.doneMonth - monthOf(s.week) } : null,
-    linesUsed: linesUsed(s), upkeepTotal: upkeepOf(s), cars, demand, produced, ratio: demand / cap,
+    linesUsed: linesUsed(s), upkeepTotal: upkeepOf(s), cars, demand, produced, ratio: demand / cap, capacity: cap, futureCap: futureCapAdd(s), // 5.8.1
   };
 }
 

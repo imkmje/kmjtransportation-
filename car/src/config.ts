@@ -578,12 +578,15 @@ export const config = {
     // 연식 변경: 노후 months개월을 되돌린다(세대당 max번, 되돌린 뒤 나이가 minAge개월 이상일 때), 비용 = 차급 기준가 × cost. 위임: 기함에 특별판(간격이 되면), 세대 나이가 주기의 at[0]·at[1]이면 연식 변경
     special: { gap: 12, share: 0.04, min: 30, step: 10, price: 1.6, cost: 1.15, months: 3, her: 1 },
     year: { months: 6, max: 2, cost: 20, at: [0.5, 0.75], minAge: 12 },
+    // 5.8.1 규모 원가(많이 파는 길의 이득): 공유 범위 넓게·격이 tierMax(고급) 이하인 브랜드는 국내 판매 ÷ 모델 차급 규모(많이 풀기와 같은 점유)가 from을 넘는 만큼 대당 원가가 줄어 from + span에서 cut
+    scale: { tierMax: 1, from: 0.1, span: 0.15, cut: 0.08 },
   },
   // 5.8.0 미래 기술 대형 과제(sim/future.ts, 설계서 10.5). 금액 만원. 실패 없음: 단계마다 '진척 금액'(cost)을 채우면 끝난다.
   // 한 달 투자 = 과제의 전력 연 투자(full) × 단계 몫(share) ÷ 12, 진척 = 낸 돈 × 속도(1 + 연구소 + 직속 전담팀 + 모터스포츠 우승 + 배터리 공장(전고체만)). 공동 개발은 낸 돈의 1 ÷ costShare배가 진척(비용을 나눈다), 그 단계는 독점 가산 없음.
   // 현금 보호: 이번 달 낼 돈이 (결산 뒤 현금 − 운영비 reserveMonths개월 치)를 넘으면 가장 비싼 과제부터 단계를 한 칸씩 낮추고(뉴스), 낮음으로도 넘으면 남는 만큼만 낸다(진척은 그만큼, 사라지지 않는다).
   // 이득(끝낸 단계마다, 상한이 있어 끝없이 불지 않는다): 대상 차 수요 + demand(국내·자회사), 출시 평론 + critic, 대상 동력 원가 가산 × (1 − ptCut), 평판 + rep. 경쟁사보다 먼저 끝낸 단계는 경쟁사가 따라올 때(rival년 ± 시드 1년)까지 수요 + first.demand, 끝낼 때 평판 + rep × first.rep
   // 경쟁사의 단계 완료는 표시와 독점 기간 계산에만 쓴다(경쟁 차 세기는 그대로)
+  // 5.8.1 cap: 끝낸 단계의 본사 공장 생산 한도 가산(자율 주행 3·4단계 = 공장 자동화, 전고체 3단계 = 대량 양산). 후반 본사는 생산 한도에 막혀 수요 가산이 판매 대수로 나타나지 않았다
   future: {
     on: true,
     levels: ['낮음', '보통', '높음', '전력'], share: [0.4, 0.6, 0.8, 1],
@@ -600,24 +603,24 @@ export const config = {
       { id: 'auto', name: '자율 주행', open: { year: 2015, hq: 5, tech: 'el_adas' }, full: 260000000,
         target: { options: ['adas', 'autonomy2', 'autonomy3', 'autonomy4'] as string[], powertrains: [] as string[], bodies: [] as string[] }, targetName: '주행 보조·자율주행 장비를 넣은 차',
         stages: [
-          { name: '운전 보조 고도화', cost: 200000000, demand: 0.02, critic: 0.2, ptCut: 0, rep: 5, rival: 2020 },
-          { name: '고속도로 자율 주행', cost: 330000000, demand: 0.03, critic: 0.3, ptCut: 0, rep: 8, rival: 2027 },
-          { name: '도심 자율 주행', cost: 500000000, demand: 0.04, critic: 0.3, ptCut: 0, rep: 12, rival: 2035 },
-          { name: '완전 자율 주행', cost: 620000000, demand: 0.05, critic: 0.4, ptCut: 0, rep: 20, rival: 2045 },
+          { name: '운전 보조 고도화', cost: 200000000, demand: 0.02, critic: 0.2, ptCut: 0, rep: 5, rival: 2020, cap: 0 },
+          { name: '고속도로 자율 주행', cost: 330000000, demand: 0.03, critic: 0.3, ptCut: 0, rep: 8, rival: 2027, cap: 0 },
+          { name: '도심 자율 주행', cost: 500000000, demand: 0.04, critic: 0.3, ptCut: 0, rep: 12, rival: 2035, cap: 0.08 },
+          { name: '완전 자율 주행', cost: 620000000, demand: 0.05, critic: 0.4, ptCut: 0, rep: 20, rival: 2045, cap: 0.1 },
         ] },
       { id: 'solid', name: '전고체 배터리', open: { year: 2020, hq: 5, tech: 'ec_battery2' }, full: 230000000,
         target: { options: [] as string[], powertrains: ['ev'] as string[], bodies: [] as string[] }, targetName: '전기차',
         stages: [
-          { name: '셀 신뢰성 확보', cost: 330000000, demand: 0.02, critic: 0.2, ptCut: 0.03, rep: 5, rival: 2026 },
-          { name: '시범 생산 라인', cost: 430000000, demand: 0.03, critic: 0.2, ptCut: 0.05, rep: 8, rival: 2031 },
-          { name: '대량 양산 공정', cost: 560000000, demand: 0.04, critic: 0.3, ptCut: 0.07, rep: 15, rival: 2037 },
+          { name: '셀 신뢰성 확보', cost: 330000000, demand: 0.02, critic: 0.2, ptCut: 0.03, rep: 5, rival: 2026, cap: 0 },
+          { name: '시범 생산 라인', cost: 430000000, demand: 0.03, critic: 0.2, ptCut: 0.05, rep: 8, rival: 2031, cap: 0 },
+          { name: '대량 양산 공정', cost: 560000000, demand: 0.04, critic: 0.3, ptCut: 0.07, rep: 15, rival: 2037, cap: 0.1 },
         ] },
       { id: 'h2', name: '수소 연료 전지', open: { year: 2005, hq: 5, tech: 'ec_hybrid2' }, full: 150000000,
         target: { options: [] as string[], powertrains: ['ev', 'hybrid'] as string[], bodies: ['suvL', 'pickup', 'minivan', 'sedanL'] as string[] }, targetName: '대형 세단·대형 SUV·미니밴·픽업의 하이브리드·전기차',
         stages: [
-          { name: '연료 전지 스택', cost: 200000000, demand: 0.03, critic: 0.2, ptCut: 0.01, rep: 4, rival: 2010 },
-          { name: '수소 저장·충전', cost: 260000000, demand: 0.04, critic: 0.2, ptCut: 0.01, rep: 6, rival: 2016 },
-          { name: '연료 전지 전기차', cost: 360000000, demand: 0.05, critic: 0.3, ptCut: 0.02, rep: 12, rival: 2025 },
+          { name: '연료 전지 스택', cost: 200000000, demand: 0.03, critic: 0.2, ptCut: 0.01, rep: 4, rival: 2010, cap: 0 },
+          { name: '수소 저장·충전', cost: 260000000, demand: 0.04, critic: 0.2, ptCut: 0.01, rep: 6, rival: 2016, cap: 0 },
+          { name: '연료 전지 전기차', cost: 360000000, demand: 0.05, critic: 0.3, ptCut: 0.02, rep: 12, rival: 2025, cap: 0 },
         ] },
     ],
   },

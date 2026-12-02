@@ -3403,6 +3403,30 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await fctx.close();
 }
 
+// ---- 5.8.1 다듬기: 현금 보호로 낮춘 미래 기술 단계가 돌아온다(화면 표시), 마케팅 비용 문구, 권역 순위의 자회사 줄 ----
+{ const zctx = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+  const zp = await zctx.newPage(); zp.on('pageerror', (e) => errors.push(String(e))); zp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const ZG = (fn, a) => zp.evaluate(fn, a);
+  await zp.goto(URL0); await zp.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([zp.waitForEvent('filechooser'), zp.click('[data-act="import"]')]); await ch.setFiles('car/tests/fixtures/save-v16.json'); }
+  await zp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await ZG(() => { const c = window.__car, g = c.game, s = g.state; c.setSpeed(0); s.events.pending.length = 0; s.hqLevel = 5; g.command({ type: 'setFuture', project: 'h2', level: 3 }); s.cash = 2e6 - (s.ledger.at(-1)?.profit ?? 0); c.tick(4); s.events.pending.length = 0; c.goCo('research'); });
+  await zp.waitForSelector('#panel .r-fut');
+  if (!(await zp.locator('#panel .fut-sheet').count())) await zp.locator('#panel [data-act="futSel"][data-v="h2"]').tap();
+  check('5.8.1 현금 보호로 낮춘 과제: 고른 단계(전력) 표시', (await zp.locator('#panel .fut-sheet .fut-cut').innerText()).includes('고른 단계: 전력') && (await zp.locator('#panel .r-fut .fut-it[aria-pressed="true"]').innerText()).includes('현금 보호로 낮춤'));
+  await ZG(() => { const c = window.__car, s = c.game.state; s.cash = 5e9; c.tick(4); s.events.pending.length = 0; c.render(); });
+  check('5.8.1 현금이 회복되면 전력으로 돌아간다', (await ZG(() => window.__car.game.state.future.p.h2.lv)) === 3 && (await zp.locator('#panel .fut-sheet .fut-cut').count()) === 0);
+  const pid = await ZG(() => window.__car.game.state.subs.find((x) => x.lux).id);
+  await ZG(() => window.__car.goCo('sub')); await zp.locator(`#panel [data-act="subSel"][data-id="${pid}"]`).tap(); await zp.waitForSelector('#panel .lux-tabs');
+  await zp.locator('#panel .lux-tabs [data-v="org"]').tap(); await zp.waitForSelector('#panel .lux-mkt');
+  const mk = await zp.locator('#panel .lux-mseg').first().innerText();
+  check('5.8.1 마케팅 단계 비용이 단계마다 다르게(0.05%·0.14%·0.3%)', mk.includes('0.05%') && mk.includes('0.14%') && mk.includes('0.3%'), mk.replace(/\s+/g, ' '));
+  await ZG(() => { const s = window.__car.game.state; if (!s.world?.regions.length) window.__car.game.command({ type: 'openRegion', region: 'em' }); window.__car.goCo('world'); });
+  await zp.waitForTimeout(300);
+  check('5.8.1 권역 순위의 자회사 줄이 한 줄(표지 글자 잘림 없음)', await ZG(() => [...document.querySelectorAll('#panel .w-rank .w-n')].every((e) => e.getBoundingClientRect().height < 30) && [...document.querySelectorAll('#panel .w-rank .sub-mark')].every((e) => e.scrollWidth <= e.clientWidth + 1)));
+  await zctx.close();
+}
+
 check('콘솔 오류 0건', errors.length === 0, errors.slice(0, 3).join(' | '));
 console.log(fails.length ? `FAIL ${fails.length}건 / ${checks}항목: ${fails.join(' / ')}` : `ALL PASS ${checks}항목`); // 실패한 항목 이름을 로그 끝에
 await done(fails.length ? 1 : 0);
