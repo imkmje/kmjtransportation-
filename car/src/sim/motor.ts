@@ -8,6 +8,7 @@ import { genCostMult, variantById } from './derive';
 import { eliteBusy, eliteMembers, specialEliteBusy } from './elite';
 import { addNews } from './events';
 import { addReport, delegationOn, monthlyFixed } from './execs';
+import { archLimited } from './archive';
 import { josa } from './josa';
 import { currentEdition, genBasePrice } from './market';
 import { ptCostAdd } from './research';
@@ -270,6 +271,8 @@ function limitedOffer(s: CarState, ev: GameEvent[], x: Series, e: MotorEntry): v
 export function applyLimited(s: CarState, pc: PendingChoice): number {
   const x = pc.ms; if (!x) return 0;
   motorState(s).limited.push({ name: x.name, series: x.series, year: yearOf(s.week), units: x.units, left: x.units, price: x.price, per: Math.ceil(x.units / M.limited.months), rev: 0 });
+  const g = gensOf(s).find((y) => y.id === x.gen); // 6.0.1 판매가 끝나도 박물관에 남긴다
+  if (g) archLimited(s, { k: 'motor', nm: x.name, m: monthOf(s.week), u: x.units, base: npOf(s, g).name, mk: s.companyName, bd: g.body, gid: g.id });
   return x.rep;
 }
 /** 자동 승인 '규칙대로'·위임의 답: 다 팔았을 때 남는 돈이 있으면 낸다 */

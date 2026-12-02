@@ -1,22 +1,26 @@
 // 6.0.0 차 박물관과 회사 연대기(설계서 9.13): 이미 있는 기록(차종·세대, 자회사 모델, 특별한 차, 모터스포츠, 명령 기록, 연 기록, 뉴스)을 읽기만 한다.
-// 상태를 바꾸지 않으므로 저장 형식·균형은 그대로이고, 옛 저장도 남은 기록만큼 그대로 보인다.
+// 상태를 바꾸지 않으므로 균형은 그대로이고, 옛 저장도 남은 기록만큼 그대로 보인다. 6.0.1: 지워지던 것은 짧은 기록(s.archive, archive.ts)으로 남긴다.
 import { config } from '../config';
 import { bodyById, ERA_EVENTS, regionById } from '../data';
 import { eraTimeline } from './events';
 import { allGens } from './game';
+import { genSold } from './archive';
 import { josa } from './josa';
+import { tierName } from './lux';
+import { themeOf } from './special';
 import { subModelView } from './subs';
 import { monthOf, yearOfMonth } from './time';
-import type { CarState, Generation } from './types';
+import type { ArchLook, CarState, Generation } from './types';
 
 const MPY = config.time.monthsPerYear, WPM = config.time.weeksPerMonth;
 export type MuseumGroup = 'hq' | 'brand' | 'special';
 /** 박물관의 차 한 대. from·to: 출시·단종 연도(to null = 판매 중), months: 판 개월(모르면 null), sold: 누적 판매(기록이 없으면 null), best: 한 달 최고 판매와 그 달 */
 export interface Exhibit {
-  key: string; group: MuseumGroup; kind: 'gen' | 'sub' | 'concept' | 'halo';
+  key: string; group: MuseumGroup; kind: 'gen' | 'sub' | 'concept' | 'halo' | 'limited';
   name: string; label: string; maker: string; body: string; bodyName: string; status: string;
   from: number; to: number | null; months: number | null; sold: number | null; review: number | null; awards: string[]; best: { v: number; m: number } | null; quote: string | null; tags: string[];
   genId?: number; nameplateId?: number; subId?: number; specialId?: number;
+  look?: ArchLook; baseGenId?: number; // 6.0.1 기록으로 남은 차의 모습(자회사 지난 세대·특별판), 우승 기념 한정판의 바탕 세대
 }
 export interface MuseumRecord { key: string; label: string; exhibit: string; value: string }
 
@@ -35,22 +39,26 @@ function genExhibit(s: CarState, g: Generation): Exhibit {
     from, to, months: g.sales.length, sold: g.totalSold, review: g.reviewAvg, awards: [...(g.awards ?? [])], best, quote: g.editions[0]?.headline ?? crit?.text ?? null, tags, genId: g.id, nameplateId: np.id };
 }
 
-/** 지금까지 만든 모든 차(연대순). 자회사 모델은 지금 세대만 기록이 남아 있고, 콘셉트카·초고급차는 공개·완성한 것만 */
+/** 지금까지 만든 모든 차(연대순). 콘셉트카·초고급차는 공개·완성한 것만. 6.0.1부터 자회사 모델의 지난 세대와 한정판·특별판도(그 전 저장은 기록이 없다) */
 export function museumItems(s: CarState): Exhibit[] {
   const m = monthOf(s.week), out: Exhibit[] = allGens(s).filter((g) => g.editions.length).map((g) => genExhibit(s, g));
   for (const sub of [...(s.subs ?? [])].sort((a, b) => a.id - b.id)) for (const md of sub.models) {
     const v = subModelView(s, sub, md);
     out.push({ key: `s${sub.id}:${md.body}`, group: 'brand', kind: 'sub', name: md.name, label: `${v.number}세대`, maker: sub.name, body: md.body, bodyName: v.bodyName, status: '판매 중',
-      from: v.year, to: null, months: Math.max(0, m - md.start), sold: null, review: v.critic, awards: [...(md.awards ?? [])], best: null, quote: null, tags: v.how === 'badge' && v.fromName ? [`본사 「${v.fromName}」 바탕`] : [], subId: sub.id });
+      from: v.year, to: null, months: Math.max(0, m - md.start), sold: genSold(s, sub, md), review: v.critic, awards: (md.awards ?? []).filter((a) => Number(a.slice(0, 4)) >= v.year), best: null, quote: null, tags: v.how === 'badge' && v.fromName ? [`본사 「${v.fromName}」 바탕`] : [], subId: sub.id });
   }
+  for (const a of s.archive?.gens ?? []) out.push({ key: `a${a.sid}:${a.bd}:${a.f}`, group: 'brand', kind: 'sub', name: a.nm, label: `${a.no}세대`, maker: a.mk, body: a.bd, bodyName: bodyById(a.bd).name, status: STATUS.discontinued,
+    from: yearOfMonth(a.f), to: yearOfMonth(a.t), months: Math.max(0, a.t - a.f), sold: a.sold, review: a.cr, awards: [...(a.aw ?? [])], best: null, quote: null, tags: [], look: a.lk });
+  (s.archive?.ltd ?? []).forEach((l, i) => out.push({ key: `l${i}`, group: 'special', kind: 'limited', name: l.nm, label: l.k === 'motor' ? '우승 기념 한정판' : '고급 브랜드 특별판', maker: l.mk, body: l.bd, bodyName: bodyById(l.bd).name, status: '한정 판매',
+    from: yearOfMonth(l.m), to: yearOfMonth(l.m), months: null, sold: l.u, review: null, awards: [], best: null, quote: null, tags: [`「${l.base}」 바탕`], ...(l.lk ? { look: l.lk } : {}), ...(l.gid !== undefined ? { baseGenId: l.gid } : {}) }));
   for (const c of s.special?.cars ?? []) {
     if (c.status === 'build') continue;
     const halo = c.kind === 'halo', y = yearOfMonth(c.done);
     out.push({ key: `x${c.id}`, group: 'special', kind: c.kind, name: c.name, label: halo ? '한정판 초고급차' : '콘셉트카', maker: c.brandName, body: c.body, bodyName: bodyById(c.body).name,
       status: halo ? (c.status === 'onSale' ? '인도 중' : '인도 끝') : '모터쇼 공개', from: y, to: halo && c.status === 'onSale' ? null : y, months: null, sold: halo ? c.sold ?? 0 : null, review: c.review ?? null, awards: [], best: null, quote: null,
-      tags: [c.elite ? '직속 전담팀' : ''].filter(Boolean), specialId: c.id });
+      tags: [halo ? `${(c.units ?? 0).toLocaleString('ko-KR')}대 한정` : `${themeOf(c.theme).name} · ${config.special.concept.steps[c.step]}`, c.brand !== null ? `「${c.brandName}」 이름` : '', c.elite ? '직속 전담팀' : ''].filter(Boolean), specialId: c.id }); // 6.0.1 주제·예산, 한정 대수
   }
-  const order = { gen: 0, sub: 1, halo: 2, concept: 3 };
+  const order = { gen: 0, sub: 1, halo: 2, limited: 3, concept: 4 };
   return out.sort((a, b) => a.from - b.from || order[a.kind] - order[b.kind] || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
@@ -80,6 +88,7 @@ export interface ChronYear { year: number; top: ChronItem[]; more: ChronItem[] }
 
 export function chronicle(s: CarState): ChronItem[] {
   const now = monthOf(s.week), out: ChronItem[] = [], add = (m: number, w: 1 | 2 | 3, kind: string, text: string) => { if (m <= now) out.push({ m, w, kind, text }); };
+  const since = s.archive ? s.archive.since ?? -Infinity : Infinity; // 6.0.1 기록이 남기 시작한 달(새 판은 처음부터, 기록이 아직 없는 판은 뉴스로)
   const start = ((s.start?.year ?? config.time.startYear) - config.time.startYear) * MPY, cmds = s.history.map((h) => ({ m: Math.floor(h.week / WPM), c: h.cmd }));
   add(start, 3, 'found', `${s.companyName} 창립`);
   // 차: 첫 차, 새 이름, 세대교체, 명차·수작
@@ -113,10 +122,15 @@ export function chronicle(s: CarState): ChronItem[] {
     for (const x of cmds) {
       if (x.c.type === 'foundSubsidiary') { const kind = x.c.kind, now1 = subs.find((y) => y.founded === x.m && y.kind === kind && !y.from); add(x.m, 3, 'sub', `자회사 「${now1?.name ?? (x.c.name?.trim() || config.subs.kinds[kind].name)}」 설립(${config.subs.kinds[kind].name})`); }
       else if (x.c.type === 'acquireRival') { const id = x.c.rivalId; add(x.m, 3, 'sub', `경쟁사 「${s.rivals.find((r) => r.id === id)?.name ?? id}」 인수`); }
-      else if (x.c.type === 'sellSubsidiary') { const nm = newsAt(s, x.m, /자회사 「(.+?)」.*매각했습니다/); add(x.m, 2, 'sub', nm ? `자회사 「${nm}」 매각` : '자회사 매각'); }
+      else if (x.c.type === 'sellSubsidiary' && x.m < since) { const nm = newsAt(s, x.m, /자회사 「(.+?)」.*매각했습니다/); add(x.m, 2, 'sub', nm ? `자회사 「${nm}」 매각` : '자회사 매각'); } // 6.0.1 전 판: 뉴스에 남은 만큼
     }
     for (const x of subs) if (x.listedMonth !== undefined) add(x.listedMonth, 3, 'ipo', `「${x.name}」 상장`); }
-  for (const n of s.events.news) { const r = /^「(.+?)」의 브랜드 격이 (.+?)(?:으로|로) 올랐습니다/.exec(n.text); if (r) add(Math.floor(n.week / WPM), 3, 'lux', `「${r[1]}」 브랜드 격이 ${r[2]}${josa(r[2], '으로/로')} 오름`); } // 뉴스가 남아 있는 만큼(최근 config.events.newsMax건)
+  for (const n of s.events.news) { const r = /^「(.+?)」의 브랜드 격이 (.+?)(?:으로|로) 올랐습니다/.exec(n.text), nm = Math.floor(n.week / WPM); if (r && nm < since) add(nm, 3, 'lux', `「${r[1]}」 브랜드 격이 ${r[2]}${josa(r[2], '으로/로')} 오름`); } // 6.0.1 전 판: 뉴스가 남아 있는 만큼(최근 config.events.newsMax건)
+  for (const l of s.archive?.log ?? []) { // 6.0.1 지워지지 않는 기록
+    if (l.k === 'sell') add(l.m, 2, 'sub', `자회사 「${l.nm}」 매각`);
+    else { const tn = tierName(l.t ?? 0); add(l.m, l.up ? 3 : 2, 'lux', `「${l.nm}」 브랜드 격이 ${tn}${josa(tn, '으로/로')} ${l.up ? '오름' : '내려감'}`); }
+  }
+  for (const l of s.archive?.ltd ?? []) add(l.m, 1, 'limited', l.k === 'motor' ? `우승 기념 한정판 「${l.nm}」 ${l.u.toLocaleString('ko-KR')}대` : `「${l.mk}」 특별판 「${l.nm}」 ${l.u.toLocaleString('ko-KR')}대`);
   // 수상: 본사 차는 세대 기록(지우지 않음), 자회사는 시상식 기록. 한 해 같은 차의 상은 한 줄로
   { const aw = new Map<string, { y: number; car: string; names: string[] }>(), put = (y: number, car: string, name: string) => { const k = `${y}|${car}`; const a = aw.get(k) ?? { y, car, names: [] }; a.names.push(name); aw.set(k, a); };
     for (const g of gens) for (const a of g.awards ?? []) { const r = /^(\d+)년 (.+)$/.exec(a); if (r) put(Number(r[1]), `「${dupName(npOf(g))}」`, r[2]); }
@@ -155,3 +169,6 @@ function newsAt(s: CarState, m: number, re: RegExp): string | null {
   for (const n of s.events.news) if (Math.floor(n.week / WPM) === m) { const r = re.exec(n.text); if (r) return r[1]; }
   return null;
 }
+
+/** 6.0.1 전에 저장한 판을 이어 하는가(그 전의 자회사 지난 세대·한정판·격 변화 기록이 없다) */
+export const archiveFrom = (s: CarState): number | null => s.archive?.since ?? null;

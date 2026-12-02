@@ -479,7 +479,7 @@ import { josa as josaQ } from './josa';
 const STAT_KO: Record<string, string> = { P: '성능', E: '연비', U: '실용', D: '디자인', Q: '품질' };
 export { hallOfFame, type HallOfFame, type HallCar, type HallRow } from './hall';
 export { futureInfo, futureEliteBusy, FUTURE } from './future'; // 5.8.0
-export { museumItems, museumRecords, chronicle, chronicleYears, type Exhibit, type MuseumGroup, type MuseumRecord, type ChronItem, type ChronYear } from './museum'; // 6.0.0
+export { museumItems, museumRecords, chronicle, chronicleYears, archiveFrom, type Exhibit, type MuseumGroup, type MuseumRecord, type ChronItem, type ChronYear } from './museum'; // 6.0.0
 export { specialInfo, conceptFx, haloPlan, conceptError, haloError, haloOpenError } from './special'; // 5.9.0
 export { motorInfo, motorEliteBusy, forecast as motorForecast, seriesError as motorSeriesError, SERIES as MOTOR_SERIES, rewardShare as motorRewardShare, teamName as motorTeamName } from './motor'; // 5.6.0
 

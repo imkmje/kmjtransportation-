@@ -49,7 +49,8 @@ export function createCarMaterials(color: string): CarMaterials {
 /** 5.9.0 특별한 차 마감: 콘셉트카는 진주빛(무지개 간섭) 도장과 따뜻한 흰 띠, 초고급차는 금속감이 깊은 도장과 금색 캘리퍼. 일반 차는 처음 값으로 되돌린다 */
 export function applyFinish(M: CarMaterials, look: CarLook): void {
   const c = look.show === 'concept', h = look.show === 'halo';
-  Object.assign(M.paint, { metalness: c ? .55 : h ? .7 : .35, roughness: c ? .14 : h ? .18 : .22, iridescence: c ? 1 : 0, iridescenceIOR: 1.6, sheen: h ? .4 : 0 });
+  Object.assign(M.paint, { metalness: c ? .3 : h ? .7 : .35, roughness: c ? .2 : h ? .18 : .22, iridescence: c ? 1 : 0, iridescenceIOR: c ? 1.9 : 1.6, sheen: c ? 1 : h ? .4 : 0, sheenRoughness: c ? .35 : 1 });
+  M.paint.iridescenceThicknessRange = c ? [480, 900] : [100, 400]; M.paint.sheenColor.set(c ? 0xb8a2ff : 0x000000); // 6.0.1 진주빛: 간섭막을 두껍게(분홍·초록 기운), 연보라 광택. 금속감을 줄여 흰 차와 구별되게
   M.crease.metalness = M.paint.metalness; M.crease.roughness = M.paint.roughness;
   M.accent.color.set(c ? 0xfff2d2 : 0x00b8d4); M.accent.emissive.set(c ? 0xffe2a0 : 0x0092b0); M.accent.emissiveIntensity = c ? 1.6 : .8;
   M.caliper.color.set(h ? 0xc9a24a : 0xb3201c);
