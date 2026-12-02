@@ -200,8 +200,8 @@ describe('5.6.0 결정론·저장', () => {
     const a = run(false); expect(run(false)).toBe(a); expect(run(true)).toBe(a);
   });
   it('형식 13 픽스처(5.5.1로 만든 판)가 14로 올라오고 모터스포츠는 없으며, 이어서 돌려도 쓰지 않으면 생기지 않는다', () => {
-    const r = raw(); expect(r.saveVersion).toBe(13); expect(SAVE_VERSION).toBe(17);
-    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(17); expect(g.state.motor).toBeUndefined();
+    const r = raw(); expect(r.saveVersion).toBe(13); expect(SAVE_VERSION).toBe(18);
+    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(18); expect(g.state.motor).toBeUndefined();
     months(g, 14); expect(g.state.motor).toBeUndefined(); expect(g.state.ledger.every((e) => e.motor === undefined)).toBe(true);
     const back = Game.fromJSON(g.toJSON()); expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(g.toJSON()));
   });

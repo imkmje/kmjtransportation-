@@ -624,4 +624,46 @@ export const config = {
         ] },
     ],
   },
+  // 5.9.0 특별한 차(sim/special.ts, 설계서 9.12). 금액 만원. 실패 없음: 예산이 적으면 효과가 작을 뿐이다. 착수비는 그달 결산에서 나가고, 착수 뒤에도 운영비 reserveMonths개월 치가 남아야 시작할 수 있다.
+  // 콘셉트카·초고급차 비용 = 기준 × 회사 규모 배수(지난 12개월 본사 매출 ÷ scale.ref)^exp, 1~max
+  special: {
+    on: true,
+    reserveMonths: 6,
+    scale: { ref: 500000000, exp: 0.5, max: 3 },
+    // 콘셉트카(팔지 않는 전시용 차): 본사 hq등급부터, 한 번에 한 대. 공개(모터쇼) 때 평판 + rep, demandMonths개월 동안 본사(또는 고른 브랜드) 차 수요 + demand,
+    // 공개 뒤 window개월 안에 같은 차급으로 내는 본사 신차의 출시 평론 + critic(양산 반영), 본사 디자이너 상위 expN명 능력 + exp(성장 한계 안), 브랜드 이름이면 유산 + her
+    concept: {
+      hq: 3, steps: ['작게', '보통', '크게'],
+      cost: [1500000, 4000000, 10000000], months: [6, 9, 14],
+      rep: [4, 8, 15], demand: [0.03, 0.05, 0.08], demandMonths: [12, 18, 24],
+      critic: [0.2, 0.4, 0.6], window: [24, 30, 36], exp: [1, 2, 3], expN: 2, her: [3, 6, 10],
+      // 주제: 효과 배수(평판·수요·양산 반영 평론)와 양산 반영 기간 가산(개월)
+      themes: [
+        { id: 'future', name: '미래 디자인', desc: '양산 반영이 크고 길다', rep: 1, demand: 1, critic: 1.5, window: 12 },
+        { id: 'tech', name: '기술 시연', desc: '평판이 크다. 미래 기술 과제 단계를 하나라도 끝냈으면 모든 효과 +50%', rep: 1.5, demand: 1, critic: 1, window: 0 },
+        { id: 'brand', name: '브랜드 선언', desc: '수요 가산이 크다', rep: 1, demand: 1.5, critic: 1, window: 0 },
+      ],
+      futureBoost: 0.5,
+      auto: { gap: 24, share: 0.03 }, // 위임(기획 임원): 지난 착수에서 gap개월이 지나면 비용이 현금의 share 안인 가장 큰 단계로
+    },
+    // 한정판 초고급차(새로 개발하는 독립 차): 본사 hq등급·평판 minRep부터, 한 번에 한 대. 완성 뒤 sellMonths개월 동안 units대 × 팔리는 몫을 대당 차급 기준가 × price에 판다(대당 원가 = 값 × unitCost)
+    // 팔리는 몫 = min(1, sell.base + (평론 − 8) × sell.per). 직속 전담팀이 맡으면 평론 + eliteCritic × min(1, 팀원 ÷ eliteFull), 평판 × (1 + eliteRep), 그동안 전담팀은 차를 개발하지 못한다
+    halo: {
+      hq: 5, minRep: 300, bodies: ['sports', 'coupe', 'sedanL', 'suvL'] as string[], steps: ['소량', '한정', '대규모 한정'],
+      cost: [15000000, 30000000, 60000000], months: [18, 24, 30], units: [60, 150, 300], price: 40, unitCost: 0.35, sellMonths: 12,
+      critic: [8.0, 8.5, 9.0], eliteCritic: 1, eliteFull: 4, sell: { base: 0.9, per: 0.1 },
+      rep: [25, 45, 70], eliteRep: 0.25, demand: [0.02, 0.03, 0.04], demandMonths: 36,
+      // 고급 브랜드 이름으로 내면: 유산 + her, 브랜드 격 목표 점수 + pts(ptsMonths개월), 브랜드 모델 수요 + vol(demandMonths개월), 본사 평판은 hqRep몫
+      brand: { her: [20, 35, 55], pts: [4, 6, 8], ptsMonths: 60, vol: [0.03, 0.05, 0.08], hqRep: 0.3 },
+    },
+    demandCap: 0.1, // 본사 차 하나가 받는 콘셉트카·초고급차 수요 가산 합 상한(브랜드도 같다)
+    // 맞춤 제작 부서(본사 소속, 1~3등급): 고급 브랜드(없으면 본사의 hqBodies 차) 구매자 중 rate + 격 × tier.rate가 맞춤 주문을 하고 값의 prem + 격 × tier.prem을 더 낸다(재료·공임을 빼고 margin이 남는다)
+    // 특별 주문: 부서가 있으면 달마다 chance 확률(시드 해시)로 단 한 대 제작 의뢰. 받으면 차급 기준가 × gain이 그달 결산에 들어오고 유산 + her(브랜드가 없으면 본사 평판 + rep)
+    shop: {
+      hq: 4,
+      levels: [{ cost: 10000000, months: 12, upkeep: 100000, rate: 0.04, prem: 0.15 }, { cost: 30000000, months: 18, upkeep: 250000, rate: 0.07, prem: 0.25 }, { cost: 80000000, months: 24, upkeep: 500000, rate: 0.1, prem: 0.35 }],
+      tier: { rate: 0.02, prem: 0.05 }, margin: 0.3, hqBodies: ['sedanL', 'suvL', 'sports', 'coupe'] as string[],
+      order: { chance: [0.04, 0.06, 0.09], gain: [150, 250, 400], her: [4, 6, 8], rep: [3, 4, 6] },
+    },
+  },
 };

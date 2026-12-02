@@ -3,7 +3,7 @@
 // 과제를 쓰지 않은 판(s.future 없음)은 아무것도 바뀌지 않는다. 경쟁사의 단계 완료(시드 해시)는 표시와 독점 기간 계산에만 쓴다. 수치는 config.future
 import { config } from '../config';
 import { techById } from '../data';
-import { eliteBusy, eliteMembers } from './elite';
+import { eliteBusy, eliteMembers, specialEliteBusy } from './elite';
 import { addNews } from './events';
 import { addReport, delegationOn, monthlyFixed } from './execs';
 import { josa } from './josa';
@@ -123,6 +123,7 @@ export function futureCommand(s: CarState, cmd: { type: string; project?: string
       if (!eliteMembers(s).length) return fail('직속 전담팀원이 없습니다.');
       if (eliteBusy(s)) return fail('직속 전담팀이 차를 개발 중입니다. 개발이 끝난 뒤 배치할 수 있습니다.');
       if (motorEliteBusy(s)) return fail('직속 전담팀이 올해 모터스포츠에 배치되어 있습니다.');
+      if (specialEliteBusy(s)) return fail('직속 전담팀이 초고급차를 개발 중입니다.'); // 5.9.0
       projOf(s, d.id); st.elite = d.id;
       return OK;
     }
@@ -249,7 +250,7 @@ export function futureInfo(s: CarState) {
   return {
     on: F.on, delegated: futureDelegated(s), delegateKey: 'autoFuture', levels: F.levels, projects, spent: f?.spent ?? 0, labSpent: f?.labSpent ?? 0,
     lab: f?.lab ?? 0, labBuild: f?.labBuild ?? null, labLevels: F.lab.levels, labWhy: labError(s), labHq: F.lab.hq,
-    elite: f?.elite ?? null, eliteN: eliteMembers(s).length, eliteBusy: eliteBusy(s) || motorEliteBusy(s), alliances: s.rivalry?.alliances.length ?? 0,
+    elite: f?.elite ?? null, eliteN: eliteMembers(s).length, eliteBusy: eliteBusy(s) || motorEliteBusy(s) || specialEliteBusy(s), alliances: s.rivalry?.alliances.length ?? 0,
     annual: projects.reduce((a, p) => a + (p.lv !== null && !p.fin && p.open ? annualOf(futureById(p.id)!, p.lv, p.joint) : 0), 0) + (f?.lab && projects.some((p) => p.lv !== null && !p.fin) ? F.lab.levels[f.lab - 1].upkeep * MPY : 0),
     autoShare: F.autoShare, reserveMonths: F.reserveMonths, fullAuto: fullAutonomy(s),
   };

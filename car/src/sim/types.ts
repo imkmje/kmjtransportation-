@@ -68,10 +68,11 @@ export type ChoiceEffect =
   | { type: 'warFollow' } // 3.5.0 가격 전쟁: 그 기간 그 차급 내 차 가격을 따라 내린다(PendingChoice.rv)
   | { type: 'retain' } // 3.5.0 이직 제안: 연봉을 올려 붙잡는다(PendingChoice.rv)
   | { type: 'tradeLobby' } // 5.5.0 무역 협정 로비: 비용(PendingChoice.tr.cost)을 내고 협정을 앞당긴다
-  | { type: 'motorLimited' }; // 5.6.0 우승 기념 한정판: 비용(PendingChoice.ms.cost)을 내고 한정판을 낸다
+  | { type: 'motorLimited' } // 5.6.0 우승 기념 한정판: 비용(PendingChoice.ms.cost)을 내고 한정판을 낸다
+  | { type: 'specialOrder' }; // 5.9.0 맞춤 제작 특별 주문을 받는다(PendingChoice.so, 돈은 그달 결산에 들어온다)
 export interface RandomEventDef {
   id: string; name: string; text: string; // text의 {car}는 대상 차 이름
-  needs: 'none' | 'carOnSale' | 'defectCar' | 'staffRoom' | 'rivalCell' | 'rivalry' | 'world' | 'motorsport'; // motorsport(5.6.0): 우승이 직접 띄우는 결정(추첨에서 빠진다) // world(5.5.0): 무역 사건이 직접 띄우는 결정(추첨에서 빠진다) // rivalry(3.5.0): 경쟁 2부가 직접 띄우는 결정 창(무작위 사건 추첨에서 빠진다)
+  needs: 'none' | 'carOnSale' | 'defectCar' | 'staffRoom' | 'rivalCell' | 'rivalry' | 'world' | 'motorsport' | 'special'; // special(5.9.0): 맞춤 제작 부서가 직접 띄우는 결정(추첨에서 빠진다) // motorsport(5.6.0): 우승이 직접 띄우는 결정(추첨에서 빠진다) // world(5.5.0): 무역 사건이 직접 띄우는 결정(추첨에서 빠진다) // rivalry(3.5.0): 경쟁 2부가 직접 띄우는 결정 창(무작위 사건 추첨에서 빠진다)
   choices: { label: string; result: string; effects: ChoiceEffect[] }[];
   defaultChoice: number;
   onFire?: { type: 'rivalHit'; add: number; months: number } | { type: 'fxRoll'; good: number; bad: number; goodShare: number }; // 사건이 뜰 때 바로 생기는 일
@@ -229,6 +230,7 @@ export interface LedgerEntry {
   world?: Record<string, LedgerWorld>; tariff?: number; ship?: number; worldUpkeep?: number; worldInv?: number; // 4.0.0 권역별 몫(revenue·cogs에 들어 있음), 관세·운송비·판매 법인 유지비(profit에서 뺌), 진출비·법인 투자(oneOff에 들어 있음). 해외가 없던 달에는 없다
   subDiv?: number; subInv?: number; // 3.0.0 자회사 배당(profit에 더한다)·자회사 설립·투자(oneOff에 들어 있음). 자회사가 없던 달에는 없다
   future?: number; // 5.8.0 미래 기술 과제 투자 + 연구소 유지비(profit에서 뺌). 쓰지 않은 달에는 없다
+  special?: number; specialRev?: number; // 5.9.0 특별한 차 지출(착수비·부서 공사비·유지비·초고급차 생산 원가, profit에서 뺌)·수입(초고급차 판매·맞춤 제작 웃돈·특별 주문, profit에 더함). 쓰지 않은 달에는 없다
   motor?: number; motorRev?: number; // 5.6.0 모터스포츠 예산(profit에서 뺌)·우승 기념 한정판 판매(profit에 더함). 모터스포츠를 쓰지 않은 달에는 없다
   cars?: LedgerCar[]; execPay?: number; research?: number; // 0.9.0 월 결산 창용(예전 장부에는 없다): 차종별 한 줄, salaries 중 임원 몫, oneOff 중 연구 시작 비용
 }
@@ -243,7 +245,7 @@ export interface ResearchState {
   priority?: string; // 0.5.1 우선 연구(맨 앞, 주간 점수의 50%). 없으면 고르게 나눈다
 }
 /** 무작위 사건의 답을 기다리는 선택(4주 뒤 기본 선택) */
-export interface PendingChoice { id: number; eventId: string; text: string; week: number; deadline: number; genId: number | null; fx: number | null; rv?: RivalChoice; tr?: TradeChoice; ms?: MotorChoice } // rv(3.5.0): 경쟁 2부 결정 창의 대상, tr(5.5.0): 무역 협정, ms(5.6.0): 우승 기념 한정판
+export interface PendingChoice { id: number; eventId: string; text: string; week: number; deadline: number; genId: number | null; fx: number | null; rv?: RivalChoice; tr?: TradeChoice; ms?: MotorChoice; so?: SpecialOrderChoice } // rv(3.5.0): 경쟁 2부 결정 창의 대상, tr(5.5.0): 무역 협정, ms(5.6.0): 우승 기념 한정판
 /** 5.6.0 우승 기념 한정판 결정: 급, 바탕 세대, 이름, 대수·값·대당 원가, 비용(결정 때), 선택지별 결과 문장 */
 export interface MotorChoice { series: string; gen: number; name: string; units: number; price: number; unit: number; cost: number; rep: number; results: string[] }
 /** 5.5.0 무역 협정 결정: 권역, 로비 비용, 앞당기면 아끼는 관세 어림, 선택지별 결과 문장 */
@@ -344,7 +346,7 @@ export interface Subsidiary {
 // ---------- 5.7.0 고급 브랜드 운영(설계서 9.9, 계산은 sim/lux.ts) ----------
 export type LuxIdent = 'sport' | 'comfort' | 'tech' | 'craft';
 /** 유산 연표 한 줄 */
-export interface LuxHeritage { m: number; kind: 'award' | 'motor' | 'opus' | 'long' | 'origin' | 'special'; text: string; pts: number }
+export interface LuxHeritage { m: number; kind: 'award' | 'motor' | 'opus' | 'long' | 'origin' | 'special' | 'concept' | 'halo' | 'order'; text: string; pts: number }
 /** 고급 브랜드 운영 상태. null인 칸은 사장에게 위임(사장이 정한 값을 쓴다) */
 export interface LuxBrand {
   pts: number; tier: number; // 격 점수(0~100), 격(0 대중 고급 ~ 3 초고급)
@@ -413,8 +415,27 @@ export interface FutureProj { lv: number | null; stage: number; prog: number; sp
 /** lab 전용 연구소 등급(0 = 없음), labBuild 공사, elite 직속 전담팀을 배치한 과제, spent 과제 투자 합, labSpent 연구소 건설비 + 유지비 */
 export interface FutureState { p: Record<string, FutureProj>; lab: number; labBuild: { level: number; doneMonth: number } | null; elite: string | null; spent: number; labSpent: number }
 
+// ---------- 5.9.0 특별한 차(설계서 9.12) ----------
+export type SpecialTheme = 'future' | 'tech' | 'brand';
+/** 콘셉트카·초고급차 한 대(박물관에 들어갈 기록이라 지우지 않는다). brand: 이름을 빌린 고급 브랜드 자회사 ID(null = 본사), brandName: 그때 이름.
+ *  start 착수 달, done 공개(콘셉트카)·완성(초고급차) 달, cost 착수비. 결과 칸은 공개·완성 때 채운다: rep 평판, demand·demandUntil 수요 가산과 끝 달, critic·criticUntil 양산 반영(같은 차급 본사 신차 평론 가산)과 끝 달,
+ *  her 유산, designers 경험을 얻은 디자이너, review 평론, units 만든 대수, left 남은 대수, price·uc 대당 값·원가, per 한 달 판매, sold 판 대수, rev 판매액, pts·ptsUntil 브랜드 격 목표 가산과 끝 달 */
+export interface SpecialCar {
+  id: number; kind: 'concept' | 'halo'; name: string; body: string; step: number; theme?: SpecialTheme; brand: number | null; brandName: string;
+  start: number; done: number; cost: number; status: 'build' | 'shown' | 'onSale' | 'sold'; chassisSeed: number; faceSeed: number; color: string; elite?: true; ack?: true;
+  rep?: number; demand?: number; demandUntil?: number; critic?: number; criticUntil?: number; her?: number; designers?: string[];
+  review?: number; units?: number; left?: number; price?: number; uc?: number; per?: number; sold?: number; rev?: number; pts?: number; ptsUntil?: number;
+}
+/** due: 이번 달 결산에서 낼 착수비·공사비, orderDue: 이번 달 결산에 들어올 특별 주문 대금, shop: 맞춤 제작 부서 등급(0 = 없음)과 공사, autoAt: 위임이 마지막으로 콘셉트카를 시작(또는 보류를 알린) 달, haloSeen: 초고급차 제안을 봤다 */
+export interface SpecialState {
+  cars: SpecialCar[]; due: number; orderDue: number; shop: { lv: number; build: { level: number; doneMonth: number } | null };
+  spent: { concept: number; halo: number; shop: number }; earned: { halo: number; bespoke: number; order: number }; orders: number; autoAt?: number; haloSeen?: true; lastBespoke?: number; // lastBespoke: 지난 결산의 맞춤 제작 웃돈(화면용)
+}
+/** 5.9.0 특별 주문 결정: 의뢰 이름, 받으면 들어올 돈, 유산(브랜드)·평판(본사), 대상 브랜드, 선택지별 결과 문장 */
+export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
+
 export interface CarState {
-  saveVersion: 17;
+  saveVersion: 18;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -450,6 +471,7 @@ export interface CarState {
   world?: WorldState; // 4.0.0 세계 시장(형식 11). 없으면 해외 진출 전
   elite?: EliteState; // 4.1.0 직속 전담팀(형식 12). 없으면 아직 쓰지 않음
   former?: FormerStaff[]; // 4.1.0 전 직원(형식 12). 없으면 없음
+  special?: SpecialState; // 5.9.0 특별한 차(형식 18). 없으면 아직 쓰지 않음(결과가 5.8.1과 같다)
   future?: FutureState; // 5.8.0 미래 기술 대형 과제(형식 17). 없으면 아직 쓰지 않음(결과가 5.7.5와 같다)
   motor?: MotorState; // 5.6.0 모터스포츠(형식 14). 없으면 아직 쓰지 않음(결과가 5.5.1과 같다)
   pendingWorldInv?: number; // 4.0.0 이번 달 진출비·판매 법인 투자(pendingOneOff에 들어 있음)
@@ -457,7 +479,7 @@ export interface CarState {
   years?: Record<string, YearLog>; // 0.8.0 연 보고서용 해마다의 기록(연도 → 기록). 없으면(예전 저장) 장부·차 기록으로 계산할 수 있는 것만 보인다. 저장 형식은 그대로 4
 }
 /** 한 해의 기록(0.8.0): 평판 이유별 합, 세대 ID별 이익, 연구 완료, 월 결산 합계(months개월), 연말(12월 결산) 현금·직원 수·임원 */
-export interface YearLog { rep: Record<string, number>; cars: Record<string, number>; research: string[]; revenue: number; profit: number; sold: number; months: number; cash?: number; staff?: number; execs?: string[]; repEnd?: number; world?: Record<string, { sold: number; revenue: number; profit: number }>; future?: number } // future(5.8.0): 미래 기술 지출 합(과제 투자 + 연구소 유지비) // world(4.0.0): 권역별 합 // repEnd(1.5.0): 12월 결산 뒤 평판
+export interface YearLog { rep: Record<string, number>; cars: Record<string, number>; research: string[]; revenue: number; profit: number; sold: number; months: number; cash?: number; staff?: number; execs?: string[]; repEnd?: number; world?: Record<string, { sold: number; revenue: number; profit: number }>; future?: number; special?: { spent: number; rev: number } } // special(5.9.0): 특별한 차 지출·수입 합 // future(5.8.0): 미래 기술 지출 합(과제 투자 + 연구소 유지비) // world(4.0.0): 권역별 합 // repEnd(1.5.0): 12월 결산 뒤 평판
 
 // ---------- 명령 ----------
 export type Command =
@@ -571,6 +593,11 @@ export type Command =
   | { type: 'setFutureElite'; project: string | null } // 직속 전담팀 배치(null = 빼기)
   | { type: 'buildFutureLab' } // 전용 연구소 다음 등급
   | { type: 'ackFuture'; project: string } // 열림·단계 완료를 봤다
+  // ---------- 5.9.0 특별한 차 ----------
+  | { type: 'startConcept'; body: string; theme: SpecialTheme; step: number; brand?: number | null; name?: string } // brand: 고급 브랜드 자회사 ID(생략·null = 본사)
+  | { type: 'startHalo'; body: string; step: number; brand?: number | null; elite?: boolean; name?: string }
+  | { type: 'buildSpecialShop' } // 맞춤 제작 부서 다음 등급
+  | { type: 'ackSpecial'; id: number } // 공개·완성을 봤다(id = 특별한 차 ID, 0 = 초고급차 제안)
   | { type: 'devCheat'; kind: DevCheatKind }; // 개발자 메뉴(개발 단계용). 쓰면 상태에 devUsed가 선다
 /** 개발자 메뉴: 현금 추가 / 평판 추가 / 진행 중 연구 완료 / 진행 중 개발을 결함 0·출시 대기로 / 전 직원 컨디션 최대 */
 export type DevCheatKind = 'cash' | 'reputation' | 'finishResearch' | 'finishDev' | 'restStaff';

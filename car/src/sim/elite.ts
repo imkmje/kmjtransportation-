@@ -24,6 +24,8 @@ export const eliteMembers = (s: CarState): Staff[] => s.staff.filter((x) => x.el
 export const eliteState = (s: CarState): EliteState => (s.elite ??= { train: true, chem: 0, crew: [], taken: [], cars: 0 });
 /** 전담팀 개발이 진행 중인가(전담팀 자리는 한 팀) */
 export const eliteBusy = (s: CarState): boolean => s.projects.some((p) => p.elite);
+/** 5.9.0 직속 전담팀이 초고급차를 개발 중인가(그동안 다른 차를 개발하지 못한다) */
+export const specialEliteBusy = (s: CarState): boolean => !!s.special?.cars.some((c) => c.elite && c.status === 'build');
 const lockedWhy = (s: CarState): string | null => (eliteOpen(s) ? null : `직속 전담팀은 본사 ${E.hq}등급(${config.hq.levels[E.hq - 1].name})부터 둘 수 있습니다.`);
 
 /** 기획 궁합(0~1): 차체·고객층 궁합(1 이상이면 1)^compatExp × 동력 등급(최신 연구 단계 = 3등급이면 1). 전담팀 가산에만 곱한다(팀 때문에 깎이는 일은 없다) */

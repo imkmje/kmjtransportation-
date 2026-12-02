@@ -39,7 +39,7 @@ export const DELEGATIONS: Record<ExecRole, { key: string; label: string; note?: 
     { key: 'autoFire', label: '성장이 멈춘 직원 자동 해고', note: `성장 한계에 닿았고 같은 직무 평균보다 능력이 ${config.exec.hr.weakGap} 이상 낮은 직원을 한 달에 한 명까지 내보냅니다. 개발 중·교육·휴식 중이거나 입사 ${AS.tenureMonths}개월이 안 된 직원은 제외합니다.`,
       warn: `해고는 되돌릴 수 없습니다. 퇴직금이 나가고, 내보낸 직원은 ${config.former.months}개월 동안만 채용 화면의 전 직원 목록에서 다시 채용할 수 있습니다(채용비 월급 ${config.former.feeMonths}개월 치).` },
     { key: 'autoPoach', label: '이직 제안 자동 대응', note: '경쟁사가 직원에게 이직을 제안하면, 그 직원 능력이 같은 직무 평균 이상일 때 월급을 올려 붙잡습니다. 어느 쪽이든 직원은 남습니다(3.5.0).' }],
-  product: [], finance: [{ key: 'autoPriceWar', label: '가격 전쟁 자동 대응', note: '경쟁사가 가격을 내리면, 버틸 때 줄어드는 판매가 인하 폭보다 크면 따라 내리고 아니면 가격을 지킵니다(3.5.0).' }],
+  product: [{ key: 'autoSpecial', label: '콘셉트카·특별 주문 자동 처리', note: `${config.special.concept.auto.gap}개월마다 콘셉트카를 하나 냅니다. 착수비가 지금 현금의 ${Math.round(config.special.concept.auto.share * 100)}% 안인 가장 큰 예산 단계로, 곧 다음 세대를 낼 본사 차의 차급을 골라 양산 반영을 받게 합니다. 맞춤 제작 부서의 특별 주문은 받습니다. 초고급차 개발과 부서 건설은 위임하지 않습니다.` }], finance: [{ key: 'autoPriceWar', label: '가격 전쟁 자동 대응', note: '경쟁사가 가격을 내리면, 버틸 때 줄어드는 판매가 인하 폭보다 크면 따라 내리고 아니면 가격을 지킵니다(3.5.0).' }],
   production: [{ key: 'autoAlloc', label: '생산 배분 자동 조정' }],
   research: [{ key: 'autoResearch', label: '빈 연구 칸에 추천 연구 시작' }, { key: 'autoFuture', label: '미래 기술 투자 자동 조정', note: `열린 미래 기술 과제마다 해마다 1월(과제가 새로 열리면 그달)에 투자 단계를 정합니다. 연 투자 합이 지금 현금의 ${Math.round(config.future.autoShare * 100)}%를 넘지 않게 가장 비싼 과제부터 한 칸씩 낮추되 낮음 아래로는 내리지 않아 과제가 멈추지 않습니다. 현금이 모자라 단계를 낮추거나 일부만 낸 달은 보고합니다. 공동 개발·전담팀 배치·연구소 건설은 하지 않습니다.` }], // 5.8.0
   market: [{ key: 'autoMotor', label: '모터스포츠 예산 자동 조정', note: `해마다 2월 결산에 참가할 수 있는 모터스포츠 급에 모두 나가되, 연 예산 합이 지금 현금의 ${Math.round(config.motorsport.autoShare * 100)}%를 넘지 않게 가장 비싼 급부터 예산 단계를 낮춥니다(가장 작은 예산도 넘으면 그 급은 쉽니다). 출전 차가 없으면 평론이 가장 높은 차를 고르고, 우승 기념 한정판은 다 팔아 남는 돈이 있고 운영비 6개월 치가 남으면 냅니다(5.6.0).` }],
@@ -58,6 +58,7 @@ const KIND_TITLE: Record<string, string> = {
   plant: '현지 공장 건설', worldOffice: '판매 법인 투자', worldOpen: '해외 진출', autoWorld: '해외 운영 자동 조정', // 5.5.0
   autoMotor: '모터스포츠 예산 자동 조정', // 5.6.0
   autoFuture: '미래 기술 투자 자동 조정', // 5.8.0
+  autoSpecial: '콘셉트카·특별 주문 자동 처리', // 5.9.0
   replaceDone: '교체 고용 완료', replaceFail: '교체 고용 실패', replaceHold: '교체 고용 보류', replaceCancel: '교체 고용 취소', replaceWait: '교체 고용 대기',
 };
 

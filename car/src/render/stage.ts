@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { CarLook } from './look';
 import { chassisOf } from './variant';
-import { buildCar, createCarMaterials, disposeCar, type CarMaterials } from './carBuilder';
+import { applyFinish, buildCar, createCarMaterials, disposeCar, type CarMaterials } from './carBuilder';
 
 // 회전 무대: 조명·원판·눈금·그림자·환경 반사는 데모(car-studio.html initThree)와 같다.
 // 데모(r128, 구식 조명)의 세기를 지금 three의 물리 단위로 맞추려고 π를 곱한다.
@@ -19,6 +19,7 @@ const ERA_LOOK: [number, { key: number; sky: number; ground: number; disc: numbe
 ];
 /** 출시 연출 조명 단계: off 평소, dark 어두운 무대에 뒤 윤곽광만(실루엣), lit 스포트라이트 */
 export type RevealLight = 'off' | 'dark' | 'lit';
+const SHOWCASE = { main: .8, rim: 1.35, spot: .75, env: 1.1 }; // 5.9.0 전시대 조명
 
 export class Stage {
   private R: THREE.WebGLRenderer;
@@ -44,6 +45,7 @@ export class Stage {
   private rim: THREE.DirectionalLight;
   private spot: THREE.SpotLight;
   private disc: THREE.MeshStandardMaterial;
+  private ringMat!: THREE.MeshBasicMaterial; private glow!: THREE.Mesh; private show = false; // 5.9.0 전시대 조명
   private eraT = { key: new THREE.Color(0xffffff), sky: new THREE.Color(0xffffff), ground: new THREE.Color(0x3a414c), disc: new THREE.Color(0x1d232d) };
   // 조명 배율(지금 값 → 목표 값으로 부드럽게): 주·반구광, 윤곽광, 스포트, 환경 반사
   private lk = { main: 1, rim: 1, spot: 0, env: 1 };
@@ -90,7 +92,10 @@ export class Stage {
     scene.add(table);
     const disc = new THREE.Mesh(keep(new THREE.CylinderGeometry(3.05, 3.05, .08, 96)), this.disc = keep(new THREE.MeshStandardMaterial({ color: 0x1d232d, roughness: .32, metalness: .1 })));
     disc.position.y = -.04; disc.receiveShadow = true; table.add(disc);
-    const ring = new THREE.Mesh(keep(new THREE.RingGeometry(2.86, 2.89, 128)), keep(new THREE.MeshBasicMaterial({ color: 0x3a4352 })));
+    const ring = new THREE.Mesh(keep(new THREE.RingGeometry(2.86, 2.89, 128)), this.ringMat = keep(new THREE.MeshBasicMaterial({ color: 0x3a4352 })));
+    // 5.9.0 전시대: 특별한 차를 올리면 원판 둘레에 빛나는 노란 띠(평소에는 숨김)
+    const glow = this.glow = new THREE.Mesh(keep(new THREE.RingGeometry(2.92, 3.04, 128)), keep(new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: .85 })));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = .003; glow.visible = false; table.add(glow);
     ring.rotation.x = -Math.PI / 2; ring.position.y = .002; table.add(ring);
     const tickMat = [keep(new THREE.MeshBasicMaterial({ color: 0x4a5362 })), keep(new THREE.MeshBasicMaterial({ color: 0xffc94a }))];
     const tickGeo = [keep(new THREE.PlaneGeometry(.05, .012)), keep(new THREE.PlaneGeometry(.12, .012))];
@@ -161,7 +166,7 @@ export class Stage {
 
   /** 출시 연출 조명. dark→lit은 빠르게(스포트라이트가 탁 켜짐), off로는 천천히 돌아온다 */
   setRevealLight(m: RevealLight): void {
-    Object.assign(this.lkT, m === 'dark' ? { main: 0, rim: .55, spot: 0, env: .03 } : m === 'lit' ? { main: .2, rim: 1, spot: 1, env: .55 } : { main: 1, rim: 1, spot: 0, env: 1 });
+    Object.assign(this.lkT, m === 'dark' ? { main: 0, rim: .55, spot: 0, env: .03 } : m === 'lit' ? { main: .2, rim: 1, spot: 1, env: .55 } : this.show ? SHOWCASE : { main: 1, rim: 1, spot: 0, env: 1 });
     this.lkRate = m === 'lit' ? 14 : m === 'dark' ? 10 : 4;
     this.spin = m === 'off' ? 1 : .7;
     if (m === 'dark') Object.assign(this.lk, this.lkT); // 장면이 검은 화면에서 서서히 나타나므로 바로 어둡게
@@ -207,6 +212,7 @@ export class Stage {
   setCar(look: CarLook): void {
     const first = !this.carG.children.length;
     this.clear(); this.blob.visible = true;
+    applyFinish(this.M, look); this.showcase(!!look.show);
     this.carG.add(buildCar(look, this.M));
     const b = chassisOf(look);
     this.blob.scale.set(b.L * 1.25, b.W * 1.7, 1); this.contact.scale.set(b.L * 1.02, b.W * 1.08, 1); this.contact.visible = true;
@@ -215,6 +221,12 @@ export class Stage {
     if (first) this.M.paint.color.copy(this.target);
   }
 
+  /** 5.9.0 전시대 조명: 주광을 조금 낮추고 스포트라이트·윤곽광을 켜고 원판 둘레를 노랗게(출시 연출 중이 아니면 바로) */
+  private showcase(on: boolean): void {
+    if (on === this.show) return;
+    this.show = on; this.glow.visible = on; this.ringMat.color.set(on ? 0xffc94a : 0x3a4352);
+    if (this.lkT.spot !== 1 && this.lkT.main !== 0) Object.assign(this.lkT, on ? SHOWCASE : { main: 1, rim: 1, spot: 0, env: 1 });
+  }
   setColor(hex: string): void {
     this.target.set(hex);
     if (this.still) this.M.paint.color.copy(this.target);
@@ -230,8 +242,9 @@ export class Stage {
   /** 작은 PNG(data URL): 후보 썸네일·차종 계보 사진. 본 무대의 차·회전·크기를 잠시 바꿨다가 같은 틱 안에 되돌린다.
       yaw: 무대 회전(기본 앞 3/4, 0=옆, −π/2=정면, π/2=뒷면). fit: 보이는 폭(m)을 고정해 여러 차의 실제 크기를 비교할 때 */
   renderThumb(look: CarLook, w: number, h: number, yaw = -.65, fit?: number): string {
-    const { R, table, carG, blob } = this, M = createCarMaterials(look.color), car = buildCar(look, M), c = chassisOf(look);
+    const { R, table, carG, blob } = this, M = createCarMaterials(look.color); applyFinish(M, look); const car = buildCar(look, M), c = chassisOf(look);
     const { contact } = this, old = { pr: R.getPixelRatio(), size: R.getSize(new THREE.Vector2()), yaw: table.rotation.y, vis: blob.visible, sc: blob.scale.clone(), cv: contact.visible, cs: contact.scale.clone() };
+    const show0 = this.show; this.showcase(!!look.show); // 5.9.0 사진도 그 차의 전시대로
     carG.visible = false; table.add(car); table.rotation.y = yaw;
     blob.visible = true; blob.scale.set(c.L * 1.25, c.W * 1.7, 1); contact.visible = true; contact.scale.set(c.L * 1.02, c.W * 1.08, 1);
     // 보이는 폭(길이·폭을 각도로 섞음)에 맞춰 거리를 정한다: 정면 사진도 차가 작아지지 않게
@@ -245,7 +258,7 @@ export class Stage {
       url = this.canvas.toDataURL('image/png');
     } finally {
       table.remove(car); disposeCar(car); for (const m of Object.values(M)) m.dispose();
-      carG.visible = true; table.rotation.y = old.yaw; blob.visible = old.vis; blob.scale.copy(old.sc); contact.visible = old.cv; contact.scale.copy(old.cs);
+      this.showcase(show0); carG.visible = true; table.rotation.y = old.yaw; blob.visible = old.vis; blob.scale.copy(old.sc); contact.visible = old.cv; contact.scale.copy(old.cs);
       R.setPixelRatio(old.pr); R.setSize(old.size.x, old.size.y, false);
       R.render(this.scene, this.cam); // 화면에 보이기 전에 본 장면으로 다시 그린다
     }

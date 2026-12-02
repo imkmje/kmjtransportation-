@@ -141,6 +141,8 @@ export function luxParts(s: CarState, sub: Subsidiary, m: number): { key: string
     { key: 'ladder', label: '라인업 사다리', value: ladderFull(sub) ? L.ladder.pts : 0 }, // 5.7.5
     { key: 'disc', label: L.disc.names[discOf(sub)], value: L.disc.pts[discOf(sub)] },
   ];
+  const halo = (s.special?.cars ?? []).reduce((a, c) => a + (c.brand === sub.id && (c.ptsUntil ?? -1) > m ? c.pts ?? 0 : 0), 0); // 5.9.0 이 브랜드 이름으로 낸 초고급차(있을 때만 줄)
+  if (halo) rows.push({ key: 'halo', label: '초고급차', value: halo });
   return rows.map((r) => ({ ...r, value: r1(r.value) + 0 })); // + 0: −0을 0으로
 }
 const conds = (sub: Subsidiary, k: number) => ({ pts: sub.lux!.pts >= L.pts[k], her: sub.lux!.her >= L.her[k], cap: k <= platCap(sub) });

@@ -64,6 +64,7 @@ function sideOf(look: CarLook, b: BodyShape): SideSpec {
 function shapeOf(look: CarLook): BodyShape {
   const b = bodyOf(look.bodyId);
   if (look.variant === 'wagon') { const L = b.L + (b.deck ? 0 : .3), cR = -L / 2 + .42; return { ...b, L, deck: false, cR, rr: .24, doors: [b.doors[0], b.doors[1], cR + .5], pil: [.3, .62], spoiler: false }; } // 1.5.0 해치백 바탕 왜건은 뒤를 .3m 늘린다(바탕과 거의 같아 보여서)
+  if (look.show) { const c = look.show === 'concept'; return { ...b, clr: Math.max(.07, b.clr - (c ? .07 : .05)), W: b.W + (c ? .14 : .1), archTrim: Math.max(b.archTrim, .05) }; } // 5.9.0 전시용: 더 낮고 넓게
   if (look.variant === 'gt') return { ...b, clr: Math.max(.08, b.clr - .05), W: b.W + .08, archTrim: Math.max(b.archTrim, .05) }; // 1.5.0 넓은 차폭·두꺼운 검은 휠 아치(펜더는 carBuilder에서 더 부풀린다)
   return b;
 }
@@ -91,8 +92,8 @@ export function chassisOf(look: CarLook): Chassis {
   if (b.suv && dev.roof < 0) dev.roof *= .45; // SUV는 지붕이 많이 낮아지면 왜건처럼 보인다
   // 지붕선 유형: 트렁크 있는 차만(쿠페·스포츠카는 패스트백이 더 흔하다)
   const rt = has ? r() : 0, sporty = look.bodyId === 'coupe' || look.bodyId === 'sports';
-  const roofType: RoofType = !b.deck ? 'notch' : !has ? (sporty ? 'fast' : 'notch') : rt < (sporty ? .3 : .5) ? 'notch' : rt < (sporty ? .6 : .8) ? 'semi' : 'fast'; // 5.1.0 시드 없는 기본 스포츠카·쿠페는 패스트백(세단처럼 보이지 않게)
-  const s = E.len * (1 + VARY.len * dev.len), h = b.L * s / 2, tmin = b.deck ? MIN_TRUNK : .2;
+  const roofType: RoofType = look.show === 'concept' && b.deck ? 'fast' : !b.deck ? 'notch' : !has ? (sporty ? 'fast' : 'notch') : rt < (sporty ? .3 : .5) ? 'notch' : rt < (sporty ? .6 : .8) ? 'semi' : 'fast'; // 5.1.0 시드 없는 기본 스포츠카·쿠페는 패스트백(세단처럼 보이지 않게)
+  const s = E.len * (1 + VARY.len * dev.len) * (look.show === 'concept' ? 1.06 : 1), h = b.L * s / 2, tmin = b.deck ? MIN_TRUNK : .2;
   let rf = b.rf * s * (1 + VARY.rake * dev.rake) * E.rake, rr = b.rr * s * (1 + VARY.rear * dev.rear);
   if (b.deck) rr = REAR[roofType](rr);
   // 전기차는 보닛이 짧다(객실을 앞으로)
@@ -110,7 +111,7 @@ export function chassisOf(look: CarLook): Chassis {
   if (rr + rf > room) { const k = room / (rr + rf); rr *= k; rf *= k; }
   const cR = Math.max(b.cR * s + cab + VARY.deck * dev.deck, -h + rr + tmin);
   const cF = Math.max(base - rf, cR + minCab);
-  const side = sideOf(look, b);
+  const side0 = sideOf(look, b), side = look.show === 'concept' ? { ...side0, blackPillar: true, beltChrome: false, strip: 'none' as const, rack: false, sunroof: false, clad: false, crease: side0.crease.slice(0, 1) } : side0; // 5.9.0 콘셉트카: 떠 있는 검은 지붕, 장식 없는 옆면
   // 쐐기가 크면 앞바퀴 위 옆선이 내려가므로 허리선을 그만큼 올린다(아치가 보닛 위로 솟지 않게)
   const wedge = Math.max(0, E.wedge + VARY.wedge * dev.wedge), wedgeAtFront = wedge * (h + wb) / (2 * h);
   const belt = Math.max(b.belt + E.beltD + VARY.belt * dev.belt, b.fenders ? 0 : archY + archR + Math.max(BELT_OVER_ARCH, .05 + wedgeAtFront));
@@ -118,7 +119,7 @@ export function chassisOf(look: CarLook): Chassis {
   const n = b.doors.length, at = (d: number) => cR + (cF - cR) * (d * s - b.cR * s) / ((b.cF - b.cR) * s);
   const doors = b.doors.map((d, i) => i > 0 && (i < n - 1 || !b.deck) ? at(d) : d * s);
   return {
-    ...b, dev, side, roofType, persona: pc, L: b.L * s, W: b.W + VARY.wid * dev.wid, belt, roof: Math.max(b.roof + E.roofD + VARY.roof * dev.roof, belt + MIN_ROOF_GAP),
+    ...b, dev, side, roofType, persona: pc, L: b.L * s, W: b.W + VARY.wid * dev.wid, belt, roof: Math.max(b.roof + E.roofD + VARY.roof * dev.roof - (look.show === 'concept' ? .17 : look.show ? .07 : 0), belt + MIN_ROOF_GAP), // 5.9.0 전시용은 지붕이 낮다
     cR, cF, rr, rf: base - cF, wb, archGap, archY, archR, archTrim: side.clad ? Math.max(b.archTrim, .065) : b.archTrim,
     wr: wr0 + WHEEL_GROW[look.wheel ?? 1], doors, wedge,
   };
@@ -206,6 +207,8 @@ export function faceOf(look: CarLook): FaceSpec {
     if (f.grille === 'none' || f.grille === 'panel') f.grille = 'mesh';
     if (f.wheel === 'aero' || f.wheel === 'cover' || f.wheel === 'turbine' || f.wheel === 'steel') f.wheel = 'twin5';
   }
+  if (look.show === 'concept') { f.lamp = 'slim'; f.bar = true; f.grille = ev ? 'none' : 'panel'; f.intake = 'none'; f.bumper = 'body'; f.wheel = 'turbine'; f.tail = 'full'; } // 5.9.0 콘셉트카: 가는 눈과 이어진 라이트 바·빛나는 패널·터빈 휠
+  else if (look.show === 'halo') { f.intake = 'three'; f.grilleW *= 1.2; f.grilleH *= 1.1; if (f.grille === 'none' || f.grille === 'panel' || f.grille === 'bars') f.grille = 'mesh'; f.bumper = 'body'; f.wheel = 'multi'; } // 초고급차: 큰 흡기구·그물 그릴·멀티 스포크
   if (look.variant === 'ev') { f.grille = 'none'; f.bar = true; f.intake = 'none'; f.bumper = 'body'; f.wheel = w0 === 'aero' ? 'cover' : 'aero'; }
   return f;
 }

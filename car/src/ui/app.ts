@@ -30,7 +30,7 @@ import * as I from './insight';
 import * as V from './views';
 import * as EQ from './equip';
 
-type Screen = 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor'; // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
+type Screen = 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor' | 'special'; // special: 5.9.0 차 › 특별한 차 // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
 /** 5.0.0 아래쪽 주 메뉴 7탭. 기존 화면(Screen)을 탭 아래로 묶는다(mainTab) */
 type Main = 'today' | 'car' | 'research' | 'people' | 'group' | 'market' | 'fin';
 type PlanTab = 'sum' | 'prev' | 'body' | 'look' | 'seg' | 'power' | 'opt' | 'dir' | 'budget';
@@ -645,6 +645,11 @@ export function startApp(): void {
     const s = game!.state, spent = s.years?.[y]?.future ?? 0, done = Q.futureInfo(s).projects.flatMap((p) => p.stages.filter((x) => x.doneAt !== null && yearOfMonth(x.doneAt) === y).map((x) => `${p.name} ${x.i + 1}단계 「${x.name}」${x.first ? ' · 세계 최초' : ''}`));
     return spent || done.length ? `<p class="lbl">미래 기술</p><p class="hint yr-fut">투자 ${money(spent)}</p>${li0(done)}` : '';
   }
+  /** 5.9.0 연 보고서의 특별한 차: 지출·수입, 그해 공개·완성한 차 */
+  function yearSpecial(y: number): string {
+    const s = game!.state, x = s.years?.[y]?.special, cars = (s.special?.cars ?? []).filter((c) => c.status !== 'build' && yearOfMonth(c.done) === y).map((c) => `${c.kind === 'concept' ? '콘셉트카' : '초고급차'} 「${c.name}」 ${c.kind === 'concept' ? '공개' : '완성'}`);
+    return x || cars.length ? `<p class="lbl">특별한 차</p><p class="hint yr-sp">지출 ${money(x?.spent ?? 0)} · 수입 ${money(x?.rev ?? 0)}</p>${li0(cars)}` : '';
+  }
   const li0 = (xs: string[]) => (xs.length ? `<ul class="yr-list">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
   /** 4.0.0 연 보고서의 해외 비중(연 기록) */
   function yearWorld(y: number): string {
@@ -663,7 +668,7 @@ export function startApp(): void {
     sheetBody.innerHTML = `<div class="yr"><div class="eyebrow"><i></i>${esc(game.state.companyName)} · 연 보고서</div><h2>${y}년 연 보고서</h2>${money4}
       <div class="yr-cols"><section><p class="lbl">차종별 판매와 이익</p>${cars}${r.best ? `<p class="hint">가장 잘 팔린 차: <b>${esc(r.best.name)}</b> ${num(r.best.sold)}대</p>` : ''}
         <p class="lbl">직원</p><p class="hint">직원 ${r.staff}명${r.execs.length ? ` · 임원 ${r.execs.map(esc).join(', ')}` : ' · 임원 없음'}</p>
-        <p class="lbl">올해 출시</p>${li(r.launches, '없음')}<p class="lbl">올해 단종</p>${li(r.discontinued, '없음')}<p class="lbl">올해 끝낸 연구</p>${li(r.research, '없음')}${yearFuture(y)}</section>
+        <p class="lbl">올해 출시</p>${li(r.launches, '없음')}<p class="lbl">올해 단종</p>${li(r.discontinued, '없음')}<p class="lbl">올해 끝낸 연구</p>${li(r.research, '없음')}${yearFuture(y)}${yearSpecial(y)}</section>
       <section>${yearWorld(y)}<p class="lbl">평판 변화와 이유</p>${rep}<p class="lbl">주요 사건</p>${li(r.events.map(newsLine), '없음')}${r.next.length ? `<p class="lbl">내년에 볼 것</p>${li(r.next, '')}` : ''}</section></div>
       <div class="row end" style="margin-top:12px"><button class="btn ink" data-act="closeSheet">닫기</button></div></div>`;
     openSheet(true); renderTop();
@@ -677,7 +682,7 @@ export function startApp(): void {
     const hqOf = (e: typeof L) => e.upkeepHq ?? Math.min(e.upkeep, Q.hqInfo(s).current.upkeep); // 0.5.1 전 장부는 지금 본사 유지비로 나눈다(재무 화면과 같게)
     // 지출 줄: [이름, 이번 달, 전월]. 임원·연구는 0.9.0부터 장부에 따로 있다(예전 달은 월급·일회성에 들어 있음)
     const costs = (e: typeof L): [string, number][] => [['차 원가', e.cogs], [e.execPay === undefined ? '직원·임원 월급' : '직원 월급', e.salaries - (e.execPay ?? 0)], ['임원 월급', e.execPay ?? 0], ['본사 유지비', hqOf(e)], [s.batteryPlant.level || s.batteryPlant.build ? '공장 유지비(배터리 공장 포함)' : '공장 유지비', e.upkeep - hqOf(e)],
-      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장 유지비', e.worldUpkeep ?? 0], ['해외 진출·판매 법인·현지 공장 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['미래 기술 과제(투자·연구소 유지비)', e.future ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0)]]; // 4.0.0 해외 항목
+      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장 유지비', e.worldUpkeep ?? 0], ['해외 진출·판매 법인·현지 공장 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['미래 기술 과제(투자·연구소 유지비)', e.future ?? 0], ['특별한 차(착수비·맞춤 제작 부서·초고급차 생산 원가)', e.special ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0)]]; // 4.0.0 해외 항목
     const cur = costs(L), prev = P ? costs(P) : null;
     const dd = (a: number, b: number | undefined, cost = false) => b === undefined ? '<td class="r d">—</td>' : Math.round(a - b) === 0 ? '<td class="r d">±0</td>' : `<td class="r d ${(a > b) !== cost ? 'pos' : 'neg'}">${money(a - b, true)}</td>`;
     const kp = (label: string, v: string, a: number, b: number | undefined, cls = '') => `<div class="kpi"><small>${label}</small><b class="${longCls(cls, v)}">${v}</b>${b === undefined ? '' : `<small class="${a >= b ? 'pos' : 'neg'}">전월 대비 ${label === '판매' ? `${a - b >= 0 ? '+' : '−'}${num(Math.abs(a - b))}대` : money(a - b, true)}</small>`}</div>`;
@@ -692,7 +697,7 @@ export function startApp(): void {
     sheetBody.innerHTML = `<div class="mon"><div class="eyebrow"><i></i>${esc(s.companyName)} · 월 결산</div><h2>${ml(L)} 결산${P ? ` <small class="hint">전월(${ml(P)})과 비교</small>` : ''}</h2>
       <div class="kpis mon-kpis">${kp('판매', `${num(wSold(L))}<span>대</span>`, wSold(L), P ? wSold(P) : undefined)}${kp('매출', money(L.revenue), L.revenue, P?.revenue)}${kp('이익', money(L.profit, true), L.profit, P?.profit, L.profit >= 0 ? 'pos' : 'neg')}${kp('월말 현금', money(L.cash), L.cash, P?.cash, L.cash < 0 ? 'neg' : '')}</div>
       <div class="mon-cols"><section><p class="lbl">차종별 판매와 이익</p>${cars}<p class="note">차종 이익 = 매출 − 원가 − 광고 − 리콜${L.world ? ' − 관세·운송비' : ''}(직원 월급·유지비·개발비 전).</p>${L.world ? monWorld(L, P) : ''}</section>
-      <section><p class="lbl">지출 내역</p><table class="tbl mon-costs"><tr><th>항목</th><th class="r">금액</th><th class="r">전월 대비</th></tr><tr><td>판매 수입</td><td class="r pos">${money(L.revenue)}</td>${dd(L.revenue, P?.revenue)}</tr>${L.subDiv !== undefined ? `<tr class="mon-subdiv"><td>자회사 배당</td><td class="r pos">${money(L.subDiv ?? 0)}</td>${dd(L.subDiv ?? 0, P ? P.subDiv ?? 0 : undefined)}</tr>` : ''}${L.motorRev ? `<tr class="mon-motorrev"><td>우승 기념 한정판 판매</td><td class="r pos">${money(L.motorRev)}</td>${dd(L.motorRev, P ? P.motorRev ?? 0 : undefined)}</tr>` : ''}${rows}<tr class="sum"><td>이익</td><td class="r ${L.profit >= 0 ? 'pos' : 'neg'}">${money(L.profit, true)}</td>${dd(L.profit, P?.profit)}</tr></table></section></div>${nav}</div>`;
+      <section><p class="lbl">지출 내역</p><table class="tbl mon-costs"><tr><th>항목</th><th class="r">금액</th><th class="r">전월 대비</th></tr><tr><td>판매 수입</td><td class="r pos">${money(L.revenue)}</td>${dd(L.revenue, P?.revenue)}</tr>${L.subDiv !== undefined ? `<tr class="mon-subdiv"><td>자회사 배당</td><td class="r pos">${money(L.subDiv ?? 0)}</td>${dd(L.subDiv ?? 0, P ? P.subDiv ?? 0 : undefined)}</tr>` : ''}${L.motorRev ? `<tr class="mon-motorrev"><td>우승 기념 한정판 판매</td><td class="r pos">${money(L.motorRev)}</td>${dd(L.motorRev, P ? P.motorRev ?? 0 : undefined)}</tr>` : ''}${L.specialRev ? `<tr class="mon-sprev"><td>특별한 차(초고급차 판매·맞춤 제작 웃돈·특별 주문)</td><td class="r pos">${money(L.specialRev)}</td>${dd(L.specialRev, P ? P.specialRev ?? 0 : undefined)}</tr>` : ''}${rows}<tr class="sum"><td>이익</td><td class="r ${L.profit >= 0 ? 'pos' : 'neg'}">${money(L.profit, true)}</td>${dd(L.profit, P?.profit)}</tr></table></section></div>${nav}</div>`;
     openSheet(true); renderTop();
   }
   /** 4.0.0 월 결산의 해외 권역 표 */
@@ -837,8 +842,8 @@ export function startApp(): void {
   const todoSnooze = new Map<string, number>(); // 항목 키 → 이 달(포함)까지 숨김. 화면 메모리에만(불러오면 다시 보인다)
   const REF_KINDS = new Set<string>(['exec', 'team', 'research', 'hire', 'motorRace']); // 늘 떠 있는 참고 항목(5.6.0 모터스포츠 경기 결과)
   const NO_MUTE = new Set<string>(['choice', 'cash', 'ready', 'regulation']); // 끌 수 없는 종류
-  const TODO_TAG: Record<Q.TodoKind, string> = { choice: '결정', ready: '출시', cands: '채용', cash: '현금', regulation: '규제', reports: '보고', exec: '임원', retrofit: '장비', capacity: '생산', equip: '장비', facelift: '얼굴', fullchange: '세대', team: '개발', research: '연구', tired: '휴식', hire: '정원', motor: '경주', motorResult: '경주', motorRace: '경주', future: '미래', futureDone: '미래' };
-  const TODO_KIND_NAME: Record<Q.TodoKind, string> = { choice: '결정할 사건', ready: '출시 대기', cands: '채용 후보', cash: '현금 마이너스', regulation: '규제', reports: '임원 보고', exec: '빈 임원 자리', retrofit: '의무 장비', capacity: '생산 한도', equip: '장비 기대 미달', facelift: '페이스리프트 적기', fullchange: '풀체인지', team: '빈 개발팀', research: '빈 연구 칸', tired: '지친 직원', hire: '정원 여유', motor: '모터스포츠 계획', motorResult: '모터스포츠 시즌 결과', motorRace: '모터스포츠 경기', future: '미래 기술 과제', futureDone: '미래 기술 단계 완료' };
+  const TODO_TAG: Record<Q.TodoKind, string> = { special: '특별', specialHalo: '특별', choice: '결정', ready: '출시', cands: '채용', cash: '현금', regulation: '규제', reports: '보고', exec: '임원', retrofit: '장비', capacity: '생산', equip: '장비', facelift: '얼굴', fullchange: '세대', team: '개발', research: '연구', tired: '휴식', hire: '정원', motor: '경주', motorResult: '경주', motorRace: '경주', future: '미래', futureDone: '미래' };
+  const TODO_KIND_NAME: Record<Q.TodoKind, string> = { special: '특별한 차', specialHalo: '초고급차 제안', choice: '결정할 사건', ready: '출시 대기', cands: '채용 후보', cash: '현금 마이너스', regulation: '규제', reports: '임원 보고', exec: '빈 임원 자리', retrofit: '의무 장비', capacity: '생산 한도', equip: '장비 기대 미달', facelift: '페이스리프트 적기', fullchange: '풀체인지', team: '빈 개발팀', research: '빈 연구 칸', tired: '지친 직원', hire: '정원 여유', motor: '모터스포츠 계획', motorResult: '모터스포츠 시즌 결과', motorRace: '모터스포츠 경기', future: '미래 기술 과제', futureDone: '미래 기술 단계 완료' };
   /** 서랍·배지에 보이는 할 일(숨긴 것 빼고) */
   const shownTodos = () => { const m = monthOf(game!.state.week); return todos().filter((t) => !todoMute.has(t.kind) && !((todoSnooze.get(t.key) ?? -1) >= m)); };
   /** 배지 숫자: 급한 일 + 지금 할 수 있는 일(참고 제외) */
@@ -919,6 +924,7 @@ export function startApp(): void {
       case 'company': goCo(t.sub, t.id); return;
       case 'records': go('records'); return;
       case 'motor': mkLast = 'motor'; go('motor'); return; // 5.6.0
+      case 'special': go('special'); return; // 5.9.0
       case 'choice': showChoice(); return;
       case 'reports': showTodo('reports'); return;
       default: go(screen);
@@ -1040,7 +1046,7 @@ export function startApp(): void {
     }
     isShow = false;
     const v: View = sx && screen !== 'plan' ? (screen === 'garage' ? subGarageView(sx.id) : screen === 'dev' ? subDevView(sx.id) : screen === 'records' ? subRecordsView(sx.id) : { ov: '', panel: subBar(sx) + subDetailView(sx.id), look: undefined })
-      : screen === 'today' ? todayView() : screen === 'rivals' ? { ov: '', panel: rivalsView(), look: undefined } : screen === 'motor' ? { ov: '', panel: motorView(), look: undefined }
+      : screen === 'today' ? todayView() : screen === 'rivals' ? { ov: '', panel: rivalsView(), look: undefined } : screen === 'motor' ? { ov: '', panel: motorView(), look: undefined } : screen === 'special' ? specialView()
       : screen === 'garage' ? (garageSub && s.subs?.some((x) => x.id === garageSub!.id) ? subGarageView(garageSub.id, true) : garageView()) : screen === 'start' ? startView() : screen === 'plan' ? planView() : screen === 'lift' ? liftView() : screen === 'derive' ? deriveView()
       : screen === 'dev' ? devView() : screen === 'launch' ? launchView()
       : { ov: '', panel: screen === 'company' ? companyView() : screen === 'research' ? researchTab() : screen === 'fin' ? finTab() : recordsView(), look: undefined };
@@ -1166,6 +1172,9 @@ export function startApp(): void {
     return `<div class="cl" role="list">${d.models.map(car).join('')}${d.models.length ? '' : '<p class="cl-none">판매 중인 모델이 없습니다</p>'}
       <p class="cl-h">개발 중</p><button class="cl-it dev${screen === 'dev' ? ' on' : ''}" data-act="devTab"><b>개발 현황</b><small>${d.orders.length ? `${d.orders.length}대 개발 중` : '신차 기획·제작 지시'}</small></button>${d.orders.map(ord).join('')}</div>`;
   }
+  /** 5.9.0 왼쪽 목록의 특별한 차 칸(본사 3등급부터 또는 만든 차가 있으면) */
+  const spSide = (): string => { const s = game!.state; if (!config.special.on || (s.hqLevel < config.special.concept.hq && !s.special?.cars.length)) return ''; const n = s.special?.cars.length ?? 0, b = s.special?.cars.filter((c) => c.status === 'build').length ?? 0;
+    return `<p class="cl-h">특별한 차</p><button class="cl-it sp${screen === 'special' ? ' on' : ''}" data-act="spOpen" aria-current="${screen === 'special'}"><b>콘셉트카·초고급차</b><small>${n ? `${n}대${b ? ` · ${b}대 만드는 중` : ''}` : '새로 만들기'}</small></button>`; };
   function sideList(): string {
     const s = game!.state, GL = garageList(), cur = screen === 'garage' && !garageSum ? garageId : -1;
     const car = (g: Generation) => `<button class="cl-it${cur === g.id ? ' on' : ''}" data-act="carOpen" data-id="${g.id}" aria-current="${cur === g.id}"><b>${esc(nameOf(g))}</b><small>${esc(bodyById(g.body).name)} · ${score(g.reviewAvg)}${g.status === 'ending' ? ' · 단종 예정' : ''}</small></button>`;
@@ -1173,13 +1182,13 @@ export function startApp(): void {
     const dev = (p: Project) => `<button class="cl-it dev${screen === 'dev' && devSel === p.id ? ' on' : ''}" data-act="carDev" data-id="${p.id}"><b>${esc(p.name)}</b><small>${p.auto ? '위임 · ' : ''}${left(p)}</small></button>`;
     const plan = draft || lift ? `<button class="cl-it dev${deciding() ? ' on' : ''}" data-act="devTab"><b>${esc(draftName())}</b><small>기획 중 · 이어서 하기</small></button>` : `<button class="cl-it dev${screen === 'dev' && devSel === null ? ' on' : ''}" data-act="devTab"><b>개발 현황</b><small>사무실 · 개발팀</small></button>`;
     return `<div class="cl" role="list">${GL.length >= 2 ? `<button class="cl-it all${screen === 'garage' && garageSum ? ' on' : ''}" data-act="gsum"><b>전 차종 비교</b><small>판매 중 ${GL.length}대</small></button>` : ''}${GL.map(car).join('')}${GL.length ? '' : '<p class="cl-none">판매 중인 차가 없습니다</p>'}
-      <p class="cl-h">개발 중</p>${plan}${s.projects.map(dev).join('')}</div><button class="cl-new" data-act="plan">새 차 기획</button>`;
+      <p class="cl-h">개발 중</p>${plan}${s.projects.map(dev).join('')}${spSide()}</div><button class="cl-new" data-act="plan">새 차 기획</button>`;
   }
   // ---------- 5.0.0 오늘 탭: 내가 정할 일(할 일 목록과 같은 계산) · 알아서 돌아가는 일 · 상세(창 없이) ----------
   let todaySel: string | null = null; // 고른 일(키). null = 맨 위, '' = 아무것도 펼치지 않음(세로 화면)
   // 5.1.0 오늘 탭 줄: 같은 종류는 한 줄로 묶고, 기한 있는 결정·멈춰 있는 일만 '정할 일'(나머지는 '참고'), 기한이 가까운 순
   type TdRow = Q.TodoItem & { items: Q.TodoItem[]; ref: boolean; due: number };
-  const DECIDE = new Set<string>(['choice', 'ready', 'cands', 'cash', 'regulation', 'research', 'team', 'fullchange', 'facelift', 'motor', 'motorResult', 'future', 'futureDone']); // 5.8.0 미래 기술 과제, 5.6.0 모터스포츠 경기 결과(motorRace)는 참고
+  const DECIDE = new Set<string>(['choice', 'ready', 'cands', 'cash', 'regulation', 'research', 'team', 'fullchange', 'facelift', 'motor', 'motorResult', 'future', 'futureDone', 'special', 'specialHalo']); // 5.9.0 특별한 차, 5.8.0 미래 기술 과제, 5.6.0 모터스포츠 경기 결과(motorRace)는 참고
   const GROUP_TITLE: Partial<Record<Q.TodoKind, (n: number) => string>> = { capacity: (n) => `주문이 생산을 넘는 차 ${n}종`, equip: (n) => `기대 장비가 빠진 차 ${n}종`, retrofit: (n) => `의무 장비를 넣을 차 ${n}종`, facelift: (n) => `페이스리프트 적기인 차 ${n}종`, fullchange: (n) => `풀체인지할 수 있는 차 ${n}종`, regulation: (n) => `규제 대응 ${n}건`, ready: (n) => `출시 준비가 끝난 차 ${n}대` };
   function todayRows(): TdRow[] {
     if (!game) return [];
@@ -1254,6 +1263,7 @@ export function startApp(): void {
       case 'team': body = tdHead('개발', t.title, t.detail) + `<div class="row td-btns"><button class="btn ink" data-act="plan">새 차 기획</button><button class="btn" data-act="devTab">개발 현황</button></div>`; break;
       case 'motor': case 'motorResult': case 'motorRace': body = motorTodo(t); break; // 5.6.0
       case 'future': case 'futureDone': body = futureTodo(t); break; // 5.8.0
+      case 'special': case 'specialHalo': body = specialTodo(t); break; // 5.9.0
       case 'ready': body = tdHead('출시', t.title, t.detail) + `<div class="row td-btns">${go1('출시 준비')}</div>`; break;
       case 'reports': body = tdHead('보고', t.title, t.detail) + `<div class="row td-btns"><button class="btn ink" data-act="tdReports">보고 보기</button></div>`; break;
       default: body = tdHead(TODO_KIND_NAME[t.kind], t.title, t.detail) + `<div class="row td-btns">${go1('해당 화면으로')}</div>`;
@@ -1685,6 +1695,112 @@ export function startApp(): void {
     // 키 큰 화면(1366×1024 등): 성적 카드(판매 그래프·조언)를 무대 아래로 옮겨 무대를 차에 맞는 비율로 줄이고 오른쪽 칸 스크롤을 줄인다
     const t = false && tallStage(), c1 = t ? '' : card1; // 5.0.0 무대가 화면 높이를 다 쓰고 아래 칸은 스크롤이라 성적 카드는 패널에
     return { ov: ovh, panel: card2 ? pcols(card2 + fac, c1 + pnl + card3 + devCard + planCard + subCarsCard()) : c1 + fac + pnl + card3 + devCard + planCard + subCarsCard(), look: genLook(g), keys: keys + (t ? `<div class="key-more">${card1}</div>` : '') };
+  }
+
+  // ----- 5.9.0 특별한 차(차 탭 구역): 콘셉트카·초고급차 목록과 새로 만들기, 전시 무대 -----
+  let spSel: number | null = null;
+  const spMake = { kind: 'concept' as 'concept' | 'halo', body: '', theme: 'future' as 'future' | 'tech' | 'brand', step: 1, brand: null as number | null, elite: false, name: '' };
+  panel.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.matches('.sp-name input')) spMake.name = t.value; });
+  type SpI = ReturnType<typeof Q.specialInfo>; type SpCar = SpI['cars'][number];
+  /** 특별한 차의 3D 모습: 낮고 넓은 전시 비례·큰 바퀴(show). 콘셉트카는 2010년부터 전기 동력 모습, 얼굴은 10년 뒤 시대 */
+  const spLook = (c: { kind: 'concept' | 'halo'; body: string; color: string; year: number; chassisSeed?: number; faceSeed?: number }): CarLook =>
+    ({ ...lookOf({ body: c.body, powertrain: c.kind === 'concept' && c.year >= 2010 ? 'ev' : 'gasoline', tier: 3, color: c.color, wheels: 2, year: c.kind === 'concept' ? Math.min(2030, c.year + 10) : c.year, chassisSeed: c.chassisSeed, faceSeed: c.faceSeed }), wheel: 2, sporty: c.kind === 'halo' && (c.body === 'sports' || c.body === 'coupe'), show: c.kind }); // 콘셉트카는 한 시대 앞의 얼굴
+  /** 같은 차급의 일반 차(비교용): 같은 시드·시대, 보통 바퀴, 회색 */
+  const spPlain = (c: { body: string; year: number; chassisSeed?: number; faceSeed?: number }): CarLook => lookOf({ body: c.body, powertrain: 'gasoline', tier: 2, color: '#7d8794', wheels: 1, year: c.year, chassisSeed: c.chassisSeed, faceSeed: c.faceSeed });
+  const spStatus = (c: SpCar) => c.status === 'build' ? `${c.kind === 'concept' ? '제작' : '개발'} 중 · ${c.monthsLeft}개월 남음` : c.kind === 'concept' ? `${c.doneYear}년 모터쇼 공개` : c.status === 'onSale' ? `인도 중 ${c.sold ?? 0}/${(c.sold ?? 0) + (c.left ?? 0)}대` : `${c.doneYear}년 완성 · ${c.sold ?? 0}대 인도`;
+  const spKindName = (c: { kind: string }) => (c.kind === 'concept' ? '콘셉트카' : '초고급차');
+  function specialView(): View {
+    const s = game!.state, I = Q.specialInfo(s), y = yearOf(s.week);
+    if (spSel !== null && !I.cars.some((c) => c.id === spSel)) spSel = null;
+    const sel = spSel === null ? null : I.cars.find((c) => c.id === spSel)!;
+    // 새로 만들기 값 맞추기
+    const bodies = spMake.kind === 'concept' ? I.concept.bodies : I.halo.bodies;
+    if (!bodies.some((b) => b.id === spMake.body)) spMake.body = bodies[0]?.id ?? 'sedanS';
+    if (spMake.brand !== null && !I.brands.some((b) => b.id === spMake.brand)) spMake.brand = null;
+    if (spMake.kind === 'halo' && spMake.elite && I.halo.eliteWhy) spMake.elite = false;
+    const brandColor = I.brands.find((b) => b.id === spMake.brand) ? s.subs!.find((x) => x.id === spMake.brand)!.color : null;
+    const pvColor = spMake.kind === 'halo' ? brandColor ?? '#20304f' : spMake.theme === 'brand' && brandColor ? brandColor : spMake.theme === 'tech' ? '#9fb8cc' : spMake.theme === 'brand' ? '#c9a24a' : '#e9edf2';
+    const look = sel ? spLook({ ...sel, year: sel.year }) : spLook({ kind: spMake.kind, body: spMake.body, color: pvColor, year: y, chassisSeed: 1 + s.nextId, faceSeed: 2 + s.nextId });
+    isShow = true;
+    const ov = sel ? ovTop(`특별한 차 · ${spKindName(sel)}${sel.themeName ? ` · ${esc(sel.themeName)}` : ''}`, esc(sel.name), `${sel.bodyName} · ${sel.stepName} · ${sel.brandName}`, spStatus(sel)) + ovHint
+      : ovTop('특별한 차 · 미리 보기', spMake.kind === 'concept' ? '새 콘셉트카' : '새 초고급차', `${bodies.find((b) => b.id === spMake.body)?.name ?? ''} · 전시 비례(낮고 넓게·큰 바퀴)`, '시작하면 이 모습으로 만듭니다') + ovHint;
+    const sum = `<div class="card sp-sum"><p class="lbl">특별한 차${ib('term:콘셉트카')}</p><p class="hint">팔지 않는 콘셉트카와 소량만 만드는 초고급차입니다. 실패하지 않고, 예산이 적으면 효과가 작을 뿐입니다.${I.delegated ? ' 기획 임원에게 콘셉트카·특별 주문을 위임했습니다.' : ''}${ib('term:특별한 차 위임')}</p>
+      <div class="kpis">${kpi('누적 지출', money(I.spent))}${kpi('누적 수입', money(I.earned))}${kpi('본사 차 수요', I.demand > 0 ? `+${Math.round(I.demand * 1000) / 10}%` : '—')}${kpi('맞춤 제작 부서', I.shop.lv ? `${I.shop.lv}<span>등급</span>` : I.shop.build ? '공사 중' : '없음')}</div></div>`;
+    const list = I.cars.length ? `<div class="card sp-list"><p class="lbl">만든 차 ${I.cars.length}대</p><div class="sp-items" role="list">${I.cars.map((c) => `<button class="sp-it${c.id === spSel ? ' on' : ''}" role="listitem" data-act="spSel" data-id="${c.id}" aria-pressed="${c.id === spSel}"><span><b>${esc(c.name)}</b><small>${spKindName(c)} · ${c.bodyName} · ${esc(spStatus(c))}</small></span>${c.status === 'build' ? `<span class="prog"><u style="width:${(c.prog * 100).toFixed(1)}%"></u></span>` : ''}</button>`).join('')}</div>
+      ${sel ? '<button class="btn" data-act="spSel" data-id="" style="width:100%;margin-top:8px">새로 만들기로 돌아가기</button>' : ''}</div>` : '';
+    return { ov, panel: pcols(sum + (sel ? spDetail(sel) : spForm(I)), list + spCompare(sel ? { ...sel } : { kind: spMake.kind, body: spMake.body, color: pvColor, year: y, chassisSeed: 1 + s.nextId, faceSeed: 2 + s.nextId })), look };
+  }
+  /** 일반 차와 나란히(같은 차급·같은 시드) */
+  function spCompare(c: { kind: 'concept' | 'halo'; body: string; color: string; year: number; chassisSeed?: number; faceSeed?: number }): string {
+    return `<div class="card sp-cmp"><p class="lbl">일반 차와 나란히</p><div class="sp-pair"><figure>${thumb(spLook(c), -0.65, 240, 150)}<figcaption>${spKindName(c)}</figcaption></figure><figure>${thumb(spPlain(c), -0.65, 240, 150)}<figcaption>같은 차급 일반 차</figcaption></figure></div>
+      <p class="note">전시용 차는 더 낮고 넓으며 큰 바퀴와 에어로 부품을 답니다. ${c.kind === 'concept' ? '콘셉트카는 진주빛 도장과 빛나는 띠를 두릅니다.' : '초고급차는 금속감이 깊은 도장과 금색 캘리퍼를 씁니다.'}</p></div>`;
+  }
+  const spSeg = (act: string, items: { v: string; label: string; sub?: string; on: boolean; dis?: string | null }[], aria: string) =>
+    `<div class="seg ms-steps sp-seg" role="group" aria-label="${aria}">${items.map((x) => `<button data-act="${act}" data-v="${x.v}" aria-pressed="${x.on}" ${x.dis ? `disabled title="${esc(x.dis)}"` : ''}>${esc(x.label)}${x.sub ? `<small>${x.sub}</small>` : ''}</button>`).join('')}</div>`;
+  /** 새로 만들기(콘셉트카·초고급차) */
+  function spForm(I: SpI): string {
+    const s = game!.state, k = spMake.kind, C = config.special.concept, H = config.special.halo;
+    const tabs = spSeg('spKind', [{ v: 'concept', label: '콘셉트카', sub: `본사 ${C.hq}등급부터`, on: k === 'concept' }, { v: 'halo', label: '초고급차', sub: `본사 ${H.hq}등급·평판 ${H.minRep}`, on: k === 'halo' }], '만들 차');
+    const brands = I.brands.length ? `<p class="lbl">이름</p>${spSeg('spBrand', [{ v: '', label: s.companyName, sub: '본사', on: spMake.brand === null }, ...I.brands.map((b) => ({ v: String(b.id), label: b.name, sub: `고급 브랜드 · ${b.tierName}`, on: spMake.brand === b.id }))], '이름으로 낼 곳')}` : '';
+    const bodies = (k === 'concept' ? I.concept.bodies : I.halo.bodies).map((b) => ({ v: b.id, label: b.name, on: spMake.body === b.id }));
+    let body = '', why: string | null, btn = '';
+    if (k === 'concept') {
+      const fx = Q.conceptFx(s, spMake.theme, spMake.step), cost = I.concept.steps[spMake.step].cost;
+      why = I.concept.why ?? Q.conceptError(s, { body: spMake.body, theme: spMake.theme, step: spMake.step, brand: spMake.brand });
+      body = `<p class="lbl">차급</p>${spSeg('spBody', bodies, '차급')}<p class="lbl">주제${ib('term:콘셉트카 주제')}</p>${spSeg('spTheme', C.themes.map((t) => ({ v: t.id, label: t.name, sub: esc(t.desc.split('.')[0]), on: spMake.theme === t.id })), '주제')}${brands}
+        <p class="lbl">예산 단계</p>${spSeg('spStep', I.concept.steps.map((x) => ({ v: String(x.i), label: x.name, sub: `${money(x.cost)} · ${x.months}개월`, on: spMake.step === x.i })), '예산 단계')}
+        <table class="tbl sp-fx"><tr><td>공개 때 평판</td><td class="r">+${Math.round(fx.rep * (spMake.brand !== null ? config.special.halo.brand.hqRep * 2 : 1))}</td></tr><tr><td>${spMake.brand === null ? '본사' : '브랜드'} 차 수요</td><td class="r">+${Math.round(fx.demand * 1000) / 10}% · ${fx.demandMonths}개월</td></tr>
+        <tr><td>양산 반영${ib('term:양산 반영')}</td><td class="r">${fx.window}개월 안 ${esc(bodyById(spMake.body).name)} 신차 평론 +${fx.critic}</td></tr><tr><td>디자이너 경험</td><td class="r">상위 ${C.expN}명 능력 +${fx.exp}</td></tr>${spMake.brand !== null ? `<tr><td>브랜드 유산</td><td class="r">+${fx.her}</td></tr>` : ''}</table>
+        ${fx.boosted ? '<p class="hint">끝낸 미래 기술 과제를 보여 주어 효과가 +50% 커집니다.</p>' : ''}`;
+      btn = `<button class="go" data-act="spStart" ${why ? 'disabled' : ''}>제작 시작 · ${money(cost)}</button>`;
+    } else {
+      const P = Q.haloPlan(s, spMake.body, spMake.step, spMake.elite);
+      why = I.halo.why ?? Q.haloError(s, { body: spMake.body, step: spMake.step, brand: spMake.brand, elite: spMake.elite });
+      const b = I.brands.find((x) => x.id === spMake.brand), HB = H.brand;
+      body = `<p class="lbl">차급</p>${bodies.length ? spSeg('spBody', bodies, '차급') : '<p class="hint">쿠페·대형 세단·대형 SUV·스포츠카를 쓸 수 있어야 합니다.</p>'}${brands}
+        <p class="lbl">예산 단계</p>${spSeg('spStep', I.halo.steps.map((x) => ({ v: String(x.i), label: x.name, sub: `${money(x.cost)} · ${x.months}개월 · ${x.units}대`, on: spMake.step === x.i })), '예산 단계')}
+        <div class="toggle sp-elite"><span>직속 전담팀이 맡기<small>${I.halo.eliteWhy ? esc(I.halo.eliteWhy) : `평론 +${H.eliteCritic}·평판 +${Math.round(H.eliteRep * 100)}%, 그동안 전담팀은 다른 차를 개발하지 않습니다`}</small></span><button class="btn${spMake.elite ? ' ink' : ''}" data-act="spElite" aria-pressed="${spMake.elite}" ${I.halo.eliteWhy ? 'disabled' : ''}>${spMake.elite ? '맡김' : '맡기지 않음'}</button></div>
+        <table class="tbl sp-fx"><tr><td>예상 평론</td><td class="r">${P.review.toFixed(1)}</td></tr><tr><td>인도 대수</td><td class="r">${P.sold}/${P.units}대 · 대당 ${money(P.price)}</td></tr><tr><td>판매액 − 생산 원가</td><td class="r">${money(P.sold * (P.price - P.uc))}</td></tr>
+        <tr><td>본사 평판</td><td class="r">+${Math.round(P.rep * (b ? HB.hqRep : 1))}</td></tr>${b ? `<tr><td>「${esc(b.name)}」 유산·격 목표</td><td class="r">+${HB.her[spMake.step]} · +${HB.pts[spMake.step]}점(${HB.ptsMonths}개월)</td></tr><tr><td>브랜드 모델 수요</td><td class="r">+${Math.round(HB.vol[spMake.step] * 100)}% · ${H.demandMonths}개월</td></tr>` : `<tr><td>본사 차 수요</td><td class="r">+${Math.round(P.demand * 100)}% · ${H.demandMonths}개월</td></tr>`}</table>
+        <p class="note">개발비가 크고 판매액으로 다 돌아오지 않습니다. 주된 보상은 평판·브랜드 격·유산입니다. 큰 결정이라 위임하지 않습니다.${ib('term:초고급차')}</p>`;
+      btn = `<button class="go" data-act="spStart" ${why ? 'disabled' : ''}>개발 시작 · ${money(P.cost)}</button>`;
+    }
+    const name = `<label class="sp-name"><span class="lbl">이름(비우면 자동)</span><input type="text" maxlength="20" aria-label="이름" value="${esc(spMake.name)}" placeholder="${k === 'concept' ? '예: 비전 ' + yearOf(s.week) : '예: ' + esc(s.companyName) + ' 원'}"></label>`;
+    return `<div class="card sp-form"><p class="lbl">새로 만들기</p>${tabs}${body}${name}${why ? `<div class="badbox sp-why">${esc(why)}</div>` : ''}${btn}<p class="note">착수비는 이번 달 결산에서 나갑니다. 낸 뒤에도 운영비 ${I.reserveMonths}개월 치가 남아야 시작할 수 있습니다. 회사가 클수록 비용이 큽니다(지금 ${Math.round(I.scale * 100) / 100}배).</p></div>`;
+  }
+  /** 고른 차 자세히 */
+  function spDetail(c: SpCar): string {
+    const rows: [string, string][] = [['착수', `${c.year}년 · ${money(c.cost)}`], ['예산 단계', esc(c.stepName)], ['이름', esc(c.brandName)]];
+    if (c.status === 'build') rows.push([c.kind === 'concept' ? '공개' : '완성', `${c.monthsLeft}개월 뒤${c.elite ? ' · 직속 전담팀이 맡음' : ''}`]);
+    else if (c.kind === 'concept') {
+      rows.push(['공개', `${c.doneYear}년 모터쇼`], ['평판', `+${Math.round(c.rep ?? 0)}`], [`${c.brand === null ? '본사' : '브랜드'} 차 수요`, `+${Math.round((c.demand ?? 0) * 1000) / 10}%${c.demandLeft ? ` · ${c.demandLeft}개월 남음` : ' · 끝남'}`],
+        ['양산 반영', `${c.bodyName} 신차 평론 +${c.critic}${c.criticLeft ? ` · ${c.criticLeft}개월 남음` : ' · 끝남'}`]);
+      if (c.designers?.length) rows.push(['디자이너 경험', esc(c.designers.join('·'))]);
+      if (c.her) rows.push(['브랜드 유산', `+${c.her}`]);
+    } else {
+      rows.push(['완성', `${c.doneYear}년`], ['평론', (c.review ?? 0).toFixed(1)], ['인도', `${c.sold ?? 0}대${c.left ? ` · 남은 ${c.left}대` : ''} · 대당 ${money(c.price ?? 0)}`], ['판매액', money(c.rev ?? 0)], ['평판', `+${Math.round(c.rep ?? 0)}`],
+        [`${c.brand === null ? '본사 차' : '브랜드 모델'} 수요`, `+${Math.round((c.demand ?? 0) * 100)}%${c.demandLeft ? ` · ${c.demandLeft}개월 남음` : ' · 끝남'}`]);
+      if (c.her) rows.push(['브랜드 유산·격 목표', `+${c.her} · +${c.pts}점${c.ptsLeft ? `(${c.ptsLeft}개월 남음)` : '(끝남)'}`]);
+    }
+    return `<div class="card sp-det"><p class="lbl">${spKindName(c)}${c.themeName ? ` · ${esc(c.themeName)}` : ''}</p><h2>${esc(c.name)}</h2>${c.status === 'build' ? `<div class="prog"><u style="width:${(c.prog * 100).toFixed(1)}%"></u></div>` : ''}
+      <table class="tbl">${rows.map(([a, b]) => `<tr><td>${a}</td><td class="r">${b}</td></tr>`).join('')}</table>${c.status !== 'build' && !c.ack ? `<button class="btn ink" data-act="spAck" data-id="${c.id}" style="width:100%;margin-top:8px">확인</button>` : ''}</div>`;
+  }
+  /** 오늘 탭: 공개·완성([확인]·[보기]), 초고급차 제안 */
+  function specialTodo(t: Q.TodoItem): string {
+    const id = Number(t.key.split(':')[1] ?? 0);
+    if (t.kind === 'specialHalo') return tdHead('특별한 차', t.title, t.detail) + `<div class="row td-btns"><button class="btn ink" data-act="spGo" data-v="halo">초고급차 살펴보기</button><button class="btn" data-act="spAck" data-id="0">다음에</button></div>`;
+    return tdHead('특별한 차', t.title, t.detail) + `<div class="td-card"><div class="sp-pair">${(() => { const c = Q.specialInfo(game!.state).cars.find((x) => x.id === id); return c ? `<figure>${thumb(spLook(c), -0.65, 240, 150)}<figcaption>${esc(c.name)}</figcaption></figure>` : ''; })()}</div><div class="row td-btns"><button class="btn ink" data-act="spAck" data-id="${id}">확인</button><button class="btn" data-act="spGo" data-v="${id}">전시 무대에서 보기</button></div></div>`;
+  }
+  /** 그룹 › 본사: 맞춤 제작 부서 */
+  function shopCard(): string {
+    const s = game!.state, I = Q.specialInfo(s), sh = I.shop, L = sh.levels, nx = L[sh.lv], pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
+    const rates = sh.rates.length ? `<table class="tbl"><tr><th>대상</th><th class="r">맞춤 주문 비율</th><th class="r">웃돈</th></tr>${sh.rates.map((r) => `<tr><td>${esc(r.name)}</td><td class="r">${pct(r.rate)}</td><td class="r">+${pct(r.prem)}</td></tr>`).join('')}</table>` : '';
+    const last = s.special?.lastBespoke;
+    return `<div class="card sp-shop"><p class="lbl">맞춤 제작 부서${ib('term:맞춤 제작 부서')} · ${sh.lv ? `${sh.lv}등급` : '없음'}</p><h2>${sh.lv ? `${esc(sh.target)} 구매자의 맞춤 주문` : '고급 차 구매자의 맞춤 주문을 받는 부서'}</h2>
+      <div class="kpis">${kpi('월 유지비', sh.lv ? money(L[sh.lv - 1].upkeep) : '—')}${kpi('지난달 웃돈', last ? money(last) : '—')}${kpi('특별 주문', `${sh.orders}<span>건</span>`)}${kpi('누적 수입', money((I.parts?.earned.bespoke ?? 0) + (I.parts?.earned.order ?? 0)))}</div>${rates}
+      ${sh.build ? `<p class="hint">${sh.build.level}등급 공사 중 · ${sh.build.left}개월 남음</p>` : nx ? `<table class="tbl" style="margin-top:8px"><tr><th>${sh.lv ? '증설하면' : '세우면'} · ${sh.lv + 1}등급</th><th class="r"></th></tr><tr><td>맞춤 주문 비율·웃돈(격 0 기준)</td><td class="r">${pct(nx.rate)} · +${pct(nx.prem)}</td></tr><tr><td>월 유지비</td><td class="r">${money(nx.upkeep)}</td></tr><tr><td>특별 주문${ib('term:특별 주문')}</td><td class="r">한 달 ${pct(config.special.shop.order.chance[sh.lv])} 확률</td></tr></table>
+        ${sh.why ? `<div class="badbox" style="margin-top:8px">${esc(sh.why)}</div>` : ''}<button class="go" data-act="spShop" ${sh.why ? 'disabled' : ''}>${sh.lv ? '부서 증설' : '부서 세우기'} · ${money(nx.cost)} <small>(${nx.months}개월)</small></button>` : '<p class="hint">가장 높은 등급입니다.</p>'}
+      <p class="note">고급 브랜드가 있으면 그 브랜드 구매자, 없으면 본사 대형 세단·대형 SUV·쿠페·스포츠카 구매자가 대상입니다. 브랜드 격이 높을수록 비율과 웃돈이 큽니다. 부서 건설은 위임하지 않습니다.</p></div>`;
   }
 
   // ----- 신차 기획 첫 화면(8.7) -----
@@ -2824,7 +2940,7 @@ export function startApp(): void {
     const models = `<div class="card lux-models"><h3>모델과 플랫폼${ib('term:브랜드 플랫폼')} <small class="hint">전용 ${x.models.filter((m) => m.plat === 'own').length}/${x.models.length}</small></h3>${x.models.length ? `<div class="lux-mrows">${x.models.map((m) => `<div class="lux-mrow"><span><b>${esc(m.name)}</b><small>${esc(m.bodyName)} · 평론 ${score(m.critic)} · 지금 ${m.plat === 'own' ? '브랜드 전용' : '본사 공유'}${m.flag ? ' · 기함' : ''}${m.fit ? ' · 정체성 맞음' : ''}</small></span>${plat(m)}</div>`).join('')}</div>` : '<p class="hint">아직 모델이 없습니다.</p>'}
       <p class="note">브랜드 전용 플랫폼은 개발비 +${Math.round((LX.plat.dev - 1) * 100)}%, 대당 원가 +${Math.round((LX.plat.cost - 1) * 100)}%이고, 모델 절반 이상이 전용이면 격 상한이 한 단계 오릅니다(공유 범위가 넓으면 고급까지, 그 밖은 최고급까지). 바꾼 플랫폼은 다음 세대부터 씁니다. 신차 기획·제작 지시 때도 고를 수 있습니다.</p></div>`;
     const her = `<div class="card lux-her"><h3>브랜드 유산${ib('term:브랜드 유산')} <small class="hint">${x.her}점</small></h3>${x.hist.length ? `<ol class="lux-hist">${x.hist.map((h) => `<li><small>${h.year}</small><span>${esc(h.text)}</span><b>+${h.pts}</b></li>`).join('')}</ol>` : '<p class="hint">아직 쌓인 유산이 없습니다.</p>'}
-      <p class="note">수상 +${LX.heritage.award}, 본사 모터스포츠 우승 +${LX.heritage.motor}, 수작(평론 ${LX.heritage.opusCritic} 이상·수작 배지) +${LX.heritage.opus}, ${LX.heritage.longGen}세대부터 이어 가는 모델 +${LX.heritage.long}. 유산은 줄지 않습니다.</p></div>`;
+      <p class="note">수상 +${LX.heritage.award}, 본사 모터스포츠 우승 +${LX.heritage.motor}, 수작(평론 ${LX.heritage.opusCritic} 이상·수작 배지) +${LX.heritage.opus}, ${LX.heritage.longGen}세대부터 이어 가는 모델 +${LX.heritage.long}. 이 브랜드 이름으로 낸 콘셉트카·초고급차와 맞춤 제작 특별 주문도 유산을 더합니다. 유산은 줄지 않습니다.</p></div>`;
     const tabs = `<div class="seg lux-tabs" role="tablist">${([['over', '개요', '격·정체성·생산·가격'], ['prod', '제품', '디자인·라인업·특별판'], ['org', '마케팅·조직', '예산·전용 조직']] as const).map(([k, n, sm]) => `<button role="tab" data-act="luxTab" data-v="${k}" aria-selected="${luxTab === k}">${n}<small>${sm}</small></button>`).join('')}</div>`;
     const body = luxTab === 'prod' ? pcols(luxLookCard(d) + flag, models + luxProdCard(d)) : luxTab === 'org' ? pcols(luxMktCard(d), luxOrgCard(d)) : pcols(tier + her, ident + scar + price);
     return `<div class="lux-wrap"><div class="lux-title"><span class="lux-tier-tag">${esc(x.tierName)}</span><b>고급 브랜드 운영</b>${x.slogan ? `<i>“${esc(x.slogan)}”</i>` : ''}</div>${tabs}${body}</div>`;
@@ -3067,7 +3183,7 @@ export function startApp(): void {
       ${h.canUpgrade ? '' : `<div class="badbox" style="margin-top:10px">${esc(h.reason ?? '')}</div>`}
       <button class="go" data-act="upgradeHQ" ${h.canUpgrade ? '' : 'disabled'}>본사 키우기 · ${money(n.cost)}</button></div>`
       : '<div class="card"><h3>최고 등급입니다</h3><p class="hint">본사가 가장 큰 등급입니다.</p></div>';
-    return `<div class="cols">${cur}${next}</div>`;
+    return `<div class="cols">${cur}${next}${config.special.on ? shopCard() : ''}</div>`;
   }
 
   function factoryTab(): string {
@@ -3814,6 +3930,24 @@ export function startApp(): void {
       }
       // ---- 회사(9장) ----
       case 'techSel': futSel = null; showTech(v); return;
+      // 5.9.0 특별한 차
+      case 'spOpen': spSel = null; devFrom = 'car'; go('special'); return;
+      case 'spGo': sheet.hidden = true; closeDrawer(); if (v === 'halo') { spSel = null; spMake.kind = 'halo'; } else spSel = Number(v) || null; go('special'); return;
+      case 'spSel': spSel = el.dataset.id ? Number(el.dataset.id) : null; lastPanel = ''; render(); return;
+      case 'spKind': spMake.kind = v === 'halo' ? 'halo' : 'concept'; spMake.step = v === 'halo' ? 0 : 1; if (v === 'halo' && game && !game.state.special?.haloSeen && !Q.haloOpenError(game.state)) game.command({ type: 'ackSpecial', id: 0 }); lastPanel = ''; render(); return;
+      case 'spBody': spMake.body = v; lastPanel = ''; render(); return;
+      case 'spTheme': spMake.theme = v as typeof spMake.theme; lastPanel = ''; render(); return;
+      case 'spStep': spMake.step = Number(v); lastPanel = ''; render(); return;
+      case 'spBrand': spMake.brand = v ? Number(v) : null; lastPanel = ''; render(); return;
+      case 'spElite': spMake.elite = !spMake.elite; lastPanel = ''; render(); return;
+      case 'spStart': {
+        if (!game) return; spMake.name = panel.querySelector<HTMLInputElement>('.sp-name input')?.value ?? spMake.name; const nm = spMake.name.trim() || undefined;
+        const r = spMake.kind === 'concept' ? game.command({ type: 'startConcept', body: spMake.body, theme: spMake.theme, step: spMake.step, brand: spMake.brand, name: nm }) : game.command({ type: 'startHalo', body: spMake.body, step: spMake.step, brand: spMake.brand, elite: spMake.elite, name: nm });
+        if (run(r)) { const c = game.state.special!.cars.at(-1)!; spSel = c.id; spMake.name = ''; toast(`「${c.name}」 ${c.kind === 'concept' ? '제작' : '개발'}을 시작했습니다. ${c.done - c.start}개월 뒤 ${c.kind === 'concept' ? '모터쇼에서 공개합니다' : '완성됩니다'}.`); render(); }
+        return;
+      }
+      case 'spAck': if (game && run(game.command({ type: 'ackSpecial', id: Number(el.dataset.id) }))) render(); return;
+      case 'spShop': if (game && run(game.command({ type: 'buildSpecialShop' }))) { toast('맞춤 제작 부서 공사를 시작했습니다.'); render(); } return;
       // 5.8.0 미래 기술
       case 'futSel': futSel = futSel === v && !todayWide() ? null : v; techSel = null; lastPanel = ''; render(); return;
       case 'futGo': futSel = v || null; techSel = null; sheet.hidden = true; closeDrawer(); if (screen !== 'research') go('research'); else { lastPanel = ''; render(); } return;
