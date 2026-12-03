@@ -8,6 +8,7 @@ import { motorResearchMult } from './motor';
 import { futurePtCut } from './future';
 import { REGION, eraTimeline } from './events';
 import type { Battery, BodyDef, CarState, GameEvent, OptionDef, PowertrainDef, Staff, TechDef, TechEffect, TechField } from './types';
+import { traitAdd } from './trait';
 
 const R = config.research;
 type UnlockType = 'body' | 'option' | 'powertrain';
@@ -105,7 +106,7 @@ export function researchError(s: CarState, techId: string): string | null {
 export const staffResearchPoints = (x: Staff, week: number): number =>
   x.role !== 'engineer' || isAway(x, week) ? 0 : (x.ability / R.pointsDiv) * (x.lab ? R.labMult : x.projectId !== null ? R.projectShare : 1);
 /** 3.5.0 기술 제휴 중이면 제휴 한 곳마다 × (1 + config.rivalry.alliance.speed)만큼 더 */
-export const weeklyResearchPoints = (s: CarState): number => s.staff.reduce((a, x) => a + staffResearchPoints(x, s.week), 0) * (1 + (s.rivalry?.alliances.length ?? 0) * config.rivalry.alliance.speed);
+export const weeklyResearchPoints = (s: CarState): number => s.staff.reduce((a, x) => a + staffResearchPoints(x, s.week), 0) * (1 + (s.rivalry?.alliances.length ?? 0) * config.rivalry.alliance.speed) * (1 + traitAdd(s, 'research')); // 6.2.0 기술 중심
 
 /** 전기차 추가 원가(%)가 이 기술 직전·직후에 얼마인지: 자료 순서대로 앞선 배터리 연구를 모두 했다고 본다 */
 function evCostSpan(t: TechDef, cut: number): [number, number] {

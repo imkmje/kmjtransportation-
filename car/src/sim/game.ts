@@ -21,7 +21,8 @@ import { josa } from './josa';
 import { Rng, hash32 } from './rng';
 import { EV, chargeMinutes, expectedRange, platformUMult, projectPlatform, rangeKm } from './ev';
 import { DIFFICULTIES, diffOf } from './difficulty';
-import { applyLateStart, challengeError, eraStartOf, failChallenge, hasChallenge, startCash, startOptionsError } from './start';
+import { applyLateStart, applyScenarioStart, challengeError, eraStartOf, failChallenge, hasChallenge, newScenRun, scenDef, scenMonth, startCash, startOptionsError, type ScenId } from './start';
+import { setTrait, traitAdd, traitMonth } from './trait';
 import { bestPrice } from './queries';
 import { ensureHist, newPnl, noteCar, pnlOf, startHist } from './history';
 import { clearError, clearPriceOf, fixError, fixTeam } from './insight';
@@ -37,13 +38,13 @@ import { applyCrisisChoice, crisisAuto, crisisCommand, crisisDelegated, crisisMo
 import { AUTO_KINDS, autoAnswerOk, autoHold, autoInitial, autoOn, autoPick } from './autodecide';
 import { EXEC_TITLE, execCommand, execExpire, execMonth, execPay, execWeek, monthlyFixed, type ExecCtx } from './execs';
 import { dateLabel, isMonthEnd, monthLabel, monthOf, monthTime, yearOf } from './time';
-import { STATS, type CarState, type Command, type CommandResult, type Edition, type GameEvent, type Generation, type LedgerCar, type LedgerEntry, type PricePolicy, type PendingChoice, type Project, type YearLog, type ProjectKind, type ProjectSpec, type Staff, type Stats, type Difficulty, type StartCondition, type Challenge, type CrisisMode } from './types';
+import { STATS, type CarState, type Command, type CommandResult, type Edition, type GameEvent, type Generation, type LedgerCar, type LedgerEntry, type PricePolicy, type PendingChoice, type Project, type YearLog, type ProjectKind, type ProjectSpec, type Staff, type Stats, type Difficulty, type StartCondition, type Challenge, type CrisisMode, type TraitId, type ScenarioId } from './types';
 
 /** 저장 형식 번호. 2: 차종의 일생(페이스리프트·풀체인지·3D 시드·경쟁 차 교체). 3: 직원·본사·공장(9장). 4: 연구·시대 사건·조합 노트·차체 10종(10·11장, 5.5).
  *  형식 1·2·3은 fromJSON이 올린다 */
-export const SAVE_VERSION = 20; // 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
+export const SAVE_VERSION = 21; // 21(6.2.0): 회사 성향(trait, 옛 판은 traitPick으로 한 번 고름)·시나리오(start.scen). 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
 /** difficulty: 생략하면 'easy'(0.4.1 새 게임 기본) */
-export interface GameOptions { seed: number; companyName?: string; difficulty?: Difficulty; startYear?: number; condition?: StartCondition; challenges?: Challenge[]; crisis?: CrisisMode } // 6.1.0 위기 사건(생략하면 끔: 6.0.1과 같은 판. 새 게임 화면은 보통을 넘긴다). 1.5.0 시작 연도(기본 1970)·조건(기본 보통)·도전 과제(기본 없음)
+export interface GameOptions { seed: number; companyName?: string; difficulty?: Difficulty; startYear?: number; condition?: StartCondition; challenges?: Challenge[]; crisis?: CrisisMode; trait?: TraitId; scenario?: ScenarioId } // 6.2.0 회사 성향(생략·none = 성향 없음)·시나리오(생략·free = 자유 판, 시작 연도·위기는 시나리오가 정한다). 6.1.0 위기 사건(생략하면 끔: 6.0.1과 같은 판. 새 게임 화면은 보통을 넘긴다). 1.5.0 시작 연도(기본 1970)·조건(기본 보통)·도전 과제(기본 없음)
 
 const fail = (reason: string): CommandResult => ({ ok: false, reason });
 const OK: CommandResult = { ok: true };
@@ -118,9 +119,13 @@ export class Game {
     const difficulty = opts.difficulty ?? 'easy';
     if (!DIFFICULTIES.includes(difficulty)) throw new Error(`없는 난이도: ${difficulty}`);
     const D = config.difficulty[difficulty];
-    const startYear = opts.startYear ?? config.time.startYear, condition = opts.condition ?? 'normal', challenges = [...(opts.challenges ?? [])];
-    const se = startOptionsError(startYear, condition, challenges);
+    const scen = opts.scenario && opts.scenario !== 'free' ? opts.scenario as ScenId : null, sd = scen ? scenDef(scen) : null;
+    if (scen && !sd) throw new Error(`없는 시나리오: ${scen}`);
+    if (opts.trait && opts.trait !== 'none' && !(opts.trait in config.trait.list)) throw new Error(`없는 성향: ${opts.trait}`);
+    const startYear = sd ? sd.year : opts.startYear ?? config.time.startYear, condition = opts.condition ?? 'normal', challenges = [...(opts.challenges ?? [])];
+    const se = startOptionsError(startYear, condition, challenges, !!sd);
     if (se) throw new Error(se);
+    const crisis = sd?.crisis ? sd.crisis as CrisisMode : opts.crisis;
     const Y = eraStartOf(startYear);
     const rng = new Rng(opts.seed);
     const pool = [...NAMES.staff];
@@ -138,10 +143,12 @@ export class Game {
       staff, candidates: [], hqLevel: Y.hq, factory: { level: Y.factory, build: null }, batteryPlant: { level: 0, build: null },
       projects: [], nameplates: [], rivals, ledger: [], pendingDev: 0, pendingOneOff: 0, nextId: staff.length + 1,
       research: { done: [], active: [], early: [] }, events: { pending: [], mods: [], news: [] }, knownCombos: [], history: [], rivalry: emptyRivalry(),
-      ...(startYear !== config.time.startYear || condition !== 'normal' || challenges.length ? { start: { year: startYear, condition, challenges } } : {}),
-      ...(opts.crisis && opts.crisis !== 'off' ? { crisis: newCrisis(opts.crisis) } : {}),
+      ...(startYear !== config.time.startYear || condition !== 'normal' || challenges.length || scen ? { start: { year: startYear, condition, challenges, ...(scen ? { scen: newScenRun(scen) } : {}) } } : {}),
+      ...(crisis && crisis !== 'off' ? { crisis: newCrisis(crisis) } : {}),
     };
     state.cash = startCash(state); // 1.5.0 난이도 × 시작 연도 × 시작 조건
+    applyScenarioStart(state); // 6.2.0 시나리오의 현금 배수·평판·빚·본사
+    if (opts.trait) setTrait(state, opts.trait); // 6.2.0 회사 성향
     applyLateStart(state, startYear);
     for (const x of staff) startHist(x, state.week);
     return new Game(state);
@@ -233,6 +240,7 @@ export class Game {
       if (g.status === 'ending') d *= config.discontinue.lastMonthMult; // 단종 달: 재고 처분
       if ((g.awardUntil ?? -1) > m) d *= 1 + config.rivalry.awards.salesBoost; // 3.5.0 수상 판매 보너스
       if (s.motor) d *= motorSalesMult(s, g, m); // 5.6.0 모터스포츠 보상
+      if (s.trait) d *= 1 + (config.motorsport.sports.includes(g.body) ? traitAdd(s, 'sports') : 0) + (g.segment === 'rich' ? traitAdd(s, 'rich') : 0) + (m - g.launchMonth < config.time.monthsPerYear ? traitAdd(s, 'fresh') : 0); // 6.2.0 모터스포츠 혈통·고급 지향, 출시 첫 1년
       if (s.future) d *= futureDemandMult(s, { body: g.body, powertrain: g.powertrain, options: currentEdition(g).options }, m); // 5.8.0 미래 기술 과제의 끝낸 단계
       if (s.special) d *= specialDemandMult(s, m); // 5.9.0 콘셉트카·초고급차 후광
       if (s.crisis) d *= crisisMults(s, g, m).dom; // 6.1.0 위기 사건
@@ -345,10 +353,12 @@ export class Game {
         ev.push({ kind: 'cashWarning', text: `현금이 ${s.negMonths}개월째 마이너스입니다. ${diffOf(s).bankruptcyMonths}개월이 되면 파산합니다.${hasChallenge(s, 'noLoan') ? '' : room >= 10000 ? ` 대출 한도 ${won(Math.floor(room / 10000) * 10000)}${josa(won(Math.floor(room / 10000) * 10000), '이/가')} 남아 있습니다.` : ' 남은 대출 한도가 없습니다.'}` });
       }
     } else s.negMonths = 0;
+    if (s.trait) for (const r of traitMonth(s, ev)) this.addRep(r.value, r.reason, false); // 6.2.0 성향 이정표
+    if (s.start?.scen) scenMonth(s, ev); // 6.2.0 시나리오 목표·기한
     if (s.status === 'playing') execMonth(this.execCtx(), ev); // 0.7.0 위임 실행, 임원 제안(보고함)
   }
   /** 임원 모듈(execs.ts)에 넘기는 손잡이 */
-  private execCtx(): ExecCtx { return { s: this.state, rng: this.rng, spend: (c) => this.spend(c), run: (cmd) => this.exec(cmd), newName: () => this.newName() }; }
+  private execCtx(): ExecCtx { return { s: this.state, rng: this.rng, spend: (c) => this.spend(c), run: (cmd) => { const ce = challengeError(this.state, cmd); return ce ? fail(ce) : this.exec(cmd); }, newName: () => this.newName() }; } // 6.2.0 위임도 도전 과제·시나리오 조건을 지킨다
 
   private nameOf(g: Generation): string { return this.state.nameplates.find((n) => n.generations.includes(g))?.name ?? ''; }
 
@@ -584,7 +594,7 @@ export class Game {
         this.spend(cost);
         const bonus = Math.floor(repEffect(s.reputation) / H.repBonusDiv);
         for (let i = 0; i < H.candidates; i++) {
-          const ability = Math.min(100, this.rng.intIn(H.abilityMin[cmd.tier - 1], H.abilityMax[cmd.tier - 1]) + bonus);
+          const ability = Math.min(100, this.rng.intIn(H.abilityMin[cmd.tier - 1], H.abilityMax[cmd.tier - 1]) + bonus + traitAdd(s, 'hire')); // 6.2.0 인재 제일
           const potential = Math.min(100, ability + this.rng.intIn(H.potentialMin, H.potentialMax));
           s.candidates.push({ id: s.nextId++, name: this.newName(), role: cmd.role, ability, potential, salary: salaryOf(ability), expiresWeek: s.week + H.expireWeeks });
         }
@@ -630,7 +640,7 @@ export class Game {
         if (err) return fail(err);
         const T = x.elite ? config.elite.train : config.staff.train; // 4.1.0 전담팀원은 전담 교육(짧고 한계가 높다)
         this.spend(staffTrainCost(x));
-        x.ability = Math.min(trainCap(x), x.ability + this.rng.intIn(T.gainMin, T.gainMax)); // 능력은 바로 오르고, 4주 동안 산출 0(전담팀원은 성장 한계 + capAdd까지)
+        x.ability = Math.min(trainCap(x), x.ability + this.rng.intIn(T.gainMin, T.gainMax) + traitAdd(s, 'train')); // 6.2.0 인재 제일 +1.  능력은 바로 오르고, 4주 동안 산출 0(전담팀원은 성장 한계 + capAdd까지)
         x.trainings.push(s.week);
         return OK;
       }
@@ -736,6 +746,12 @@ export class Game {
         }
         return OK;
       }
+      case 'pickTrait': { // 6.2.0 옛 판에서 한 번(고르면 그때부터 적용, 바꿀 수 없다)
+        if (!s.traitPick) return fail('회사 성향은 새 게임에서 정했습니다. 바꿀 수 없습니다.');
+        if (cmd.trait !== 'none' && !(cmd.trait in config.trait.list)) return fail('없는 성향입니다.');
+        setTrait(s, cmd.trait); delete s.traitPick; return OK;
+      }
+      case 'ackTrait': if (s.traitPick) delete s.traitPick.notice; return OK;
       case 'setCrisisMode': case 'setCrisisPrep': case 'ackCrisis': { const x = crisisCommand(s, cmd)!; for (const r of x.rep) this.addRep(r.value, r.reason, false); return x.r; } // 6.1.0
       case 'setAutoDecideGuard': {
         const a = (s.autoDecide ??= { on: [] });
@@ -957,6 +973,8 @@ export class Game {
       }
       const fcr = futureCritic(s, p); // 5.8.0 미래 기술 과제의 끝낸 단계: 대상 차 평론 가산
       if (fcr > 0) { for (let i = 0; i < reviews.length; i++) reviews[i] = Math.round(Math.min(c.max, reviews[i] + fcr) * 10) / 10; events.push({ kind: 'news', category: 'research', text: `「${p.name}」 평론: 회사가 끝낸 미래 기술 과제가 담겨 점수가 ${Math.round(fcr * 10) / 10}점 올랐다.` }); }
+      const tcr = traitAdd(s, 'critic'); // 6.2.0 디자인 중심: 신차 평론 가산
+      if (tcr) for (let i = 0; i < reviews.length; i++) reviews[i] = Math.round(Math.min(c.max, reviews[i] + tcr) * 10) / 10;
       const ccr = s.special ? conceptCritic(s, p.body, month) : null; // 5.9.0 양산 반영: 같은 차급 콘셉트카의 디자인
       if (ccr?.car) { for (let i = 0; i < reviews.length; i++) reviews[i] = Math.round(Math.min(c.max, reviews[i] + ccr.add) * 10) / 10; events.push({ kind: 'news', category: 'other', text: `「${p.name}」 평론: 콘셉트카 「${ccr.car.name}」의 디자인을 양산차에 옮겨 점수가 ${ccr.add}점 올랐다.` }); }
       const fx = expectEffect(equipOf(p, s), p.body, year); // 1.1.0 시대의 기대: 기대 장비가 없으면 평론 감점, 드문 장비를 기본으로 넣으면 가점
@@ -1041,6 +1059,7 @@ export class Game {
     if ((st.saveVersion as number) === 17) (st as { saveVersion: number }).saveVersion = 18; // 형식 17 → 18(5.9.0): 특별한 차 없음(special 없음과 같다)
     if ((st.saveVersion as number) === 18) { st.archive = { since: Math.floor(st.week / config.time.weeksPerMonth), gens: [], ltd: [], log: [], run: {} }; (st as { saveVersion: number }).saveVersion = 19; } // 형식 18 → 19(6.0.1): 기록은 빈 채로, 이 달부터 남긴다(since)
     if ((st.saveVersion as number) === 19) { st.crisis = { ...newCrisis('normal'), notice: true }; (st as { saveVersion: number }).saveVersion = 20; } // 형식 19 → 20(6.1.0): 위기 사건 '보통'으로, 처음 연 달에 오늘 탭 안내 한 줄
+    if ((st.saveVersion as number) === 20) { st.traitPick = { notice: true }; (st as { saveVersion: number }).saveVersion = 21; } // 형식 20 → 21(6.2.0): 성향 없음, 한 번 고를 수 있고 오늘 탭 안내 한 줄. 시나리오 없음(자유 판)
     fillRivalCells(st); // 0.6.0 소형·대형 SUV처럼 나중에 더한 칸(저장 형식은 그대로 4)
     return new Game(st);
   }

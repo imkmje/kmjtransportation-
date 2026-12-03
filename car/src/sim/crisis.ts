@@ -16,6 +16,7 @@ import { startOf } from './start';
 import { monthLabel, monthOf } from './time';
 import { archLog } from './archive';
 import type { CarState, Command, CommandResult, CrisisChoice, CrisisMode, CrisisNow, CrisisPrep, CrisisState, GameEvent, Generation, PendingChoice, RivalEvt } from './types';
+import { traitAdd } from './trait'; // 6.2.0 품질 제일: 모든 위기의 비용·판매 감소·평판 감점
 
 const C = config.crisis, MPY = config.time.monthsPerYear;
 type TypeDef = typeof C.types[number];
@@ -169,7 +170,7 @@ function startText(s: CarState, k: string, what: string, m: number): string {
 /** 선택지 하나의 실제 값(규모·대비 수단 반영)과 미리 보기 문장 */
 function plan(s: CarState, c: CrisisNow, ch: Choice): { cost: number; months: number; dom: number; all: number; cap: number; exp: number; hit: number; bonus: number; text: string } {
   const t = defOf(c.k), p = t.prep as CrisisPrep, P = C.prep, R = C.rep;
-  const imp = p === 'quality' && prepOn(s, 'quality') ? P.quality.impact! : 1, capImp = p === 'supply' && prepOn(s, 'supply') ? P.supply.impact! : 1, team = prepOn(s, 'team');
+  const imp = (p === 'quality' && prepOn(s, 'quality') ? P.quality.impact! : 1) * (1 - traitAdd(s, 'crisis')), capImp = p === 'supply' && prepOn(s, 'supply') ? P.supply.impact! : 1, team = prepOn(s, 'team');
   const dev = (x: number, k: number) => 1 - (1 - x) * k;
   const cost = Math.round(avgRevenue(s) * ch.cost * c.scale * imp * (team ? P.team.cost! : 1));
   const months = Math.max(1, Math.round(ch.months * (team ? P.team.months! : 1)));

@@ -432,9 +432,9 @@ check('두 번째 파산: 구제 금융 버튼 비활성 + 이유', (await page.
 // ---- 시험을 충분히 한 차(시드 1, 균등·12주·보통·표준 동력·기준가): 평론 4.0 이상, 6개월 뒤 월 30대 이상 ----
 await act('newGame');
 await page.fill('#t-co', '시험 모터스');
-await page.click('#title details.seed-det summary');
+await act('nsStep', '[data-v="more"]'); await page.click('#title details.seed-det summary');
 await page.fill('#t-seed', '1');
-await act('diff', '[data-v="normal"]'); await act('startNew');
+await act('nsStep', '[data-v="co"]'); await act('diff', '[data-v="normal"]'); await act('startNew');
 await page.click('#speeds button[data-speed="0"]'); // 실제 시간은 멈추고 tick으로만 진행(시드 고정 측정)
 await act('plan'); await act('ptab', '[data-v="body"]'); // 요약으로 시작하면 차체 단계로(색은 차체 단계에)
 await page.locator('[data-act="pick"][data-k="color"][data-v="#1f5c4a"]').click();
@@ -649,7 +649,7 @@ await shot('garage-cleared');
 const S3 = (fn, arg) => G(fn, arg);
 const staffN = () => S3(() => window.__car.game.state.staff.length);
 await openMenu(); await act('home'); await page.waitForTimeout(150); if (await page.locator('#ask').isVisible()) await page.click('#ask-yes'); await page.waitForSelector('#title:not([hidden])');
-await act('titleNew'); await page.fill('#t-co', '삼단 모터스'); await page.click('#title details.seed-det summary'); await page.fill('#t-seed', '3'); await act('diff', '[data-v="normal"]'); await act('startNew');
+await act('titleNew'); await page.fill('#t-co', '삼단 모터스'); await act('nsStep', '[data-v="more"]'); await page.click('#title details.seed-det summary'); await page.fill('#t-seed', '3'); await act('nsStep', '[data-v="co"]'); await act('diff', '[data-v="normal"]'); await act('startNew');
 await page.click('#speeds button[data-speed="0"]');
 await devHome(page); await page.waitForTimeout(300);
 const vb1 = await S3(() => document.querySelector('#office svg')?.getAttribute('viewBox') ?? '');
@@ -828,7 +828,7 @@ const S4 = (fn, arg) => G(fn, arg);
 await openMenu();
 check('메뉴: 역사 사건·시장 수치는 게임에 맞게 어림한 것이라는 한 줄', (await page.locator('#sheet .help-line').innerText()).includes('어림한 것'));
 await act('home'); await page.waitForTimeout(150); if (await page.locator('#ask').isVisible()) await page.click('#ask-yes'); await page.waitForSelector('#title:not([hidden])');
-await act('titleNew'); await page.fill('#t-co', '사단 모터스'); await page.click('#title details.seed-det summary'); await page.fill('#t-seed', '4'); await act('diff', '[data-v="normal"]'); await act('startNew');
+await act('titleNew'); await page.fill('#t-co', '사단 모터스'); await act('nsStep', '[data-v="more"]'); await page.click('#title details.seed-det summary'); await page.fill('#t-seed', '4'); await act('nsStep', '[data-v="co"]'); await act('diff', '[data-v="normal"]'); await act('startNew');
 await page.click('#speeds button[data-speed="0"]');
 await page.click('#tabs button[data-tab="group"]');
 check('5.0.0 주 메뉴 7탭(오늘·차·연구·사람·그룹·시장·재무), 버튼 44px 이상', (await page.locator('#tabs button').allInnerTexts()).map((x) => x.trim()).join() === '오늘,차,연구,사람,그룹,시장,재무' && await G(() => [...document.querySelectorAll('#tabs button')].every((b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })));
@@ -2060,6 +2060,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   check('1.5.0 자동 저장 때 이 기기에 지난 판의 차 이름 기록', launchedOk && past.length === 1 && past[0].company === '지난판 모터스' && past[0].cars[0]?.name === '누리', JSON.stringify(past).slice(0, 160));
   await np.goto(URL0); await np.waitForSelector('#title:not([hidden])');
   await np.click('[data-act="titleNew"]'); await np.fill('#t-co', '통계 시험');
+  await np.click('[data-act="nsStep"][data-v="more"]');
   check('1.5.0 새 게임: 시작 연도 4개(기본 1970)·시작 조건 3개(기본 보통)·도전 과제 4개(기본 없음)', (await np.locator('[data-act="nsYear"]').count()) === 4 && (await np.locator('[data-act="nsYear"][data-v="1970"]').getAttribute('aria-pressed')) === 'true'
     && (await np.locator('[data-act="nsCond"]').count()) === 3 && (await np.locator('[data-act="nsCond"][data-v="normal"]').getAttribute('aria-pressed')) === 'true' && (await np.locator('input[data-ch]').count()) === 4 && (await np.locator('input[data-ch]:checked').count()) === 0);
   await np.click('.ns-chal summary');
@@ -2172,7 +2173,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await A.p.fill('#sy-token', TOKEN); await A.p.click('[data-act="syncOn"]');
   const up1 = await until(() => meta()?.rev === 1);
   const wA1 = await where(A.p), m1 = meta();
-  check('1.6.0 A 연동 켜기: 비밀 보관함을 만들고 지금 판을 올림(rev 1, 기기·회사·날짜·형식·버전)', up1 && gists.size === 1 && m1.device === 'PC' && m1.company === '연동 모터스' && m1.saveVersion === 20 && /^\d+\.\d+\.\d+$/.test(m1.gameVersion) && m1.date.includes('1970'), JSON.stringify(m1));
+  check('1.6.0 A 연동 켜기: 비밀 보관함을 만들고 지금 판을 올림(rev 1, 기기·회사·날짜·형식·버전)', up1 && gists.size === 1 && m1.device === 'PC' && m1.company === '연동 모터스' && m1.saveVersion === 21 && /^\d+\.\d+\.\d+$/.test(m1.gameVersion) && m1.date.includes('1970'), JSON.stringify(m1));
   await until(async () => (await A.p.locator('.sync-line').innerText()).includes('마지막으로 올린 시각'));
   check('1.6.0 A 상태 줄: 마지막으로 올린 시각, [지금 올리기]·[서버에서 불러오기]·[연동 끄기]', (await A.p.locator('.sync-line').innerText()).includes('마지막으로 올린 시각') && (await A.p.locator('.sync-box [data-act="syncUp"],.sync-box [data-act="syncDown"],.sync-box [data-act="syncOff"]').count()) === 3);
   await shotS(A.p, 'menu-on-1366x1024');
@@ -2872,6 +2873,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   const shots5 = async (n, fn) => { for (const [w, h] of SZ5) { await ep.setViewportSize({ width: w, height: h }); await ep.waitForTimeout(250); await EG(() => { document.getElementById('toasts').innerHTML = ''; }); if (fn) await fn(); await ep.waitForTimeout(100); const o = await overflowOf(ep); check(`4.1.0 ${n} ${w}×${h}: 가로 넘침 없음`, o <= 0, String(o)); if (P5) await ep.screenshot({ path: `${P5}/${n}-${w}x${h}.png` }); } await ep.setViewportSize({ width: 1366, height: 1024 }); };
   await ep.goto(URL0); await ep.waitForSelector('#title:not([hidden])');
   await ep.click('[data-act="titleNew"]'); await ep.fill('#t-co', '전담 시험');
+  await ep.click('[data-act="nsStep"][data-v="more"]');
   await ep.locator('details.ns-chal').evaluate((d) => { d.open = true; }); await ep.locator('[data-ch="noLoan"]').check();
   await ep.click('[data-act="startNew"]'); await ep.click('#tabs button[data-tab="car"]'); await EG(() => window.__car.setSpeed(0));
   await EG(() => { const c = window.__car, g = c.game, s = g.state; s.week = (2013 - 1970) * 48 + 44; s.cash = 5e9; s.hqLevel = 5; s.reputation = 120; s.factory.level = 5;
@@ -2998,7 +3000,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await wp.waitForSelector('#title', { state: 'hidden' });
   await WG(() => { const c = window.__car, g = c.game, s = g.state; c.setSpeed(0); s.events.pending.length = 0; document.getElementById('toasts').innerHTML = '';
     if (s.execs?.delegations.production?.includes('autoAlloc')) g.command({ type: 'setDelegation', role: 'production', key: 'autoAlloc', on: false }); c.render(); });
-  check('5.5.0 형식 12 저장(5.2.0으로 만든 판)을 불러오면 형식 20(6.1.0), 세 권역 진출', (await WG(() => [window.__car.game.state.saveVersion, window.__car.game.state.world.regions.length].join())) === '20,3');
+  check('5.5.0 형식 12 저장(5.2.0으로 만든 판)을 불러오면 형식 21(6.2.0), 세 권역 진출', (await WG(() => [window.__car.game.state.saveVersion, window.__car.game.state.world.regions.length].join())) === '21,3');
   await WG(() => window.__car.goCo('world')); await wp.waitForSelector('.wmap');
   await wp.locator('.wmap [data-act="wSel"][data-v="na"]').click(); await wp.waitForTimeout(150);
   check('5.5.0 북미 상세: 현지 공장 구역(법인 2등급이라 건설 단추)·순위에 현지 경쟁사 쉐보래(주력 모델)·현지 경쟁사 소개', (await wp.locator('.w-reg .w-plant [data-act="wPlant"]').count()) === 1 && (await wp.locator('.w-reg .w-rank .w-bar.mk').count()) === 1 && (await wp.locator('.w-reg .w-rank').innerText()).includes('쉐보래') && (await wp.locator('.w-reg .w-mk').count()) === 1);
@@ -3124,7 +3126,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   const [fc] = await Promise.all([mp.waitForEvent('filechooser'), mp.click('[data-act="import"]')]); await fc.setFiles('car/tests/fixtures/save-v13.json');
   await mp.waitForSelector('#title', { state: 'hidden' });
   await MG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; c.tick(4); c.game.state.events.pending.length = 0; document.getElementById('toasts').innerHTML = ''; c.render(); });
-  check('5.6.0 형식 13 저장(5.5.1로 만든 판)을 불러오면 형식 20, 모터스포츠는 아직 없음', (await MG(() => [window.__car.game.state.saveVersion, window.__car.game.state.motor === undefined].join())) === '20,true');
+  check('5.6.0 형식 13 저장(5.5.1로 만든 판)을 불러오면 형식 21, 모터스포츠는 아직 없음', (await MG(() => [window.__car.game.state.saveVersion, window.__car.game.state.motor === undefined].join())) === '21,true');
   await toMotor();
   check('5.6.0 시장 › 모터스포츠: 머리(상태 한 줄 + 참가 급·올해 예산·현재 순위·통산 우승), 급 목록 3개, 오른쪽 상세(예산 단계 5개·출전 차·전력·예상 순위)', (await mp.locator('#panel .ms-head .kpi').count()) === 4 && (await mp.locator('#panel .ms-head .th-line').innerText()).includes('2005 시즌 계획')
     && (await mp.locator('#panel .ms-list [data-act="msSel"]').count()) === 3 && (await mp.locator('.ms-det [data-act="msStep"]').count()) === 5 && (await mp.locator('.ms-det .ms-car').count()) >= 1 && (await mp.locator('[data-act="msSel"][data-v="formula"]').innerText()).includes('6등급'));
@@ -3302,7 +3304,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await xp.goto(URL0); await xp.waitForSelector('#title:not([hidden])');
   { const [ch] = await Promise.all([xp.waitForEvent('filechooser'), xp.click('[data-act="import"]')]); await ch.setFiles('car/tests/fixtures/save-v15.json'); }
   await xp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
-  check(`5.7.5 형식 15 저장(5.7.0으로 만든 판)을 불러오면 형식 20(${tag})`, (await XG(() => window.__car.game.state.saveVersion)) === 20);
+  check(`5.7.5 형식 15 저장(5.7.0으로 만든 판)을 불러오면 형식 21(${tag})`, (await XG(() => window.__car.game.state.saveVersion)) === 21);
   await XG(() => { const c = window.__car; c.setSpeed(0); c.tick(4); c.game.state.events.pending.length = 0; document.getElementById('toasts').innerHTML = ''; c.goCo('sub'); });
   const pid = await XG(() => window.__car.game.state.subs.find((x) => x.kind === 'premium').id), X = (fn) => XG(fn, pid);
   await xp.locator(`#panel [data-act="subSel"][data-id="${pid}"]`).tap(); await xp.waitForSelector('#panel .lux-tabs');
@@ -3356,7 +3358,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await fp.goto(URL0); await fp.waitForSelector('#title:not([hidden])');
   { const [ch] = await Promise.all([fp.waitForEvent('filechooser'), fp.click('[data-act="import"]')]); await ch.setFiles('car/tests/fixtures/save-v16.json'); }
   await fp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
-  check(`5.8.0 형식 16 저장(5.7.5로 만든 판)을 불러오면 형식 20, 미래 기술 없음(${tag})`, (await FG(() => [window.__car.game.state.saveVersion, window.__car.game.state.future === undefined].join())) === '20,true');
+  check(`5.8.0 형식 16 저장(5.7.5로 만든 판)을 불러오면 형식 21, 미래 기술 없음(${tag})`, (await FG(() => [window.__car.game.state.saveVersion, window.__car.game.state.future === undefined].join())) === '21,true');
   await FG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; c.game.state.hqLevel = 4; document.getElementById('toasts').innerHTML = ''; c.goCo('research'); });
   await fp.waitForSelector('#panel .r-fut');
   check(`5.8.0 연구 화면에 미래 기술 구역, 과제 3개 모두 열리기 전(본사 4등급)(${tag})`, (await fp.locator('#panel .r-fut .fut-it').count()) === 3 && (await fp.locator('#panel .r-fut .fut-it.off').count()) === 3);
@@ -3438,7 +3440,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await sp.goto(URL0); await sp.waitForSelector('#title:not([hidden])');
   { const [ch] = await Promise.all([sp.waitForEvent('filechooser'), sp.click('[data-act="import"]')]); await ch.setFiles('car/tests/fixtures/save-v17.json'); }
   await sp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
-  check(`5.9.0 형식 17 저장(5.8.1로 만든 판)을 불러오면 형식 20, 특별한 차 없음(${tag})`, (await SG(() => [window.__car.game.state.saveVersion, window.__car.game.state.special === undefined].join())) === '20,true');
+  check(`5.9.0 형식 17 저장(5.8.1로 만든 판)을 불러오면 형식 21, 특별한 차 없음(${tag})`, (await SG(() => [window.__car.game.state.saveVersion, window.__car.game.state.special === undefined].join())) === '21,true');
   await SG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; c.goTarget({ tab: 'special' }); });
   await sp.waitForSelector('#panel .sp-form');
   check(`5.9.0 차 탭 왼쪽 목록에 '특별한 차', 새로 만들기(차급·주제·예산 단계)(${tag})`, (await sp.locator('#side .cl-it.sp').count()) === 1 && (await sp.locator('#panel [data-act="spTheme"]').count()) === 3 && (await sp.locator('#panel [data-act="spStep"]').count()) === 3 && await fits());
@@ -3567,7 +3569,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   { const [ch] = await Promise.all([ap.waitForEvent('filechooser'), ap.click('[data-act="import"]')]); await ch.setFiles('car/tests/fixtures/save-v18.json'); }
   await ap.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
   await AG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; });
-  check(`6.0.1 형식 18 저장(6.0.0으로 만든 판)을 불러오면 형식 20, 기록은 그달부터(${tag})`, (await AG(() => { const s = window.__car.game.state; return [s.saveVersion, s.archive.since === Math.floor(s.week / 4), s.archive.gens.length].join(); })) === '20,true,0');
+  check(`6.0.1 형식 18 저장(6.0.0으로 만든 판)을 불러오면 형식 21, 기록은 그달부터(${tag})`, (await AG(() => { const s = window.__car.game.state; return [s.saveVersion, s.archive.since === Math.floor(s.week / 4), s.archive.gens.length].join(); })) === '21,true,0');
   await ap.locator('#tabs button[data-tab="car"]').tap(); await ap.locator('#side [data-act="musOpen"]').tap(); await ap.waitForSelector('#panel .mus-det');
   await ap.locator('#panel [data-act="musGroup"][data-v="special"]').tap(); await ap.waitForTimeout(200);
   check(`6.0.1 박물관 '특별한 차'에 콘셉트카·초고급차, 옛 기록 안내 한 줄(${tag})`, (await ap.locator('#panel .mus-list .sp-it').count()) === 2 && (await ap.locator('#panel .mus-f').innerText()).includes('6.0.1 이전 기록'));
@@ -3613,12 +3615,12 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   { const [ch] = await Promise.all([cp.waitForEvent('filechooser'), cp.click('[data-act="import"]')]); await ch.setFiles('car/tests/fixtures/save-v19.json'); }
   await cp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
   await CG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; c.render(); });
-  check(`6.1.0 형식 19 저장(6.0.1로 만든 판)을 불러오면 형식 20, 위기 사건 '보통'(${tag})`, (await CG(() => { const s = window.__car.game.state; return [s.saveVersion, s.crisis.mode, s.crisis.notice].join(); })) === '20,normal,true');
-  await cp.locator('#tabs button[data-tab="today"]').tap(); await cp.waitForSelector('#panel .cr-note');
-  check(`6.1.0 오늘 탭 안내 한 줄: '위기 사건이 켜졌습니다. 메뉴 › 설정에서 끌 수 있습니다.'·[확인] 44px(${tag})`, (await cp.locator('#panel .cr-note').innerText()).includes('위기 사건이 켜졌습니다. 메뉴 › 설정에서 끌 수 있습니다.') && await fits('#panel .cr-note .btn'));
+  check(`6.1.0 형식 19 저장(6.0.1로 만든 판)을 불러오면 형식 21, 위기 사건 '보통'(${tag})`, (await CG(() => { const s = window.__car.game.state; return [s.saveVersion, s.crisis.mode, s.crisis.notice].join(); })) === '21,normal,true');
+  await cp.locator('#tabs button[data-tab="today"]').tap(); await cp.waitForSelector('#panel .cr-note:not(.tr-note)');
+  check(`6.1.0 오늘 탭 안내 한 줄: '위기 사건이 켜졌습니다. 메뉴 › 설정에서 끌 수 있습니다.'·[확인] 44px(${tag})`, (await cp.locator('#panel .cr-note:not(.tr-note)').innerText()).includes('위기 사건이 켜졌습니다. 메뉴 › 설정에서 끌 수 있습니다.') && await fits('#panel .cr-note:not(.tr-note) .btn'));
   await shot('notice');
-  await cp.locator('#panel .cr-note [data-act="crAck"]').tap(); await cp.waitForTimeout(150);
-  check(`6.1.0 [확인]을 누르면 안내가 사라지고 다시 나오지 않는다(${tag})`, (await cp.locator('#panel .cr-note').count()) === 0 && (await CG(() => window.__car.game.state.crisis.notice === undefined)));
+  await cp.locator('#panel .cr-note:not(.tr-note) [data-act="crAck"]').tap(); await cp.waitForTimeout(150);
+  check(`6.1.0 [확인]을 누르면 안내가 사라지고 다시 나오지 않는다(${tag})`, (await cp.locator('#panel .cr-note:not(.tr-note)').count()) === 0 && (await CG(() => window.__car.game.state.crisis.notice === undefined)));
   // 위기가 생길 때까지 시간을 보낸다(잦음, 간격 없음)
   const got = await CG(() => { const c = window.__car, g = c.game; g.command({ type: 'setCrisisMode', mode: 'often' }); g.state.crisis.last = -999; for (let i = 0; i < 48 * 30 && !g.state.events.pending.some((p) => p.cr); i++) { g.tick(); for (const p of [...g.state.events.pending]) if (!p.cr) g.command({ type: 'resolveEvent', eventId: p.id, choice: 0 }); } c.render(); return g.state.events.pending.find((p) => p.cr)?.id ?? null; });
   check(`6.1.0 위기 사건이 정할 일로 올라옴(${tag})`, got !== null);
@@ -3655,6 +3657,61 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   check(`6.1.0 시장 탭 '경쟁사 사건' 카드(진행 중 ${live}건)(${tag})`, live === 0 || (await cp.locator('#panel .rv-evts li').count()) === live);
   await shot('rivals', '#panel .rv-evts');
   await cctx.close();
+}
+
+// ---- 6.2.0 회사 성향·시나리오(형식 21): 새 게임 단계, 시나리오·성향 고르기, 잠긴 선택지와 이유, 목표 진행 한 줄, 옛 판 성향 한 번 고르기 ----
+for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+  const zctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
+  const zp = await zctx.newPage(); zp.on('pageerror', (e) => errors.push(String(e))); zp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const ZG = (fn, a) => zp.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S620 = process.env.CAR_SMOKE_620 ?? '';
+  const shot = async (n, q) => { if (S620) { await ZG((sel) => { document.getElementById('toasts').innerHTML = ''; if (sel) document.querySelector(sel)?.scrollIntoView({ block: 'start' }); }, q); await zp.waitForTimeout(600); await zp.screenshot({ path: `${S620}/${tag}-${n}.png` }); } };
+  const goVis = () => ZG(() => { const r = document.querySelector('[data-act="startNew"]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; });
+  await zp.goto(URL0); await zp.waitForSelector('#title:not([hidden])');
+  await zp.locator('[data-act="titleNew"]').tap(); await zp.fill('#t-co', '조건 시험');
+  let allVis = true; for (const k of ['co', 'scen', 'trait', 'more']) { await zp.locator(`[data-act="nsStep"][data-v="${k}"]`).tap(); await zp.waitForTimeout(120); if (!(await goVis())) allVis = false; }
+  check(`6.2.0 새 게임 단계 4개(회사·시나리오·성향·세부 설정), 어느 단계에서도 [회사 세우기]가 화면 안(${tag})`, (await zp.locator('[data-act="nsStep"]').count()) === 4 && allVis);
+  await zp.locator('[data-act="nsStep"][data-v="scen"]').tap(); await zp.waitForTimeout(120);
+  check(`6.2.0 시나리오: 자유 판 + 8종, 기본은 자유 판(${tag})`, (await zp.locator('[data-act="nsScen"]').count()) === 9 && (await zp.locator('[data-act="nsScen"][data-v="free"]').getAttribute('aria-pressed')) === 'true');
+  await zp.locator('[data-act="nsScen"][data-v="evOnly"]').tap(); await zp.waitForTimeout(120);
+  check(`6.2.0 시나리오 '전기차만' 고르면 아래 띠에 반영(${tag})`, (await zp.locator('#ns-picked').innerText()).includes('전기차만') && (await zp.locator('#ns-picked').innerText()).includes('2015년'));
+  await shot('scen');
+  await zp.locator('[data-act="nsStep"][data-v="trait"]').tap(); await zp.waitForTimeout(120);
+  check(`6.2.0 성향: 성향 없음 + 8종, 가산은 "+10%" 식(${tag})`, (await zp.locator('[data-act="nsTrait"]').count()) === 9 && /\+\d+%/.test(await zp.locator('[data-act="nsTrait"][data-v="tech"]').innerText()));
+  await zp.locator('[data-act="nsTrait"][data-v="tech"]').tap(); await zp.waitForTimeout(120);
+  await shot('trait');
+  await zp.locator('[data-act="nsStep"][data-v="more"]').tap(); await zp.waitForTimeout(120);
+  check(`6.2.0 세부 설정: 시나리오가 정한 시작 연도는 잠기고 이유 한 줄(${tag})`, (await zp.locator('[data-act="nsYear"][data-v="1970"]').isDisabled()) && (await zp.locator('#ns-box .ns-lock').first().innerText()).includes('2015년'));
+  await zp.locator('[data-act="startNew"]').tap(); await zp.waitForFunction(() => !!window.__car?.game); await ZG(() => window.__car.setSpeed(0));
+  const st = await ZG(() => { const s = window.__car.game.state; return [s.start?.scen?.id, s.trait?.id, window.__car.Q.dateOf(s.week).year].join(); });
+  check(`6.2.0 시나리오·성향으로 시작(전기차만·기술 중심·2015년)(${tag})`, st === 'evOnly,tech,2015', st);
+  await zp.locator('#tabs button[data-tab="today"]').tap(); await zp.waitForSelector('#panel .sc-line');
+  const sl = await zp.locator('#panel .sc-line').innerText();
+  check(`6.2.0 오늘 탭 목표 진행 한 줄(다음 목표·지금·기한)(${tag})`, sl.includes('시나리오 「전기차만」') && sl.includes('다음 목표') && sl.includes('기한'), sl.replace(/\s+/g, ' '));
+  await shot('today', '#panel .sc-line');
+  await devHome(zp, true); await zp.locator('[data-act="plan"]').first().tap(); await zp.waitForTimeout(150);
+  if ((await ZG(() => window.__car.screen)) === 'start') await zp.locator('[data-act="pickNew"]').first().tap();
+  await ZG(() => { const b = document.querySelector('[data-act="ptab"][data-v="power"]'); b?.click(); }); await zp.waitForTimeout(200);
+  const lk = await zp.locator('#panel .rule-lock').allInnerTexts();
+  check(`6.2.0 기획: 전기 외 동력은 잠기고 이유 표시(${tag})`, lk.length >= 1 && lk.every((t) => t.includes('잠김')) && (await zp.locator('#panel .rule-lock').first().isDisabled()), lk.join(' / ').slice(0, 160));
+  await shot('lock', '#panel .rule-lock');
+  await ZG(() => window.__car.goCo('hq')); await zp.waitForTimeout(200);
+  const hq = await zp.locator('#panel').innerText();
+  check(`6.2.0 그룹 › 본사: 시나리오 목표 3단계와 회사 성향 카드(${tag})`, hq.includes('기준') && hq.includes('우수') && hq.includes('최우수') && hq.includes('기술 중심') && (await zp.locator('#panel [data-act="trPick"]').count()) === 0);
+  await shot('hq');
+  // 옛 판(형식 20): 성향을 한 번 고른다
+  await zp.goto(URL0); await zp.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([zp.waitForEvent('filechooser'), zp.locator('[data-act="import"]').tap()]); await ch.setFiles('car/tests/fixtures/save-v20.json'); }
+  await zp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await ZG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; c.render(); });
+  await zp.locator('#tabs button[data-tab="today"]').tap(); await zp.waitForSelector('#panel .tr-note');
+  check(`6.2.0 형식 20 저장을 열면 형식 21, 오늘 탭에 성향 안내 한 줄(${tag})`, (await ZG(() => window.__car.game.state.saveVersion)) === 21 && (await zp.locator('#panel .tr-note').innerText()).includes('회사 성향'));
+  await shot('old-notice', '#panel .tr-note');
+  await zp.locator('#panel .tr-note [data-act="scGo"]').tap(); await zp.waitForSelector('#panel [data-act="trPick"]');
+  check(`6.2.0 그룹 › 본사: 성향 고르기 9개, 44px(${tag})`, (await zp.locator('#panel [data-act="trPick"]').count()) === 9 && (await ZG(() => [...document.querySelectorAll('#panel [data-act="trPick"]')].every((b) => b.getBoundingClientRect().height >= 44))));
+  await shot('old-pick', '#panel .tr-pick');
+  await zp.locator('#panel [data-act="trPick"][data-v="design"]').tap(); await zp.waitForSelector('#ask:not([hidden])'); await zp.locator('#ask-yes').tap(); await zp.waitForTimeout(200);
+  check(`6.2.0 고르면 그때부터 적용, 다시 고를 수 없음(${tag})`, (await ZG(() => [window.__car.game.state.trait?.id, window.__car.game.state.traitPick === undefined].join())) === 'design,true' && (await zp.locator('#panel [data-act="trPick"]').count()) === 0);
+  await zctx.close();
 }
 
 check('콘솔 오류 0건', errors.length === 0, errors.slice(0, 3).join(' | '));

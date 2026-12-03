@@ -1443,3 +1443,28 @@ label.chk.w-auto input,label.chk.e-train input{width:22px;height:22px;flex:none}
 .lux-ob{display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line);padding:8px 0}.lux-ob .btn{min-height:44px}
 @media (max-width:560px){.lux-mseg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .ns-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}@media (max-width:640px){.ns-two{grid-template-columns:1fr}}
+/* 6.2.0 새 게임 단계(회사·시나리오·성향·세부 설정): 아래 띠의 [회사 세우기]는 늘 화면 안에(sticky) */
+.cover.ns{background:var(--soft);place-items:start center;padding-top:calc(76px + 16px + env(safe-area-inset-top,0px));padding-bottom:0}
+.cover .inner.ns-new{gap:10px}
+.cover.ns .ns-foot{background:var(--bg)}
+.cover.ns.more::after{display:none}
+.cover .gname.ns-g{font-size:clamp(24px,4vw,32px);gap:10px}
+.ns-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.ns-steps button{min-height:48px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px}
+.ns-steps button small{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--soft);color:var(--ink);font-size:11px;font-weight:800}
+.ns-steps button[aria-pressed="true"] small{background:var(--accent);color:var(--on-accent)}
+.ns-panel{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ns-scs{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}.ns-trs{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.ns-sc,.ns-tr{min-height:0;gap:3px}.ns-sc b .chip{margin-left:4px;vertical-align:1px}
+.opt small.ns-r{color:var(--ink);font-weight:600}.opt small.ns-r b{font-size:11.5px;font-weight:800;margin-right:2px}
+.ns-lock{margin:2px 0 4px}
+.ns-foot{position:sticky;bottom:0;z-index:2;margin:0 -16px;padding:10px 16px max(10px,env(safe-area-inset-bottom,0px));background:var(--soft);border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ns-foot .ns-picked{flex:1 1 260px;font-size:13px;font-weight:700;color:var(--ink2);min-width:0}
+.ns-foot .row{flex:0 0 auto;margin:0;gap:8px}.ns-foot .go{min-width:200px}.ns-foot .btn{min-height:56px}
+@media (max-width:640px){.ns-foot .row{flex:1 1 100%}.ns-foot .go{flex:1;min-width:0}}
+/* 6.2.0 시나리오 목표 한 줄(오늘 탭)·성향/시나리오 카드(그룹 › 본사)·잠긴 선택지 이유 */
+.sc-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);margin-bottom:8px}
+.sc-line b{font-weight:800}.sc-line small{color:var(--ink2);font-weight:600}.sc-line .prog{flex:1 1 120px;min-width:120px}
+.sc-goals{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.sc-goals li{display:flex;gap:8px;align-items:baseline}.sc-goals li.got b{color:var(--pos-ink)}
+.tr-pick{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-top:8px}
+.opt.rule-lock,.seg button.rule-lock{opacity:.55}.opt.rule-lock small.why,.seg button.rule-lock small{color:var(--neg-ink);font-weight:700}

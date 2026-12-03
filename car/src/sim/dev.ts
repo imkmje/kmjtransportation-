@@ -10,6 +10,7 @@ import { diffOf } from './difficulty';
 import { regulationError, requiredOptions } from './events';
 import { derivativeWeekCost, variantById } from './derive';
 import { STATS, type Budget, type CarState, type Project, type ProjectSpec, type Staff, type Stats } from './types';
+import { traitAdd } from './trait';
 
 /** 기획 검증: 문제가 있으면 한국어 이유, 없으면 null */
 export function specError(state: CarState, s: ProjectSpec): string | null {
@@ -117,11 +118,12 @@ export function stepProject(state: CarState, p: Project, rng: Rng): WeekLog {
     const rand = () => rng.range(d.randMin, d.randMax);
     const per = p.kind === 'facelift' ? faceliftWeekByStaff(team, p, rand, state.week, boost) : designWeekByStaff(team, p, rand, state.week, boost);
     const week = zeroStats(), speed = 1 + devSpeed(state); // 연구: 개발 속도
-    per.forEach((w, i) => { for (const k of STATS) { w[k] *= speed; week[k] += w[k]; } log.staff[i].stats = w; });
+    const dz = 1 + traitAdd(state, 'design'); // 6.2.0 디자인 중심: 디자인 점수
+    per.forEach((w, i) => { for (const k of STATS) { w[k] *= speed * (k === 'D' ? dz : 1); week[k] += w[k]; } log.staff[i].stats = w; });
     let made = 0;
     for (const k of STATS) { p.points[k] += week[k]; made += week[k]; }
     if (boost) made = per.reduce((a, w, i) => a + STATS.reduce((b, k) => b + w[k], 0) / boost(team[i]), 0); // 전담팀원의 가산 점수에는 결함이 붙지 않는다
-    log.defectsAdded = made * d.defectPerPoint * (p.kind === 'facelift' ? config.lifecycle.facelift.defectRate : p.kind === 'derivative' ? config.derivative.defectRate : 1) * (1 - defectCut(state)); // 연구: 결함 감소
+    log.defectsAdded = made * d.defectPerPoint * (p.kind === 'facelift' ? config.lifecycle.facelift.defectRate : p.kind === 'derivative' ? config.derivative.defectRate : 1) * (1 - defectCut(state)) * (1 - traitAdd(state, 'defects')); // 연구: 결함 감소, 6.2.0 품질 제일
     p.defects += log.defectsAdded;
     p.weeksDone++;
     if (p.weeksDone >= p.designWeeks) { p.phase = 'test'; log.designDone = true; }

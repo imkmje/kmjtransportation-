@@ -4,6 +4,7 @@ import { eventCostMult, productionMult } from './events';
 import { costCut, isDone, upkeepCut } from './research';
 import { diffOf } from './difficulty';
 import type { CarState, Role, Staff } from './types';
+import { traitAdd } from './trait';
 
 const C = config.staff;
 /** 1.0.0 평판 효과: 평판 soft(100)까지는 평판 그대로, 넘으면 로그로 완만하게(200이면 133, 400이면 167). 인지도·채용 후보 능력 가산에 쓴다 */
@@ -24,13 +25,13 @@ export const devTeams = (s: CarState): number => hqDef(s).teams;
 /** 옵션 슬롯(5.4) */
 export const optionSlots = (s: CarState): number => hqDef(s).options;
 /** 월 생산 한도 = 공장 등급 × 사건 배수(감염병·파업, 11장) */
-export const capacityOf = (s: CarState): number => factoryDef(s).capacity * productionMult(s) * (1 + futureCapAdd(s));
+export const capacityOf = (s: CarState): number => factoryDef(s).capacity * productionMult(s) * (1 + futureCapAdd(s)) * (1 + traitAdd(s, 'capacity')); // 6.2.0 대량 생산
 /** 5.8.1 미래 기술 과제의 끝낸 단계가 더하는 본사 공장 생산 한도 비율(과제를 쓰지 않았으면 0). future.ts를 부르지 않으려고 여기서 센다 */
 export const futureCapAdd = (s: CarState): number => { const f = s.future; return f ? config.future.projects.reduce((a, d) => a + d.stages.slice(0, f.p[d.id]?.stage ?? 0).reduce((b, x) => b + x.cap, 0), 0) : 0; };
 export const linesOf = (s: CarState): number => factoryDef(s).lines;
 /** 원가 배수 = 공장 등급 × (1 − 연구 원가 인하) × 사건(원자재·환율). 1.2.0 powertrain이 전기면 × (1 − 배터리 자체 생산 절감) */
 export const costMultOf = (s: CarState, powertrain?: string): number => factoryDef(s).costMult * (1 - costCut(s)) * eventCostMult(s) * (1 + eraCostAdd(s.week / config.time.weeksPerMonth / config.time.monthsPerYear + config.time.startYear))
-  * (powertrain === config.events.charging.powertrain ? 1 - batteryPlantCut(s) : 1) * (1 - partsCut(s));
+  * (powertrain === config.events.charging.powertrain ? 1 - batteryPlantCut(s) : 1) * (1 - partsCut(s)) * (1 - traitAdd(s, 'cost')); // 6.2.0 대량 생산
 /** 3.0.0 부품 자회사의 본사 대당 원가 절감(없으면 0) */
 export const partsCut = (s: CarState): number => (s.subs ?? []).reduce((a, x) => a + (x.kind === 'parts' ? x.effect : 0), 0);
 /** 1.2.0 배터리 자체 생산: 지금 등급의 전기차 대당 원가 절감(없으면 0) */
@@ -113,6 +114,8 @@ export const salesFleetMult = (s: CarState): number => Math.min(C.sales.fleetMax
 export function hqUpgradeError(s: CarState): string | null {
   const next = config.hq.levels[s.hqLevel];
   if (!next) return '본사가 최고 등급입니다.';
+  const scen = s.start?.scen && (config.scenario.list[s.start.scen.id] as { hqMax?: number }).hqMax; // 6.2.0 시나리오 '작은 회사'(화면에 이유를 보이려고 여기서도 본다)
+  if (scen && s.hqLevel >= scen) return `${config.scenario.ruleText.hqMax}. (시나리오 조건)`;
   if (s.reputation < next.rep) return `평판 ${next.rep} 이상이어야 합니다(지금 ${Math.floor(s.reputation)}).`;
   if (s.cash < next.cost) return '현금이 모자랍니다.';
   return null;

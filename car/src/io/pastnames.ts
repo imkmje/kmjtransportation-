@@ -38,3 +38,18 @@ export function mergePast(other: PastRun[]): void {
   store([...by.values()].sort((a, b) => b.at - a.at).slice(0, MAX_RUNS));
 }
 export const clearPast = (): void => { try { localStorage.removeItem(KEY); } catch { /* 무시 */ } };
+
+// 6.2.0 시나리오 달성 기록: 같은 방식으로 이 기기(localStorage)에 시나리오별 가장 높은 단계만 모은다(다음 판에 이득은 없다)
+const SKEY = 'car-company-scenarios';
+export function loadScenBest(): Record<string, number> {
+  try { const o = JSON.parse(localStorage.getItem(SKEY) ?? '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).filter(([, v]) => Number.isInteger(v) && (v as number) > 0 && (v as number) <= 3)) as Record<string, number> : {}; } catch { return {}; }
+}
+/** 지금 판의 시나리오 단계를 기록(더 높을 때만) */
+export function recordScen(s: CarState): void {
+  const r = s.start?.scen;
+  if (!r?.tier) return;
+  const b = loadScenBest();
+  if ((b[r.id] ?? 0) >= r.tier) return;
+  b[r.id] = r.tier;
+  try { localStorage.setItem(SKEY, JSON.stringify(b)); } catch { /* 저장 불가: 기록 없이 계속 */ }
+}

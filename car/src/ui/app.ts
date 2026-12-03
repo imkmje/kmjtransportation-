@@ -7,7 +7,7 @@ import * as WD from '../sim/world';
 import { currentEdition } from '../sim/market';
 import { monthOf, yearOf, yearOfMonth } from '../sim/time';
 import { diffOf } from '../sim/difficulty';
-import { STATS, type Challenge, type StartCondition, type ExecRole, type Battery, type Budget, type CommandResult, type Difficulty, type NewsCategory, type DevWeekEvent, type GameEvent, type Generation, type NotifyTopic, type PricePolicy, type Project, type ProjectSpec, type Role, type Staff, type StaffWin, type Stat, type Stats, type SubKind, type SubStrategy, type SubCharacter, type PriceBand, type Subsidiary } from '../sim/types';
+import { STATS, type Challenge, type ScenarioId, type TraitId, type StartCondition, type ExecRole, type Battery, type Budget, type CommandResult, type Difficulty, type NewsCategory, type DevWeekEvent, type GameEvent, type Generation, type NotifyTopic, type PricePolicy, type Project, type ProjectSpec, type Role, type Staff, type StaffWin, type Stat, type Stats, type SubKind, type SubStrategy, type SubCharacter, type PriceBand, type Subsidiary } from '../sim/types';
 type LuxView = Q.LuxView;
 import { Stage } from '../render/stage';
 import { silhouetteSvg } from '../render/silhouette';
@@ -140,6 +140,7 @@ export function startApp(): void {
   let staffPick = new Set<number>(); // 일괄 교육·휴식용으로 체크한 직원
   let recTab: RecTab = 'cars'; // 기록 탭 안쪽 탭
   let statsRange: Q.StatsRange = 'all', pastSort: 'recent' | 'sold' = 'recent'; // 1.5.0 통계 기간, 지난 이름 정렬
+  let nsStep: 'co' | 'scen' | 'trait' | 'more' = 'co', nsScen: ScenarioId = 'free', nsTrait: TraitId = 'none', nsSeed = ''; // 6.2.0 새 게임 화면 단계·시나리오·성향
   let nsYear: number = config.time.startYear, nsCond: StartCondition = 'normal', nsChal = new Set<Challenge>(), nsCrisis: 'off' | 'normal' | 'often' = 'normal'; // 6.1.0 위기 사건(기본 보통) // 1.5.0 새 게임 화면의 시작 연도·조건·도전 과제
   let devSel: number | null = null; // 개발 탭에서 고른 프로젝트(동시 개발)
   let officeSent = -Infinity; // 마지막으로 점수·결함 연출을 보낸 시각
@@ -549,7 +550,7 @@ export function startApp(): void {
     if (now) { clearTimeout(saveTimer); saveTimer = 0; void saveAuto(); return; }
     if (!saveTimer) saveTimer = window.setTimeout(() => { saveTimer = 0; void saveAuto(); }, 700);
   }
-  const notePast = (g: Game) => PN.recordPast(g.state, Q.startYearOf(g.state), yearOfMonth, Date.now()); // 1.5.0 지난 판의 차 이름(이 기기)
+  const notePast = (g: Game) => { PN.recordPast(g.state, Q.startYearOf(g.state), yearOfMonth, Date.now()); PN.recordScen(g.state); }; // 1.5.0 지난 판의 차 이름(이 기기), 6.2.0 시나리오 달성 기록
   async function saveAuto(): Promise<void> {
     const g = game; if (!g) return;
     notePast(g);
@@ -726,7 +727,8 @@ export function startApp(): void {
         officeEvents.push(...officeFromWeek(e));
         break;
       }
-      case 'company': if (e.text.startsWith('공장')) fx('factoryBuilt'); toast(moneyText(e.text), 'alert', '회사', 7000, '', { label: '회사 화면', fn: () => goCo('sum') }, tp); break;
+      case 'company': if (e.text.startsWith('시나리오')) { PN.recordScen(s); toast(e.text, 'alert', '시나리오', 9000, '', { label: '목표 보기', fn: () => goCo('hq') }, tp); break; } // 6.2.0 목표 달성·기한(정할 일이 아닌 알림)
+        if (e.text.startsWith('공장')) fx('factoryBuilt'); toast(moneyText(e.text), 'alert', '회사', 7000, '', { label: '회사 화면', fn: () => goCo('sum') }, tp); break;
       case 'news': { // 규제 예고·시행은 중요한 알림(오래 둔다)
         const k = e.category ?? 'other', pid = e.id;
         if (reg || k === 'start' || k === 'end' || k === 'preview') fx(reg ? 'regulation' : 'event');
@@ -1301,6 +1303,32 @@ export function startApp(): void {
   }
   /** 6.1.0 옛 저장(형식 19 이하)을 처음 열었을 때 오늘 탭 맨 위 안내 한 줄([확인]까지) */
   const crisisNotice = (): string => Q.crisisInfo(game!.state).notice ? `<div class="cr-note"><span>위기 사건이 켜졌습니다. 메뉴 › 설정에서 끌 수 있습니다.</span><button class="btn" data-act="crAck">확인</button></div>` : '';
+  /** 6.2.0 오늘 탭 맨 위: 시나리오 목표 달성도 한 줄, 옛 판의 성향 고르기 안내 한 줄([확인]까지) */
+  function scenLine(): string {
+    const S = Q.scenInfo(game!.state);
+    if (!S) return '';
+    return `<div class="sc-line"><b>시나리오 「${esc(S.name)}」</b><small>${S.tier ? `'${esc(S.tierName)}' 달성 · ` : ''}${S.next ? `다음 목표 ${esc(S.next)} · 지금 ${esc(S.now)}` : `모든 목표 달성 · 지금 ${esc(S.now)}`}</small>${S.next && !S.over ? `<div class="prog" role="progressbar" aria-label="다음 목표까지" aria-valuenow="${Math.round(S.pct * 100)}" aria-valuemin="0" aria-valuemax="100"><u style="width:${(S.pct * 100).toFixed(1)}%"></u></div>` : ''}<small>${S.over ? `기한(${S.deadline}년 말)이 지났습니다. 판은 이어집니다.` : `기한 ${S.deadline}년 말 · ${S.yearsLeft}년 남음`}</small><button class="btn" data-act="scGo">목표 보기</button></div>`;
+  }
+  const traitNotice = (): string => Q.traitInfo(game!.state).notice ? `<div class="cr-note tr-note"><span>이 판은 회사 성향이 없습니다. 그룹 › 본사에서 한 번 고를 수 있습니다(고른 뒤에는 바꿀 수 없음).</span><button class="btn" data-act="scGo">고르러 가기</button><button class="btn" data-act="trAck">확인</button></div>` : '';
+  /** 6.2.0 그룹 › 본사: 회사 성향(가산·이정표). 옛 판은 여기서 한 번 고른다 */
+  function traitCard(): string {
+    const T = Q.traitInfo(game!.state);
+    if (T.canPick) return `<div class="card tr-card"><p class="lbl">회사 성향 ${ib('term:회사 성향')}</p><h2>성향을 한 번 고를 수 있습니다</h2><p class="hint">이 판은 성향 없이 시작했습니다. 고르면 그때부터 적용되고 바꿀 수 없습니다. 모두 장점만 있는 선택입니다.</p>
+      <div class="opts tr-pick">${(['none', ...Q.TRAITS] as TraitId[]).map((id) => { const d = id === 'none' ? null : Q.traitDef(id); return `<button class="opt" data-act="trPick" data-v="${id}"><b>${d ? esc(d.name) : '성향 없음으로 두기'}</b><small>${d ? esc(d.desc) : '지금처럼 가산 없이 계속합니다. 다시 고를 수 없습니다.'}</small>${d ? Q.traitLines(id as Exclude<TraitId, 'none'>).map((l) => `<small class="ns-r"><b>${esc(l.text)}</b> ${esc(l.label)}</small>`).join('') : ''}</button>`; }).join('')}</div></div>`;
+    if (T.id === 'none') return '';
+    return `<div class="card tr-card"><p class="lbl">회사 성향 ${ib('term:회사 성향')}</p><h2>${esc(T.name)}</h2><p class="hint">${esc(T.desc)}</p>
+      <table class="tbl" style="margin-top:8px">${T.lines.map((l) => `<tr><td>${esc(l.label)}</td><td class="r"><b>${esc(l.text)}</b></td></tr>`).join('')}</table>
+      <p class="lbl" style="margin-top:10px">칭호(이루면 평판 +${config.trait.milestoneRep})</p><ul class="sc-goals">${T.miles.map((m) => `<li class="${m.got ? 'got' : ''}"><b>「${esc(m.title)}」</b><small>${esc(m.need)} · ${m.got ? '얻음' : `지금 ${num(Math.max(0, Math.round(m.now)))}`}</small></li>`).join('')}</ul></div>`;
+  }
+  /** 6.2.0 그룹 › 본사: 시나리오 조건·목표·기한 */
+  function scenCard(): string {
+    const S = Q.scenInfo(game!.state);
+    if (!S) return '';
+    return `<div class="card sc-card" id="sc-card"><p class="lbl">시나리오 ${ib('term:시나리오')}</p><h2>${esc(S.name)}</h2><p class="hint">${esc(S.desc)}</p>
+      <p class="lbl" style="margin-top:10px">판 조건</p><p>${S.rules.length ? esc(S.rules.join(' · ')) : '없음'}</p>
+      <p class="lbl" style="margin-top:10px">목표 · 기한 ${S.deadline}년 말${S.over ? '(지남)' : ` · ${S.yearsLeft}년 남음`}</p><ul class="sc-goals">${S.goals.map((g) => `<li class="${g.got ? 'got' : ''}"><b>${esc(g.name)}</b><small>${esc(g.text)}${g.got ? ` · ${g.year}년 달성` : ''}</small></li>`).join('')}</ul>
+      <p class="hint" style="margin-top:8px">지금 ${esc(S.now)}. 기한이 지나도 판은 그대로 이어지고, 달성 기록은 이 기기에 남습니다.</p></div>`;
+  }
   /** 6.1.0 오늘 탭: 진행 중인 위기(남은 기간·효과), 진행 중인 경쟁사 사건 */
   function crisisToday(): string {
     const C = Q.crisisInfo(game!.state), c = C.cur;
@@ -1315,7 +1343,7 @@ export function startApp(): void {
     const sel = todaySel === null ? list[0]?.key ?? '' : todaySel, cur = rows.find((x) => x.key === sel);
     const item = (t: TdRow) => { const on = t.key === sel; return `<div class="td-wrap${on ? ' on' : ''}${t.urgent ? ' urgent' : ''}" role="listitem"><button class="td-item" data-act="tdSel" data-k="${esc(t.key)}" ${wide ? `aria-pressed="${on}"` : `aria-expanded="${on}"`}><b>${esc(t.title)}</b><small>${esc(t.detail)}</small>${wide ? '' : `<span class="td-open" aria-hidden="true">${on ? '접기' : '열기'}</span>`}</button>${!wide && on ? `<div class="td-in">${todayDetail(t)}</div>` : ''}</div>`; };
     const A = autoRows(), empty = `<div class="td-empty"><h1>지금 정할 일이 없습니다</h1><p>개발·연구·위임한 일은 알아서 진행됩니다. 시간을 진행하면 새 일이 생기면 멈춥니다.</p><button class="btn ink" data-act="skipGo">다음 일까지</button></div>`;
-    const left = `<section class="td-l" aria-label="오늘 할 일">${crisisNotice()}<h2 class="td-h">내가 정할 일${list.length ? ` ${list.length}건` : ''}</h2>${list.length ? `<div class="td-list" role="list">${list.map(item).join('')}</div>` : wide ? '<p class="hint">정할 일이 없습니다.</p>' : empty}
+    const left = `<section class="td-l" aria-label="오늘 할 일">${scenLine()}${traitNotice()}${crisisNotice()}<h2 class="td-h">내가 정할 일${list.length ? ` ${list.length}건` : ''}</h2>${list.length ? `<div class="td-list" role="list">${list.map(item).join('')}</div>` : wide ? '<p class="hint">정할 일이 없습니다.</p>' : empty}
       ${refs.length ? `<details class="td-ref"${cur?.ref ? ' open' : ''}><summary><span class="td-h">참고 ${refs.length}</span><small>급하지 않은 일(보고·빈 자리·생산·장비)</small></summary><div class="td-list" role="list">${refs.map(item).join('')}</div></details>` : ''}
       ${crisisToday()}<h2 class="td-h">알아서 돌아가는 일</h2>${A.rows.length ? `<div class="td-auto">${A.rows.join('')}</div>` : '<p class="hint">진행 중인 개발·연구·위임한 일이 없습니다.</p>'}${A.foot}</section>`;
     const right = wide ? `<section class="td-r" aria-label="상세">${cur ? todayDetail(cur) : empty}</section>` : '';
@@ -2033,7 +2061,8 @@ export function startApp(): void {
       return d;
     }
     const first = !s.nameplates.length && !s.projects.length && (() => { try { return localStorage.getItem(PLANNED_KEY) !== '1'; } catch { return true; } })();
-    const d0: Draft = { name: '', body: Q.bodiesAt(s)[0].id, segment: 'worker', powertrain: Q.powertrainsAt(s)[0].id, tier: 2, options: [], direction: { P: 2, E: 2, U: 2, D: 2, Q: 2 }, budget: 'normal', designWeeks: config.dev.designWeeks[1] ?? config.dev.designWeeks[0], color: PAINT[0][1], mode: first ? 'step' : 'sum', ...seeds };
+    const okB = Q.bodiesAt(s).filter((b) => !Q.lockReason(s, 'body', b.id)), okP = Q.powertrainsAt(s).filter((x) => !Q.lockReason(s, 'powertrain', x.id)); // 6.2.0 판 조건이 막지 않는 첫 차체·동력
+    const d0: Draft = { name: '', body: (okB[0] ?? Q.bodiesAt(s)[0]).id, segment: 'worker', powertrain: (okP[0] ?? Q.powertrainsAt(s)[0]).id, tier: 2, options: [], direction: { P: 2, E: 2, U: 2, D: 2, Q: 2 }, budget: 'normal', designWeeks: config.dev.designWeeks[1] ?? config.dev.designWeeks[0], color: PAINT[0][1], mode: first ? 'step' : 'sum', ...seeds };
     d0.segment = Q.planPreview(s, d0).bestSegment; // 기본 고객층: 이 차가 가장 매력적인 고객층
     setEquip(d0, EQ.recommendedEquip(s, d0.body, d0.segment, d0.powertrain), 'rec'); // 1.1.0 새 기획은 추천 구성으로 시작
     return d0;
@@ -2146,7 +2175,7 @@ export function startApp(): void {
         <div class="okbox" style="margin-top:10px">새 세대를 출시하면 ${prev.number}세대는 그 달 말에 단종됩니다(생산 라인을 이어 씁니다).</div>`;
     } else if (planTab === 'body') {
       const open = new Set(Q.bodiesAt(s).map((b) => b.id).filter((b) => !sub || sub.bodies.includes(b)));
-      body = `${sub ? `<p class="hint" style="margin-bottom:8px">${esc(sub.name)}${josa(sub.name, '이/가')} 맡은 영역의 차급만 고를 수 있습니다.</p>` : ''}<div class="opts">${BODIES.filter((b) => open.has(b.id)).map((b) => `<button class="opt" data-act="pick" data-k="body" data-v="${b.id}" data-tip="body:${b.id}" aria-pressed="${d.body === b.id}">${ib(`body:${b.id}`, b.name)}${silhouetteSvg(lk({ body: b.id }))}<b>${esc(b.name)}</b><small>기준 가격 ${money(b.basePrice)}</small><span class="cost">원가 ${money(b.cost)}</span></button>`).join('')}</div>${!sub && BODIES.some((b) => !open.has(b.id)) ? `<p class="lbl" style="margin-top:12px">연구로 여는 차체</p><div class="locked-row">${BODIES.filter((b) => !open.has(b.id)).map((b) => lockedOpt('body', b.id, `<b>${esc(b.name)}</b>`, 'lock-chip')).join('')}</div>` : ''}<p class="note">아직 못 쓰는 차체는 연구로 엽니다. 누르면 연구 화면으로 갑니다.</p>${bodyWarn}
+      body = `${sub ? `<p class="hint" style="margin-bottom:8px">${esc(sub.name)}${josa(sub.name, '이/가')} 맡은 영역의 차급만 고를 수 있습니다.</p>` : ''}<div class="opts">${BODIES.filter((b) => open.has(b.id)).map((b) => { const why = sub ? null : Q.lockReason(s, 'body', b.id); return `<button class="opt${why ? ' rule-lock' : ''}" data-act="pick" data-k="body" data-v="${b.id}" data-tip="body:${b.id}" aria-pressed="${d.body === b.id}"${why ? ' disabled aria-disabled="true"' : ''}>${ib(`body:${b.id}`, b.name)}${silhouetteSvg(lk({ body: b.id }))}<b>${esc(b.name)}</b><small>기준 가격 ${money(b.basePrice)}</small>${why ? `<small class="why">잠김: ${esc(why)}(판 조건)</small>` : `<span class="cost">원가 ${money(b.cost)}</span>`}</button>`; }).join('')}</div>${!sub && BODIES.some((b) => !open.has(b.id)) ? `<p class="lbl" style="margin-top:12px">연구로 여는 차체</p><div class="locked-row">${BODIES.filter((b) => !open.has(b.id)).map((b) => lockedOpt('body', b.id, `<b>${esc(b.name)}</b>`, 'lock-chip')).join('')}</div>` : ''}<p class="note">아직 못 쓰는 차체는 연구로 엽니다. 누르면 연구 화면으로 갑니다.</p>${bodyWarn}
       <p class="lbl" style="margin-top:14px">색상(출시 때 바꿀 수 있음)</p>${paints('pick', d.color)}`;
     }
     else if (planTab === 'look') {
@@ -2164,7 +2193,8 @@ export function startApp(): void {
     else if (planTab === 'power') {
       const open = new Set(Q.powertrainsAt(s).map((x) => x.id)), pt = powertrainById(d.powertrain), add = Q.ptCostAdd(s, d.powertrain, d.battery, Q.projectPlatform(s, d));
       body = `<p class="lbl">동력 종류 <span class="lblterms">동력 단계${ib('term:동력 단계')}</span></p><div class="seg pts">${POWERTRAINS.map((x) => { const t = UNLOCK_TECH.get(`powertrain:${x.id}`); return open.has(x.id) || !t
-        ? `<button data-act="pick" data-k="powertrain" data-v="${x.id}" data-tip="pt:${x.id}" aria-pressed="${d.powertrain === x.id}">${esc(x.name)}${ib(`pt:${x.id}`, x.name)}<small>${Q.ptLevel(s, x.id)}단계까지 연구</small></button>`
+        ? (Q.lockReason(s, 'powertrain', x.id) ? `<button class="rule-lock" data-act="pick" data-k="powertrain" data-v="${x.id}" data-tip="pt:${x.id}" aria-pressed="false" disabled aria-disabled="true">${esc(x.name)}${ib(`pt:${x.id}`, x.name)}<small>잠김: ${esc(Q.lockReason(s, 'powertrain', x.id)!)}</small></button>` // 6.2.0 판 조건
+          : `<button data-act="pick" data-k="powertrain" data-v="${x.id}" data-tip="pt:${x.id}" aria-pressed="${d.powertrain === x.id}">${esc(x.name)}${ib(`pt:${x.id}`, x.name)}<small>${Q.ptLevel(s, x.id)}단계까지 연구</small></button>`)
         : `<button class="locked" data-act="goResearch" data-v="${t.id}" data-lock="powertrain:${x.id}" data-tip="pt:${x.id}">${esc(x.name)}${ib(`pt:${x.id}`, x.name)}<small>연구 필요</small></button>`; }).join('')}</div>
         <p class="lbl">${esc(pt.name)} 등급${ib('term:동력 등급')}</p><div class="opts">${pt.tiers.map((t, i) => `<button class="opt" data-act="pick" data-k="tier" data-v="${i + 1}" data-tip="tier:${i + 1}" aria-pressed="${d.tier === i + 1}">${ib(`tier:${i + 1}`, t.name)}<b>${esc(t.name)}</b><small class="lv">${esc(pt.name)} ${Q.levelForTier(s, d.powertrain, i + 1)}단계</small><small>${TIER_SUB[i] ?? ''}</small><span class="cost">${t.costAdd ? `원가 +${Math.round(t.costAdd * 100)}%` : '원가 기본'}</span></button>`).join('')}</div>
         ${add ? `<p class="hint pt-add" style="margin-top:10px">${esc(pt.name)} 동력은 차 원가가 <b>${Math.round(add * 100)}%</b> 더 듭니다.${pt.minCostAdd !== undefined ? ' 배터리를 연구하면 줄어듭니다.' : ''}</p>` : ''}${d.powertrain === EV ? batteryBox(d) + chargeBox() : ''}
@@ -3331,7 +3361,7 @@ export function startApp(): void {
       ${h.canUpgrade ? '' : `<div class="badbox" style="margin-top:10px">${esc(h.reason ?? '')}</div>`}
       <button class="go" data-act="upgradeHQ" ${h.canUpgrade ? '' : 'disabled'}>본사 키우기 · ${money(n.cost)}</button></div>`
       : '<div class="card"><h3>최고 등급입니다</h3><p class="hint">본사가 가장 큰 등급입니다.</p></div>';
-    return `<div class="cols">${cur}${next}${config.special.on ? shopCard() : ''}${prepCard()}</div>`;
+    return `<div class="cols">${scenCard()}${traitCard()}${cur}${next}${config.special.on ? shopCard() : ''}${prepCard()}</div>`;
   }
 
   function factoryTab(): string {
@@ -3515,9 +3545,9 @@ export function startApp(): void {
   /** 1.5.0 이 판의 시작 선택(시작 연도·조건)과 도전 과제 진행. 기본 선택(1970년·보통·도전 없음)이면 비운다 */
   function startCard(): string {
     const s = game!.state, st = Q.startOf(s), ch = Q.challengeInfo(s);
-    if (!s.start) return '';
-    const cond = config.newGame.conditions[st.condition].name;
-    return `<div class="card st-start"><p class="lbl">이 판의 시작</p><p><b>${st.year}년 시작</b> · ${esc(diffName(s.difficulty))} · ${esc(cond)}</p>
+    if (!s.start && !s.trait) return '';
+    const cond = config.newGame.conditions[st.condition].name, sc = Q.scenInfo(s), tr = Q.traitInfo(s);
+    return `<div class="card st-start"><p class="lbl">이 판의 시작</p><p><b>${st.year}년 시작</b> · ${esc(diffName(s.difficulty))} · ${esc(cond)}${sc ? ` · 시나리오 「${esc(sc.name)}」${sc.tier ? ` '${esc(sc.tierName)}' 달성` : ''}` : ''} · 성향 ${esc(tr.name)}</p>
       ${ch.length ? `<p class="lbl" style="margin-top:8px">도전 과제</p><ul class="ch-list">${ch.map((c) => `<li${c.failed ? ' class="failed"' : ''}><b>${esc(c.name)}</b> ${c.failed ? `<span class="chip bad">실패 · ${c.failed.year}년${ib('term:도전 과제 실패')}</span><small>${esc(c.failed.why)}. 실패는 되돌릴 수 없습니다(${c.years ? `${c.years}년째에` : '첫해에'} 실패).</small>` : `<span class="chip on">지켜지는 중 · ${c.years ? `${c.years}년째` : '첫해'}</span>`}<small>${esc(c.desc)}</small></li>`).join('')}</ul>` : '<p class="hint">도전 과제 없음</p>'}</div>`;
   }
   function statsTab(): string {
@@ -3641,26 +3671,54 @@ export function startApp(): void {
   }
 
   // ---------- 1.5.0 새 게임 선택지(시작 연도·조건·도전 과제) ----------
-  /** 고른 시작 연도·조건으로 시작할 때의 한 줄(시작 현금은 고른 난이도 기준) */
+  /** 고른 시작 연도·조건으로 시작할 때의 한 줄(시작 현금은 고른 난이도 기준). 6.2.0 시나리오면 시나리오의 연도·현금 배수·본사·빚 */
+  const nsScenDef = () => (nsScen === 'free' ? null : config.scenario.list[nsScen] as { year: number; cash: number; hq?: number; debt?: number; rep?: number; crisis?: string });
+  const nsYearNow = () => nsScenDef()?.year ?? nsYear;
   const nsLine = () => {
-    const Y = config.newGame.byYear[String(nsYear) as keyof typeof config.newGame.byYear], cash = config.difficulty[diffSel].cash * Y.cash * config.newGame.conditions[nsCond].cash;
-    return `${nsYear}년 1월 시작 · 시작 현금 ${money(cash)} · 본사 ${Y.hq}등급 · 공장 ${Y.factory}등급 · 직원 ${config.start.roles.length + Y.roles.length}명${nsYear > config.time.startYear ? ` · ${nsYear - config.newGame.techSlackYears}년까지 나온 기술은 연구를 마친 상태` : ''}`;
+    const sd = nsScenDef(), y = nsYearNow(), Y = config.newGame.byYear[String(y) as keyof typeof config.newGame.byYear], base = config.difficulty[diffSel].cash * Y.cash, cash = base * config.newGame.conditions[nsCond].cash * (sd?.cash ?? 1);
+    return `${y}년 1월 시작 · 시작 현금 ${money(cash)}${sd?.debt ? ` · 대출 ${money(base * sd.debt)}` : ''} · 본사 ${Math.max(Y.hq, sd?.hq ?? 0)}등급 · 공장 ${Y.factory}등급 · 직원 ${config.start.roles.length + Y.roles.length}명${sd?.rep !== undefined ? ` · 평판 ${sd.rep}` : ''}${y > config.time.startYear ? ` · ${y - config.newGame.techSlackYears}년까지 나온 기술은 연구를 마친 상태` : ''}`;
   };
+  const nsCrisisNow = () => (nsScenDef()?.crisis as typeof nsCrisis | undefined) ?? nsCrisis;
+  /** 6.2.0 아래 띠의 고른 것 한 줄 */
+  const nsPicked = () => `${nsScen === 'free' ? '자유 판' : esc(config.scenario.list[nsScen].name)} · ${nsTrait === 'none' ? '성향 없음' : esc(config.trait.list[nsTrait].name)} · ${esc(config.difficulty[diffSel].name)} · ${nsYearNow()}년 · 위기 ${Q.CRISIS_MODE_NAME[nsCrisisNow()]}`;
   function newGameOpts(): string {
-    const C = config.newGame;
-    return `<div id="ns-box"><p class="lbl" style="margin-top:6px">시작 연도</p><div class="seg ns-year" role="group" aria-label="시작 연도">${Q.START_YEARS.map((y) => `<button data-act="nsYear" data-v="${y}" aria-pressed="${nsYear === y}">${y}년${y === config.time.startYear ? '<small>기본</small>' : ''}</button>`).join('')}</div>
+    const C = config.newGame, sd = nsScenDef();
+    const yearLock = sd ? `<p class="hint ns-lock">시나리오 「${esc(config.scenario.list[nsScen as Exclude<ScenarioId, 'free'>].name)}」는 ${sd.year}년에 시작합니다.</p>` : '';
+    const crisisLock = sd?.crisis ? `<p class="hint ns-lock">이 시나리오는 위기 사건이 ${Q.CRISIS_MODE_NAME[sd.crisis as 'often']}으로 고정됩니다.</p>` : '';
+    return `<div id="ns-box"><p class="lbl" style="margin-top:6px">시작 연도</p><div class="seg ns-year" role="group" aria-label="시작 연도">${Q.START_YEARS.map((y) => `<button data-act="nsYear" data-v="${y}" aria-pressed="${nsYearNow() === y}" ${sd ? 'disabled' : ''}>${y}년${y === config.time.startYear ? '<small>기본</small>' : ''}</button>`).join('')}</div>${yearLock}
       <div class="ns-two"><div><p class="lbl">시작 조건</p><div class="seg ns-cond" role="group" aria-label="시작 조건">${Q.CONDITIONS.map((k) => `<button data-act="nsCond" data-v="${k}" aria-pressed="${nsCond === k}">${esc(C.conditions[k].name)}<small>현금 ×${C.conditions[k].cash}</small></button>`).join('')}</div>
-</div><div><p class="lbl">위기 사건 ${ib('term:위기 사건')}</p><div class="seg ns-crisis" role="group" aria-label="위기 사건">${Q.CRISIS_MODES.map((k) => `<button data-act="nsCrisis" data-v="${k}" aria-pressed="${nsCrisis === k}">${Q.CRISIS_MODE_NAME[k]}${k === 'normal' ? '<small>기본</small>' : ''}</button>`).join('')}</div></div></div>
+</div><div><p class="lbl">위기 사건 ${ib('term:위기 사건')}</p><div class="seg ns-crisis" role="group" aria-label="위기 사건">${Q.CRISIS_MODES.map((k) => `<button data-act="nsCrisis" data-v="${k}" aria-pressed="${nsCrisisNow() === k}" ${sd?.crisis ? 'disabled' : ''}>${Q.CRISIS_MODE_NAME[k]}${k === 'normal' ? '<small>기본</small>' : ''}</button>`).join('')}</div>${crisisLock}</div></div>
       <p class="hint ns-line" id="ns-line">${esc(nsLine())}</p>
-      <details class="ns-chal"${nsChal.size ? ' open' : ''}><summary>도전 과제 <small>(선택, 여러 개 가능 · 보상 없이 기록에만 남습니다)</small></summary><div class="ns-cg">${Q.CHALLENGES.map((k) => { const c = C.challenges[k], off = !!c.minYear && nsYear < c.minYear;
-        return `<label class="chk ns-c${off ? ' off' : ''}"><input type="checkbox" data-ch="${k}" ${nsChal.has(k) && !off ? 'checked' : ''} ${off ? 'disabled' : ''}> <b>${esc(c.name)}</b><small>${esc(c.desc)}</small></label>`; }).join('')}</div></details></div>`;
+      <details class="ns-chal"${nsChal.size ? ' open' : ''}><summary>도전 과제 <small>(선택, 여러 개 가능 · 보상 없이 기록에만 남습니다)</small></summary><div class="ns-cg">${Q.CHALLENGES.map((k) => { const c = C.challenges[k], off = !!c.minYear && nsYearNow() < c.minYear;
+        return `<label class="chk ns-c${off ? ' off' : ''}"><input type="checkbox" data-ch="${k}" ${nsChal.has(k) && !off ? 'checked' : ''} ${off ? 'disabled' : ''}> <b>${esc(c.name)}</b><small>${esc(c.desc)}</small></label>`; }).join('')}</div></details>
+      <details class="seed-det"><summary>시드(같은 시드면 같은 판)</summary><input class="namein" id="t-seed" type="text" inputmode="numeric" placeholder="비우면 무작위" autocomplete="off" value="${esc(nsSeed)}"></details></div>`;
+  }
+  /** 6.2.0 시나리오 고르기: 자유 판 + 시나리오 8종(시작·조건·목표·기한, 이 기기에 남은 달성 기록) */
+  function nsScenList(): string {
+    const best = PN.loadScenBest(), T = config.scenario.tierNames;
+    const card = (id: ScenarioId, name: string, desc: string, rows: string[], rec: string) => `<button class="opt ns-sc" data-act="nsScen" data-v="${id}" aria-pressed="${nsScen === id}"><b>${esc(name)}${rec ? ` <span class="chip on">${esc(rec)}</span>` : ''}</b><small>${esc(desc)}</small>${rows.map((r) => `<small class="ns-r">${r}</small>`).join('')}</button>`;
+    return `<p class="hint">조건이 걸린 판입니다. 목표는 세 단계(${T.join('·')})이고, 기한이 지나거나 목표에 못 닿아도 판은 그대로 이어집니다. 달성 기록은 이 기기에 남고 다음 판에 이득은 없습니다.</p>
+      <div class="opts ns-scs">${card('free', '자유 판', '조건과 목표가 없는 기본 판입니다. 시작 연도·조건은 세부 설정에서 고릅니다.', [], '')}${Q.scenarioList().map((x) => card(x.id, x.name, x.desc,
+        [`<b>시작</b> ${x.year}년`, `<b>조건</b> ${x.rules.length ? esc(x.rules.join(' · ')) : '없음'}`, `<b>목표</b> ${esc(x.goal)}`, `<b>기한</b> ${x.year + x.years - 1}년 말(${x.years}년)`],
+        best[x.id] ? `기록: ${T[best[x.id] - 1]}` : '')).join('')}</div>`;
+  }
+  /** 6.2.0 회사 성향 고르기(장점만, 무엇을 골라도 손해 없음) */
+  function nsTraitList(): string {
+    const card = (id: TraitId) => {
+      const d = id === 'none' ? null : Q.traitDef(id);
+      return `<button class="opt ns-tr" data-act="nsTrait" data-v="${id}" aria-pressed="${nsTrait === id}"><b>${d ? esc(d.name) : '성향 없음'}</b><small>${d ? esc(d.desc) : '가산 없이 기본 그대로 시작합니다.'}</small>${d ? Q.traitLines(id as Exclude<TraitId, 'none'>).map((l) => `<small class="ns-r"><b>${esc(l.text)}</b> ${esc(l.label)}</small>`).join('') + `<small class="ns-r">칭호 ${d.miles.map((m) => `「${esc(m.title)}」`).join(' ')}</small>` : ''}</button>`;
+    };
+    return `<p class="hint">회사 성향은 장점만 있는 선택입니다. 판이 진행되며 성향마다 이정표 두 개가 열리고, 이루면 칭호와 평판 +${config.trait.milestoneRep}을 받습니다. 판 중간에 바꿀 수 없습니다. ${ib('term:회사 성향')}</p>
+      <div class="opts ns-trs">${(['none', ...Q.TRAITS] as TraitId[]).map(card).join('')}</div>`;
   }
   /** 연도·조건을 바꾼 뒤: 입력 중인 회사 이름·시드는 그대로 두고 선택지 칸만 다시 그린다 */
   function nsChanged(): void {
-    for (const k of Q.CHALLENGES) { const m = config.newGame.challenges[k].minYear; if (m && nsYear < m) nsChal.delete(k); }
+    for (const k of Q.CHALLENGES) { const m = config.newGame.challenges[k].minYear; if (m && nsYearNow() < m) nsChal.delete(k); }
+    nsSeed = (document.getElementById('t-seed') as HTMLInputElement | null)?.value ?? nsSeed;
     const box = document.getElementById('ns-box'), open = !!box?.querySelector<HTMLDetailsElement>('.ns-chal')?.open;
     if (box) box.outerHTML = newGameOpts();
     if (open) document.querySelector<HTMLDetailsElement>('.ns-chal')!.open = true; // 펼친 도전 과제는 펼친 채로
+    const pk = document.getElementById('ns-picked'); if (pk) pk.innerHTML = nsPicked();
   }
 
   // ---------- 처음 화면 ----------
@@ -3671,15 +3729,19 @@ export function startApp(): void {
     const home = `<div class="row">${newest ? `<button class="go" data-act="continue" data-v="${newest.key}">이어 하기 <small style="font-weight:600;font-size:12px">${info(newest)}</small></button>` : ''}<button class="go ${newest ? 'dark' : ''}" data-act="titleNew">새 게임</button></div>
       ${saves.length ? `<p class="lbl" style="margin-top:8px">저장된 게임</p><div class="menu-slots">${saves.map((x) => `<div class="slot wl">${logoSvg(x.logo, 32)}<div><b>${slotName(x.key)}</b><small>${info(x)} · ${esc(x.when.slice(0, 16).replace('T', ' '))}</small></div><button class="btn" data-act="loadSlot" data-v="${x.key}">불러오기</button></div>`).join('')}</div>` : ''}
       <button class="btn" data-act="import" style="margin-top:4px">파일에서 불러오기</button>`;
-    // 이름·난이도·[회사 세우기]가 첫 화면에 보이게 로고 꾸미기는 접어 둔다
-    const form = `<div class="ns-cols"><div class="ns-col"><label for="t-co">회사 이름</label><input class="namein" id="t-co" type="text" maxlength="16" placeholder="새 회사" autocomplete="off">
-      <details class="logo-det"><summary><span class="lg-mini">${logoSvg(logoDraft, 30)}</span>회사 로고 꾸미기 <small>(나중에 메뉴에서도 바꿀 수 있습니다)</small></summary>${logoMaker(logoDraft)}</details>
-      <p class="lbl" style="margin-top:6px">난이도</p><div class="opts diffs">${Q.difficultyInfo().map((d) => `<button class="opt diff" data-act="diff" data-v="${d.id}" aria-pressed="${diffSel === d.id}"><b>${esc(d.name)}${d.isDefault ? ' <small>(기본)</small>' : ''}</b><small>${esc(d.desc)}</small><small>시작 현금 ${money(d.cash)} · 대출 기본 한도 ${money(d.loanBase)}</small><small>파산까지 ${d.bankruptcyMonths}개월 · 구제 금융 ${d.bailouts ? `${d.bailouts}번` : '없음'}</small></button>`).join('')}</div></div>
-      <div class="ns-col">${newGameOpts()}
-      <details class="seed-det"><summary>자세히: 시드(같은 시드면 같은 판)</summary><input class="namein" id="t-seed" type="text" inputmode="numeric" placeholder="비우면 무작위" autocomplete="off"></details>
-      <button class="go" data-act="startNew">회사 세우기 <span aria-hidden="true">→</span></button><button class="btn" data-act="titleHome">돌아가기</button></div></div>`;
-    title.innerHTML = `<div class="inner${titleMode === 'new' ? ' wide' : ''}"><div class="gname">${logoSvg(DEFAULT_LOGO, 64)}카 컴퍼니</div><p class="tag">${titleMode === 'new' ? '작은 자동차 회사를 세워 차를 기획·개발·출시해 판매하며 회사를 키웁니다. 1970년부터 시작하거나, 더 늦은 해를 골라 그 시대에 맞는 자금·기술로 시작할 수 있습니다.' : '1970년, 직원 4명의 작은 공장에서 시작합니다. 차를 기획·개발·출시해 판매하며 회사를 키웁니다.'}</p>${titleMode === 'new' ? form : home}<p class="note">게임 이름은 가칭입니다. 경쟁사 이름과 로고는 실제 브랜드를 본뜬 가상의 것입니다.</p></div><div class="ver">v${CAR_VERSION}</div>`;
-    title.className = 'cover'; title.hidden = false; markMore(title);
+    // 6.2.0 새 게임은 단계(회사·시나리오·성향·세부 설정)로 나누고, 아래 띠의 [회사 세우기]는 늘 보인다(기본값이면 바로 시작)
+    const STEPS: [typeof nsStep, string][] = [['co', '회사'], ['scen', '시나리오'], ['trait', '성향'], ['more', '세부 설정']];
+    const panel = (k: typeof nsStep, html: string) => `<div class="ns-panel" data-step="${k}"${nsStep === k ? '' : ' hidden'}>${html}</div>`;
+    const form = `<div class="seg ns-steps" role="tablist" aria-label="새 게임 단계">${STEPS.map(([k, l], i) => `<button role="tab" data-act="nsStep" data-v="${k}" aria-selected="${nsStep === k}" aria-pressed="${nsStep === k}"><small>${i + 1}</small>${l}</button>`).join('')}</div>
+      ${panel('co', `<div class="ns-cols"><div class="ns-col"><label for="t-co">회사 이름</label><input class="namein" id="t-co" type="text" maxlength="16" placeholder="새 회사" autocomplete="off">
+      <details class="logo-det"><summary><span class="lg-mini">${logoSvg(logoDraft, 30)}</span>회사 로고 꾸미기 <small>(나중에 메뉴에서도 바꿀 수 있습니다)</small></summary>${logoMaker(logoDraft)}</details></div>
+      <div class="ns-col"><p class="lbl">난이도</p><div class="opts diffs">${Q.difficultyInfo().map((d) => `<button class="opt diff" data-act="diff" data-v="${d.id}" aria-pressed="${diffSel === d.id}"><b>${esc(d.name)}${d.isDefault ? ' <small>(기본)</small>' : ''}</b><small>${esc(d.desc)}</small><small>시작 현금 ${money(d.cash)} · 대출 기본 한도 ${money(d.loanBase)} · 파산까지 ${d.bankruptcyMonths}개월 · 구제 금융 ${d.bailouts ? `${d.bailouts}번` : '없음'}</small></button>`).join('')}</div></div></div>`)}
+      ${panel('scen', nsScenList())}${panel('trait', nsTraitList())}${panel('more', newGameOpts())}
+      <p class="note">게임 이름은 가칭입니다. 경쟁사 이름과 로고는 실제 브랜드를 본뜬 가상의 것입니다.</p>
+      <div class="ns-foot"><p class="ns-picked" id="ns-picked">${nsPicked()}</p><div class="row"><button class="btn" data-act="titleHome">돌아가기</button><button class="go" data-act="startNew">회사 세우기 <span aria-hidden="true">→</span></button></div></div>`;
+    title.innerHTML = titleMode === 'new' ? `<div class="inner wide ns-new"><div class="gname ns-g">${logoSvg(DEFAULT_LOGO, 40)}새 회사 세우기</div>${form}</div><div class="ver">v${CAR_VERSION}</div>`
+      : `<div class="inner"><div class="gname">${logoSvg(DEFAULT_LOGO, 64)}카 컴퍼니</div><p class="tag">1970년, 직원 4명의 작은 공장에서 시작합니다. 차를 기획·개발·출시해 판매하며 회사를 키웁니다.</p>${home}<p class="note">게임 이름은 가칭입니다. 경쟁사 이름과 로고는 실제 브랜드를 본뜬 가상의 것입니다.</p></div><div class="ver">v${CAR_VERSION}</div>`;
+    title.className = titleMode === 'new' ? 'cover ns' : 'cover'; title.hidden = false; markMore(title);
     if (titleMode === 'new') $('#t-co').focus();
     renderTop();
     if (!syncChecked && sync?.id) { syncChecked = true; void syncCheck(false); } // 1.6.0 게임을 열 때 한 번
@@ -4399,14 +4461,16 @@ export function startApp(): void {
         if (gameOverShown) { gameOverShown = false; title.hidden = true; title.className = 'cover'; screen = 'garage'; lastPanel = ''; lastOv = ''; }
         toast('구제 금융을 받았습니다. 현금이 0이 되었습니다.', 'alert'); render(); return;
       }
-      case 'titleNew': titleMode = 'new'; logoDraft = { ...DEFAULT_LOGO }; diffSel = Q.difficultyInfo().find((d) => d.isDefault)?.id ?? 'easy'; nsYear = config.time.startYear; nsCond = 'normal'; nsChal.clear(); nsCrisis = 'normal'; void showTitle(); return;
+      case 'titleNew': titleMode = 'new'; logoDraft = { ...DEFAULT_LOGO }; diffSel = Q.difficultyInfo().find((d) => d.isDefault)?.id ?? 'easy'; nsYear = config.time.startYear; nsCond = 'normal'; nsChal.clear(); nsCrisis = 'normal'; nsStep = 'co'; nsScen = 'free'; nsTrait = 'none'; nsSeed = ''; void showTitle(); return;
       case 'titleHome': titleMode = 'home'; void showTitle(); return;
-      case 'newGame': titleMode = 'new'; logoDraft = { ...DEFAULT_LOGO }; void showTitle(); return;
+      case 'newGame': titleMode = 'new'; logoDraft = { ...DEFAULT_LOGO }; nsStep = 'co'; void showTitle(); return;
+      case 'nsStep': { nsStep = v as typeof nsStep; for (const b of document.querySelectorAll<HTMLElement>('[data-act="nsStep"]')) { b.setAttribute('aria-pressed', String(b.dataset.v === v)); b.setAttribute('aria-selected', String(b.dataset.v === v)); } for (const x of document.querySelectorAll<HTMLElement>('.ns-panel')) x.hidden = x.dataset.step !== v; title.scrollTop = 0; markMore(title); return; } // 6.2.0
+      case 'nsScen': case 'nsTrait': { if (a === 'nsScen') nsScen = v as ScenarioId; else nsTrait = v as TraitId; for (const b of document.querySelectorAll<HTMLElement>(`[data-act="${a}"]`)) b.setAttribute('aria-pressed', String(b.dataset.v === v)); nsChanged(); return; }
       case 'home': if (game && game.state.status === 'playing' && dirty && !(await ask('처음 화면으로 갈까요? 저장하지 않은 진행은 마지막 자동 저장까지만 남습니다.', '처음 화면'))) return; titleMode = 'home'; sheet.hidden = true; void showTitle(); return;
       case 'startNew': {
         const co = $<HTMLInputElement>('#t-co').value.trim(), sd = ($<HTMLInputElement>('#t-seed').value || '').trim();
         const seed = /^\d+$/.test(sd) ? Number(sd) % 4294967296 : Math.floor(Math.random() * 1e9);
-        adopt(Game.create({ seed, companyName: co, difficulty: diffSel, startYear: nsYear, condition: nsCond, challenges: Q.CHALLENGES.filter((k) => nsChal.has(k)), crisis: nsCrisis }), { photos: {}, colors: {}, logo: cleanLogo(logoDraft) }); go('today'); /* 5.0.0 새 판의 첫 화면은 오늘 탭 */ toast(`「${game!.state.companyName}」${josa(game!.state.companyName, '을/를')} 세웠습니다(${nsYear}년). 첫 차를 기획할 차례입니다.`); return;
+        adopt(Game.create({ seed, companyName: co, difficulty: diffSel, startYear: nsYear, condition: nsCond, challenges: Q.CHALLENGES.filter((k) => nsChal.has(k) && !(config.newGame.challenges[k].minYear > nsYearNow())), crisis: nsCrisis, scenario: nsScen, trait: nsTrait }), { photos: {}, colors: {}, logo: cleanLogo(logoDraft) }); go('today'); /* 5.0.0 새 판의 첫 화면은 오늘 탭 */ toast(`「${game!.state.companyName}」${josa(game!.state.companyName, '을/를')} 세웠습니다(${nsYearNow()}년${nsScen === 'free' ? '' : ` · 시나리오 「${config.scenario.list[nsScen].name}」`}). 첫 차를 기획할 차례입니다.`); return;
       }
       case 'continue': case 'loadSlot': {
         if (a === 'loadSlot' && game && title.hidden && dirty && !(await ask('마지막 저장 뒤의 진행은 사라집니다. 불러올까요?', '불러오기'))) return;
@@ -4459,6 +4523,9 @@ export function startApp(): void {
       }
       case 'crMode': if (game && Q.CRISIS_MODES.includes(v as never) && run(game.command({ type: 'setCrisisMode', mode: v as 'off' }))) { showSettings(); toast(`위기 사건: ${Q.CRISIS_MODE_NAME[v as 'off']}`); } return; // 6.1.0
       case 'crAck': if (game && run(game.command({ type: 'ackCrisis' }))) render(); return;
+      case 'trAck': if (game && run(game.command({ type: 'ackTrait' }))) render(); return; // 6.2.0
+      case 'scGo': goCo('hq'); return;
+      case 'trPick': { if (!game) return; const nm = v === 'none' ? '성향 없음' : config.trait.list[v as Exclude<TraitId, 'none'>].name; if (!(await ask(`회사 성향을 「${nm}」${josa(nm, '으로/로')} 정할까요? 정한 뒤에는 바꿀 수 없습니다.`, '정하기'))) return; if (run(game.command({ type: 'pickTrait', trait: v as TraitId }))) { toast(`회사 성향: ${nm}`); render(); } return; }
       case 'crPrep': if (game && run(game.command({ type: 'setCrisisPrep', prep: v as 'quality', on: !Q.crisisInfo(game.state).prep.find((x) => x.id === v)?.on }))) render(); return;
       case 'nsCrisis': nsCrisis = v as 'off'; nsChanged(); return;
       case 'autoGuard': if (game && run(game.command({ type: 'setAutoDecideGuard', on: !Q.autoGuardOn(game.state) }))) showSettings(); return;
