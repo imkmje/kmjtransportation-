@@ -55,6 +55,7 @@ export interface SteadyOptions {
   lux?: 'none' | 'rare' | 'mass'; // 5.7.0 측정용(subs와 함께): none = 고급 브랜드를 세우지 않음, rare = 귀하게 팔기(해마다 1월: 연 상한 = 지난해 수요의 75%, 정체성 고정, 가격 수준 105%(격 상한 안), 할인 없음, 공유 범위 넓게면 보통으로, 모든 모델 다음 세대부터 전용 플랫폼), mass = 많이 팔기(상한 없음, 상시 할인, 공유 범위 넓게). 생략하면 위임
   lux575?: boolean; // 5.7.5 측정용(lux rare·mass와 함께): 2부 요소를 모두 직접(디자인 언어·이름 규칙·라인업 자리·마케팅·전용 조직·수석 디자이너·특별판·연식 변경 직접 지시)
   subDirect?: boolean; // 3.1.0: 브랜드 자회사를 직접 운영(빈 차급에 본사 차 배지 또는 직접 기획, subs와 함께)
+  crisis?: 'delegate' | 'active' | 'passive'; // 6.1.0 측정용(위기 사건이 켜진 판): delegate = 재무 임원 '위기 자동 대응' 위임(steadyExec, 재무 자리는 이 위임만 켬), active = 대비 수단을 모두 켜고 늘 가장 적극적인 대응, passive = 늘 가장 소극적인 대응. 생략하면 기본 선택(가운데)
   autoDecide?: boolean; // 3.7.0: 결정 자동 승인을 모두 켜고 결정 창에 답하지 않는다(안전선에 걸린 것은 4주 뒤 기본 선택)
   rivalry?: boolean; // 3.5.0: 경쟁사 인재 영입·기술 제휴(기술 구매)·자회사 상장·경쟁사 인수를 쓴다(선택, 기존 균형 봇은 쓰지 않는다)
   future?: 'low' | 'full' | 'delegate' | 'boost'; // 5.8.0 측정용: 열린 미래 기술 과제를 달마다 낮음 / 전력으로, delegate = 연구소장 '미래 기술 투자 자동 조정' 위임(steadyExec), boost = 전력 + 전용 연구소(현금이 건설비 + 운영비 12개월 치 이상이면 다음 등급) + 직속 전담팀 배치(elite와 함께, 남은 진척이 가장 큰 과제) + 공동 개발(기술 제휴가 있으면, rivalry와 함께)
@@ -83,7 +84,8 @@ export function steady(opts: Partial<SteadyOptions> = {}): Bot {
     step(g) {
       if (o.borrowShare > 0 && g.state.cash < 0) { const room = loanLimit(g.state) * o.borrowShare - g.state.loan.balance; if (room >= 1) g.command({ type: 'borrow', amount: Math.floor(Math.min(room, -g.state.cash + fixedCost(g.state) * 2)) }); }
       if (o.autoDecide) { if ((g.state.autoDecide?.on.length ?? 0) < RANDOM_EVENTS.length) g.command({ type: 'setAutoDecide', kind: 'all', on: true }); }
-      else for (const pc of [...g.state.events.pending]) g.command({ type: 'resolveEvent', eventId: pc.id, choice: RANDOM_DEFAULT(pc.eventId) }); // 사건은 기본 선택으로 바로 답한다
+      else for (const pc of [...g.state.events.pending]) g.command({ type: 'resolveEvent', eventId: pc.id, choice: pc.cr && o.crisis === 'active' ? 0 : pc.cr && o.crisis === 'passive' ? pc.cr.costs.length - 1 : RANDOM_DEFAULT(pc.eventId) }); // 사건은 기본 선택으로 바로 답한다(6.1.0 위기는 봇 성향대로)
+      if (o.crisis === 'active' && g.state.crisis && g.state.crisis.mode !== 'off' && (g.state.crisis.prep?.length ?? 0) < 3) for (const prep of ['quality', 'supply', 'team'] as const) g.command({ type: 'setCrisisPrep', prep, on: true });
       researchRequired(g); // 0.4.2: 규제 예고가 나오면 의무 장비 기술부터(연구를 안 하는 봇도, 안 하면 개발이 막힌다)
       launchReady(g, o);
       if (o.elite) startElite(g, o); // 4.1.0
@@ -127,7 +129,7 @@ export const noResearch = (opts: Partial<SteadyOptions> = {}): Bot => ({ ...stea
 /** 임원을 쓰는 신중(0.7.0 균형 점검): 신중과 같고, 달 첫 주마다 위임이 있는 빈 임원 자리(인사·생산·연구소장)를 채운다(위임을 켤 수 있는 직원이 있으면 임명, 없으면 공고를 내 가장 나은 후보를 채용),
  *  켤 수 있는 위임을 모두 켜고, 교체 고용 제안은 승인한다. 그 밖의 제안(보고)은 읽기만 한다 */
 export const steadyExec = (opts: Partial<SteadyOptions> = {}): Bot => {
-  const base = steady(opts), order: ExecRole[] = [...EXEC_ORDER, ...(opts.world2 ? ['world' as const] : []), ...(opts.motor === 'delegate' ? ['market' as const] : []), ...(opts.special === 'delegate' ? ['product' as const] : [])]; // 5.5.0 2부 봇은 해외 담당도 채운다
+  const base = steady(opts), order: ExecRole[] = [...EXEC_ORDER, ...(opts.world2 ? ['world' as const] : []), ...(opts.motor === 'delegate' ? ['market' as const] : []), ...(opts.special === 'delegate' ? ['product' as const] : []), ...(opts.crisis === 'delegate' ? ['finance' as const] : [])]; // 6.1.0 위기 자동 대응 // 5.5.0 2부 봇은 해외 담당도 채운다
   return { name: 'steadyExec', step(g) { base.step(g); if (g.state.week % config.time.weeksPerMonth === 0) manageExecs(g, order, opts.future === 'delegate'); } }; // 5.8.0 미래 기술 위임은 future: 'delegate'일 때만 켠다(기존 봇 결과 그대로)
 };
 const EXEC_ORDER: ExecRole[] = ['hr', 'production', 'research']; // 봇은 제안을 읽지 않으므로 위임이 있는 자리만 채운다
@@ -143,7 +145,7 @@ function manageExecs(g: Game, order = EXEC_ORDER, future = false): void {
     const best = (s.execs?.candidates ?? []).filter((c) => c.role === role).sort((a, b) => b.skill - a.skill || a.id - b.id)[0];
     if (best) g.command({ type: 'hireExec', role, candidateId: best.id });
   }
-  for (const role of order) if (s.execs?.seats[role]) for (const d of DELEGATIONS[role]) if ((future || d.key !== 'autoFuture') && !s.execs.delegations[role]?.includes(d.key)) g.command({ type: 'setDelegation', role, key: d.key, on: true });
+  for (const role of order) if (s.execs?.seats[role]) for (const d of DELEGATIONS[role]) if ((future || d.key !== 'autoFuture') && (role !== 'finance' || d.key === 'autoCrisis') && !s.execs.delegations[role]?.includes(d.key)) g.command({ type: 'setDelegation', role, key: d.key, on: true });
   for (const r of s.execs?.replacements ?? []) if (r.status === 'proposed') g.command({ type: 'approveReplacement', id: r.id });
 }
 

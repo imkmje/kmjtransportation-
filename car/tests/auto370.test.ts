@@ -28,7 +28,7 @@ function until(g: Game, test: (p: PendingChoice) => boolean, years = 12): Pendin
 describe('결정 자동 승인', () => {
   it('종류 목록은 무작위 사건 8종 + 경쟁 2부 2종(임원 규칙)이고, 기본은 모두 끔(상태에 칸이 없다)', () => {
     expect(AUTO_KINDS.map((k) => k.id)).toEqual(ALL);
-    expect(AUTO_KINDS.filter((k) => k.rule === 'exec').map((k) => k.id)).toEqual(['priceWar', 'poach', 'tradeDeal', 'motorLimited']); // 5.5.0 무역 협정, 5.6.0 우승 기념 한정판
+    expect(AUTO_KINDS.filter((k) => k.rule === 'exec').map((k) => k.id)).toEqual(['priceWar', 'poach', 'tradeDeal', 'motorLimited', 'crisisRecall', 'crisisSupply', 'crisisPlant', 'crisisProbe', 'crisisPress', 'crisisFx']); // 5.5.0 무역 협정, 5.6.0 우승 기념 한정판, 6.1.0 위기 6종(재무 임원 규칙)
     const g = Game.create({ seed: 1 });
     expect(g.state.autoDecide).toBeUndefined();
     expect(g.command({ type: 'setAutoDecide', kind: 'nope', on: true }).ok).toBe(false);
@@ -51,7 +51,7 @@ describe('결정 자동 승인', () => {
         expect(e.text).toMatch(/^자동 승인: .+ → .+ 선택 — /);
         const d = RANDOM_EVENTS.find((x) => e.text.startsWith(`자동 승인: ${x.name} → `))!;
         expect(d).toBeDefined();
-        if (d.needs !== 'rivalry') expect(picked(e.text)).toBe(d.choices[d.defaultChoice].label);
+        if (d.needs !== 'rivalry' && d.needs !== 'crisis') expect(picked(e.text)).toBe(d.choices[d.defaultChoice].label);
         seen.set(d.id, (seen.get(d.id) ?? 0) + 1);
       }
     }
@@ -76,7 +76,7 @@ describe('결정 자동 승인', () => {
 
   it('안전선: 고른 선택지의 현금 지출이 현금의 10% 이상이거나 현금보다 크면 묻고, 작으면 바로 처리한다. 안전선을 끄면 늘 처리', () => {
     const base = load();
-    const pc0 = until(base, (p) => -choiceMoney(base.state, p, defOf(p.eventId).defaultChoice) > 0); // 기본 선택이 돈이 드는 결정(파업·결함 신고)
+    const pc0 = until(base, (p) => !p.cr && -choiceMoney(base.state, p, defOf(p.eventId).defaultChoice) > 0); // 기본 선택이 돈이 드는 결정(파업·결함 신고)
     const snap = JSON.stringify(base.toJSON());
     const cost = -choiceMoney(base.state, pc0, defOf(pc0.eventId).defaultChoice);
     const trial = (cash: number, guard: boolean) => {
@@ -129,7 +129,7 @@ describe('결정 자동 승인', () => {
   });
 
   it('저장 왕복: 켠 종류·안전선이 저장되고 이어서 돌린 결과가 같다. 형식은 10 그대로, 예전 저장은 모두 끔', () => {
-    expect(SAVE_VERSION).toBe(19);
+    expect(SAVE_VERSION).toBe(20);
     const old = load(); expect(old.state.autoDecide).toBeUndefined();
     const g = load();
     ok(g.command({ type: 'setAutoDecide', kind: 'all', on: true })); ok(g.command({ type: 'setAutoDecide', kind: 'motorshow', on: false })); ok(g.command({ type: 'setAutoDecideGuard', on: false }));

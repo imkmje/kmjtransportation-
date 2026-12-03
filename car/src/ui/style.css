@@ -1442,3 +1442,4 @@ label.chk.w-auto input,label.chk.e-train input{width:22px;height:22px;flex:none}
 .lux-mk{border-bottom:1px solid var(--line);padding:8px 0}.lux-mk:last-of-type{border-bottom:0}
 .lux-ob{display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line);padding:8px 0}.lux-ob .btn{min-height:44px}
 @media (max-width:560px){.lux-mseg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ns-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}@media (max-width:640px){.ns-two{grid-template-columns:1fr}}

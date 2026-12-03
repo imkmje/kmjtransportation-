@@ -140,7 +140,7 @@ export function startApp(): void {
   let staffPick = new Set<number>(); // 일괄 교육·휴식용으로 체크한 직원
   let recTab: RecTab = 'cars'; // 기록 탭 안쪽 탭
   let statsRange: Q.StatsRange = 'all', pastSort: 'recent' | 'sold' = 'recent'; // 1.5.0 통계 기간, 지난 이름 정렬
-  let nsYear: number = config.time.startYear, nsCond: StartCondition = 'normal', nsChal = new Set<Challenge>(); // 1.5.0 새 게임 화면의 시작 연도·조건·도전 과제
+  let nsYear: number = config.time.startYear, nsCond: StartCondition = 'normal', nsChal = new Set<Challenge>(), nsCrisis: 'off' | 'normal' | 'often' = 'normal'; // 6.1.0 위기 사건(기본 보통) // 1.5.0 새 게임 화면의 시작 연도·조건·도전 과제
   let devSel: number | null = null; // 개발 탭에서 고른 프로젝트(동시 개발)
   let officeSent = -Infinity; // 마지막으로 점수·결함 연출을 보낸 시각
   let office: Office | null = null, officeOn = false, officeLast: OfficeView | null = null, officeScores = 0; // officeLast·officeScores: 점검용
@@ -682,7 +682,7 @@ export function startApp(): void {
     const hqOf = (e: typeof L) => e.upkeepHq ?? Math.min(e.upkeep, Q.hqInfo(s).current.upkeep); // 0.5.1 전 장부는 지금 본사 유지비로 나눈다(재무 화면과 같게)
     // 지출 줄: [이름, 이번 달, 전월]. 임원·연구는 0.9.0부터 장부에 따로 있다(예전 달은 월급·일회성에 들어 있음)
     const costs = (e: typeof L): [string, number][] => [['차 원가', e.cogs], [e.execPay === undefined ? '직원·임원 월급' : '직원 월급', e.salaries - (e.execPay ?? 0)], ['임원 월급', e.execPay ?? 0], ['본사 유지비', hqOf(e)], [s.batteryPlant.level || s.batteryPlant.build ? '공장 유지비(배터리 공장 포함)' : '공장 유지비', e.upkeep - hqOf(e)],
-      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장 유지비', e.worldUpkeep ?? 0], ['해외 진출·판매 법인·현지 공장 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['미래 기술 과제(투자·연구소 유지비)', e.future ?? 0], ['특별한 차(착수비·맞춤 제작 부서·초고급차 생산 원가)', e.special ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0)]]; // 4.0.0 해외 항목
+      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장 유지비', e.worldUpkeep ?? 0], ['해외 진출·판매 법인·현지 공장 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['미래 기술 과제(투자·연구소 유지비)', e.future ?? 0], ['특별한 차(착수비·맞춤 제작 부서·초고급차 생산 원가)', e.special ?? 0], ['위기 대비 유지비', e.crisis ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0)]]; // 4.0.0 해외 항목
     const cur = costs(L), prev = P ? costs(P) : null;
     const dd = (a: number, b: number | undefined, cost = false) => b === undefined ? '<td class="r d">—</td>' : Math.round(a - b) === 0 ? '<td class="r d">±0</td>' : `<td class="r d ${(a > b) !== cost ? 'pos' : 'neg'}">${money(a - b, true)}</td>`;
     const kp = (label: string, v: string, a: number, b: number | undefined, cls = '') => `<div class="kpi"><small>${label}</small><b class="${longCls(cls, v)}">${v}</b>${b === undefined ? '' : `<small class="${a >= b ? 'pos' : 'neg'}">전월 대비 ${label === '판매' ? `${a - b >= 0 ? '+' : '−'}${num(Math.abs(a - b))}대` : money(a - b, true)}</small>`}</div>`;
@@ -926,6 +926,7 @@ export function startApp(): void {
       case 'motor': mkLast = 'motor'; go('motor'); return; // 5.6.0
       case 'special': go('special'); return; // 5.9.0
       case 'museum': go('museum'); return; // 6.0.0
+      case 'today': todaySel = null; go('today'); return; // 6.1.0 위기 자동 대응 보고
       case 'choice': showChoice(); return;
       case 'reports': showTodo('reports'); return;
       default: go(screen);
@@ -1227,7 +1228,7 @@ export function startApp(): void {
     const def = c.choices[c.defaultChoice]?.label ?? '';
     return `<div class="choice-sheet td-choice" data-id="${c.id}">${tdHead(`결정 · ${c.weeksLeft}주 남음`, c.name, c.text)}
       <div class="evchoices">${c.choices.map((x, i) => `<button class="evc" data-act="resolveEv" data-id="${c.id}" data-v="${i}"><b>${esc(x.label)}${i === c.defaultChoice ? ' <small>(고르지 않으면 이것)</small>' : ''}</b><small>${esc(x.result)}</small>${x.costText ? `<span class="ev-cost ${x.cost > 0 ? 'neg' : 'pos'}">${esc(x.costText)}</span>` : ''}</button>`).join('')}</div>
-      <p class="hint">${c.weeksLeft}주 안에 고르지 않으면 「${esc(def)}」${josa(def, '으로/로')} 정해집니다.</p>
+      <p class="hint">${c.weeksLeft}주 안에 고르지 않으면 「${esc(def)}」${josa(def, '으로/로')} 정해집니다.</p>${c.eventId.startsWith('crisis') ? `<p class="note">효과는 적힌 기간이 지나면 원래대로 돌아옵니다. 일어날 조건과 확률·대비 수단 ${ib('term:위기 사건')} · 재무 임원에게 '위기 자동 대응'을 위임할 수 있습니다 ${ib('term:위기 자동 대응')}</p>` : ''}
       ${Q.autoOn(game!.state, c.eventId) ? `<p class="hint auto-held">${esc(heldWhy(c.id))}</p>` : `<label class="chk auto-chk"><input type="checkbox" data-ad="${esc(c.eventId)}"${autoChk.has(c.id) ? ' checked' : ''}> 이 종류(${esc(c.name)})는 앞으로 지금 고르는 답으로 자동 승인 ${ib('term:결정 자동 승인')}</label>`}
       <div class="row td-btns"><button class="btn" data-act="later">나중에</button></div></div>`;
   }
@@ -1298,15 +1299,25 @@ export function startApp(): void {
     }
     return tdHead('모터스포츠 · 참고', t.title, t.detail) + `<div class="row td-btns">${go('순위표 보기')}</div>`;
   }
+  /** 6.1.0 옛 저장(형식 19 이하)을 처음 열었을 때 오늘 탭 맨 위 안내 한 줄([확인]까지) */
+  const crisisNotice = (): string => Q.crisisInfo(game!.state).notice ? `<div class="cr-note"><span>위기 사건이 켜졌습니다. 메뉴 › 설정에서 끌 수 있습니다.</span><button class="btn" data-act="crAck">확인</button></div>` : '';
+  /** 6.1.0 오늘 탭: 진행 중인 위기(남은 기간·효과), 진행 중인 경쟁사 사건 */
+  function crisisToday(): string {
+    const C = Q.crisisInfo(game!.state), c = C.cur;
+    if (C.mode === 'off') return '';
+    const cur = c && c.pick ? `<div class="cr-card"><b>${esc(c.name)}${c.what ? ` · ${esc(c.what)}` : ''}</b><small>${esc(c.pick)} · ${esc(c.effects)}</small><small>${c.monthsLeft}개월 남음(${esc(c.until)}까지)${c.hit ? ` · 평판 −${c.hit}(끝나면 돌려받음)` : ''}${c.bonus ? ` · 끝나면 평판 +${c.bonus}` : ''}</small></div>` : '';
+    const rv = C.rivals.map((x) => `<div class="cr-card rv"><b>${esc(x.name)} · ${esc(x.who)}</b><small>${esc(x.effect)} · ${x.monthsLeft}개월 남음</small></div>`).join('');
+    return (cur || rv ? `<h2 class="td-h">진행 중인 위기 ${ib('term:위기 사건')}</h2>${cur}${rv}` : '');
+  }
   function todayView(): View {
     const rows = todayRows(), list = rows.filter((r) => !r.ref), refs = rows.filter((r) => r.ref), wide = todayWide();
     if (todaySel && !rows.some((x) => x.key === todaySel)) todaySel = null;
     const sel = todaySel === null ? list[0]?.key ?? '' : todaySel, cur = rows.find((x) => x.key === sel);
     const item = (t: TdRow) => { const on = t.key === sel; return `<div class="td-wrap${on ? ' on' : ''}${t.urgent ? ' urgent' : ''}" role="listitem"><button class="td-item" data-act="tdSel" data-k="${esc(t.key)}" ${wide ? `aria-pressed="${on}"` : `aria-expanded="${on}"`}><b>${esc(t.title)}</b><small>${esc(t.detail)}</small>${wide ? '' : `<span class="td-open" aria-hidden="true">${on ? '접기' : '열기'}</span>`}</button>${!wide && on ? `<div class="td-in">${todayDetail(t)}</div>` : ''}</div>`; };
     const A = autoRows(), empty = `<div class="td-empty"><h1>지금 정할 일이 없습니다</h1><p>개발·연구·위임한 일은 알아서 진행됩니다. 시간을 진행하면 새 일이 생기면 멈춥니다.</p><button class="btn ink" data-act="skipGo">다음 일까지</button></div>`;
-    const left = `<section class="td-l" aria-label="오늘 할 일"><h2 class="td-h">내가 정할 일${list.length ? ` ${list.length}건` : ''}</h2>${list.length ? `<div class="td-list" role="list">${list.map(item).join('')}</div>` : wide ? '<p class="hint">정할 일이 없습니다.</p>' : empty}
+    const left = `<section class="td-l" aria-label="오늘 할 일">${crisisNotice()}<h2 class="td-h">내가 정할 일${list.length ? ` ${list.length}건` : ''}</h2>${list.length ? `<div class="td-list" role="list">${list.map(item).join('')}</div>` : wide ? '<p class="hint">정할 일이 없습니다.</p>' : empty}
       ${refs.length ? `<details class="td-ref"${cur?.ref ? ' open' : ''}><summary><span class="td-h">참고 ${refs.length}</span><small>급하지 않은 일(보고·빈 자리·생산·장비)</small></summary><div class="td-list" role="list">${refs.map(item).join('')}</div></details>` : ''}
-      <h2 class="td-h">알아서 돌아가는 일</h2>${A.rows.length ? `<div class="td-auto">${A.rows.join('')}</div>` : '<p class="hint">진행 중인 개발·연구·위임한 일이 없습니다.</p>'}${A.foot}</section>`;
+      ${crisisToday()}<h2 class="td-h">알아서 돌아가는 일</h2>${A.rows.length ? `<div class="td-auto">${A.rows.join('')}</div>` : '<p class="hint">진행 중인 개발·연구·위임한 일이 없습니다.</p>'}${A.foot}</section>`;
     const right = wide ? `<section class="td-r" aria-label="상세">${cur ? todayDetail(cur) : empty}</section>` : '';
     return { ov: '', panel: `<div class="today${wide ? ' wide' : ' narrow'}">${left}${right}</div>`, look: undefined };
   }
@@ -1555,6 +1566,7 @@ export function startApp(): void {
     const s = game!.state, x = Q.rivalRelations(s).find((r) => r.id === id)!, pc = (v: number) => `${Math.round(v * 100)}%`;
     const now = [
       x.war ? `<li><b>가격 전쟁</b> ${esc(x.war.bodyName)} 가격 ${pc(x.war.cut)} 인하 중 · ${x.war.monthsLeft}개월 남음 · ${x.war.follow === null ? '답을 기다리는 중' : x.war.follow ? '나도 따라 내림' : '나는 가격 유지'}</li>` : '',
+      ...Q.crisisInfo(s).rivals.filter((e) => e.who.split('·').includes(x.name)).map((e) => `<li><b>${esc(e.name)}</b> ${esc(e.effect)} · ${e.monthsLeft}개월 남음</li>`), // 6.1.0
       ...x.counters.map((c) => `<li><b>대응 신차 준비 중</b> ${esc(c.bodyName)} 차급, 「${esc(c.target)}」 겨냥 · 약 ${c.monthsLeft}개월 뒤</li>`),
       x.alliance ? `<li><b>기술 제휴 중</b> ${x.alliance.monthsLeft}개월 남음 · 연구 속도 +${pc(config.rivalry.alliance.speed)}</li>` : '',
       x.weak ? `<li><b>인재 유출</b> 내가 영입한 인재만큼 이 회사의 차가 ${pc(x.weak)} 약해졌습니다.</li>` : '',
@@ -1898,6 +1910,15 @@ export function startApp(): void {
     const id = Number(t.key.split(':')[1] ?? 0);
     if (t.kind === 'specialHalo') return tdHead('특별한 차', t.title, t.detail) + `<div class="row td-btns"><button class="btn ink" data-act="spGo" data-v="halo">초고급차 살펴보기</button><button class="btn" data-act="spAck" data-id="0">다음에</button></div>`;
     return tdHead('특별한 차', t.title, t.detail) + `<div class="td-card"><div class="sp-pair">${(() => { const c = Q.specialInfo(game!.state).cars.find((x) => x.id === id); return c ? `<figure>${thumb(spLook(c), -0.65, 240, 150)}<figcaption>${esc(c.name)}</figcaption></figure>` : ''; })()}</div><div class="row td-btns"><button class="btn ink" data-act="spAck" data-id="${id}">확인</button><button class="btn" data-act="spGo" data-v="${id}">전시 무대에서 보기</button></div></div>`;
+  }
+  /** 6.1.0 그룹 › 본사: 위기 대비 수단(켜고 끄기, 월 유지비·효과), 이번 달 위기 확률과 종류별 몫 */
+  function prepCard(): string {
+    const C = Q.crisisInfo(game!.state);
+    if (C.mode === 'off') return '';
+    const odds = C.block ? `<p class="hint">${esc(C.block)}</p>` : `<p class="hint">이번 달 위기가 일어날 확률 약 ${Math.round(C.chance * 1000) / 10}%</p><table class="tbl"><tr><th>종류</th><th class="r">몫</th><th>조건</th></tr>${C.weights.map((w) => `<tr><td>${esc(w.name)}</td><td class="r">${Math.round(w.share * 100)}%</td><td><small>${esc(w.why)}</small></td></tr>`).join('')}</table>`;
+    return `<div class="card cr-prep"><p class="lbl">위기 대비 ${ib('term:위기 대비')} · 위기 사건 ${esc(C.modeName)}</p><h2>평소에 준비해 두면 위기가 덜 자주, 덜 아프게 옵니다</h2>
+      <div class="set-list">${C.prep.map((p) => `<div class="toggle"><span>${esc(p.name)} <b class="cr-up">월 ${money(p.upkeep)}</b><small>${esc(p.effect)}</small></span><button class="btn" data-act="crPrep" data-v="${p.id}" aria-pressed="${p.on}">${p.on ? '켜짐' : '꺼짐'}</button></div>`).join('')}</div>
+      <p class="note">유지비는 최근 월평균 매출에 비례하고 월 결산의 '위기 대비 유지비' 줄로 나갑니다. 지금 합계 월 ${money(C.prepTotal)}.</p>${odds}</div>`;
   }
   /** 그룹 › 본사: 맞춤 제작 부서 */
   function shopCard(): string {
@@ -2742,7 +2763,9 @@ export function startApp(): void {
   function rivalsView(): string {
     const s = game!.state, mine = sellingGens(s).reduce((a, g) => a + WD.madeLast(g), 0), rel = Q.rivalRelations(s), wide = todayWide();
     if (rivalSel && !Q.rivalLineup(s, rivalSel)) rivalSel = null;
-    const cards = `<div class="card rivals-card"><h3>경쟁사</h3><div class="rivals">${s.rivals.map((r, i) => rel[i].out ? `<div class="rv-co rv-out">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>인수함 · 내 자회사</small></span><small class="rv-strong">${esc(s.subs?.find((x) => x.from === r.id)?.name ?? '')}</small></div>` : `<button class="rv-co" data-act="rivalOpen" data-v="${r.id}" aria-label="${esc(r.name)} 라인업 보기">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>${esc(RIVALS.find((x) => x.id === r.id)?.trait ?? '')}</small>${relTags(rel[i])}</span><small class="rv-strong">${rivalStrong(r.cells)}<br><b class="rv-sold">국내 월 판매 약 ${num(Math.round(Q.rivalValue(s, r.id).monthly / 100) * 100)}대</b><br>라인업 ${Object.keys(r.models).length}종 ›</small></button>`).join('')}<div class="me">${myLogo(26)}<span>${esc(s.companyName)}<br><small>평판 ${Math.round(s.reputation)}</small></span><span>지난달 ${num(mine)}대</span></div></div><p class="note">회사를 누르면 모델 라인업과 지난 세대, 기술 제휴·인재 영입·인수를 봅니다. 경쟁사 이름·모델 이름·로고는 실제 브랜드를 본뜬 가상의 것이며, 도형은 새로 그렸습니다.</p></div>`;
+    const cards0 = `<div class="card rivals-card"><h3>경쟁사</h3><div class="rivals">${s.rivals.map((r, i) => rel[i].out ? `<div class="rv-co rv-out">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>인수함 · 내 자회사</small></span><small class="rv-strong">${esc(s.subs?.find((x) => x.from === r.id)?.name ?? '')}</small></div>` : `<button class="rv-co" data-act="rivalOpen" data-v="${r.id}" aria-label="${esc(r.name)} 라인업 보기">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>${esc(RIVALS.find((x) => x.id === r.id)?.trait ?? '')}</small>${relTags(rel[i])}</span><small class="rv-strong">${rivalStrong(r.cells)}<br><b class="rv-sold">국내 월 판매 약 ${num(Math.round(Q.rivalValue(s, r.id).monthly / 100) * 100)}대</b><br>라인업 ${Object.keys(r.models).length}종 ›</small></button>`).join('')}<div class="me">${myLogo(26)}<span>${esc(s.companyName)}<br><small>평판 ${Math.round(s.reputation)}</small></span><span>지난달 ${num(mine)}대</span></div></div><p class="note">회사를 누르면 모델 라인업과 지난 세대, 기술 제휴·인재 영입·인수를 봅니다. 경쟁사 이름·모델 이름·로고는 실제 브랜드를 본뜬 가상의 것이며, 도형은 새로 그렸습니다.</p></div>`;
+    const ce = Q.crisisInfo(s).rivals; // 6.1.0 진행 중인 경쟁사 사건
+    const cards = (ce.length ? `<div class="card rv-evts"><h3>경쟁사 사건 ${ib('term:경쟁사 사건')}</h3><ul class="rv-ev">${ce.map((e) => `<li><b>${esc(e.name)} · ${esc(e.who)}</b><small>${esc(e.effect)} · ${e.monthsLeft}개월 남음</small></li>`).join('')}</ul></div>` : '') + cards0; // 진행 중인 사건을 목록 위에
     const det = rivalSel ? rivalHtml(rivalSel) : '<div class="td-empty"><h1>경쟁사를 고르세요</h1><p>회사를 누르면 모델 라인업·지난 세대와 기술 제휴·인재 영입·인수가 여기 열립니다.</p></div>';
     return wide ? `<div class="split"><div class="sp-l">${cards}</div><section class="sp-r card" aria-label="경쟁사 자세히">${det}</section></div>` : cards + (rivalSel ? `<div class="card rv-in">${det}</div>` : '');
   }
@@ -3308,7 +3331,7 @@ export function startApp(): void {
       ${h.canUpgrade ? '' : `<div class="badbox" style="margin-top:10px">${esc(h.reason ?? '')}</div>`}
       <button class="go" data-act="upgradeHQ" ${h.canUpgrade ? '' : 'disabled'}>본사 키우기 · ${money(n.cost)}</button></div>`
       : '<div class="card"><h3>최고 등급입니다</h3><p class="hint">본사가 가장 큰 등급입니다.</p></div>';
-    return `<div class="cols">${cur}${next}${config.special.on ? shopCard() : ''}</div>`;
+    return `<div class="cols">${cur}${next}${config.special.on ? shopCard() : ''}${prepCard()}</div>`;
   }
 
   function factoryTab(): string {
@@ -3626,7 +3649,8 @@ export function startApp(): void {
   function newGameOpts(): string {
     const C = config.newGame;
     return `<div id="ns-box"><p class="lbl" style="margin-top:6px">시작 연도</p><div class="seg ns-year" role="group" aria-label="시작 연도">${Q.START_YEARS.map((y) => `<button data-act="nsYear" data-v="${y}" aria-pressed="${nsYear === y}">${y}년${y === config.time.startYear ? '<small>기본</small>' : ''}</button>`).join('')}</div>
-      <p class="lbl">시작 조건</p><div class="seg ns-cond" role="group" aria-label="시작 조건">${Q.CONDITIONS.map((k) => `<button data-act="nsCond" data-v="${k}" aria-pressed="${nsCond === k}">${esc(C.conditions[k].name)}<small>현금 ×${C.conditions[k].cash}</small></button>`).join('')}</div>
+      <div class="ns-two"><div><p class="lbl">시작 조건</p><div class="seg ns-cond" role="group" aria-label="시작 조건">${Q.CONDITIONS.map((k) => `<button data-act="nsCond" data-v="${k}" aria-pressed="${nsCond === k}">${esc(C.conditions[k].name)}<small>현금 ×${C.conditions[k].cash}</small></button>`).join('')}</div>
+</div><div><p class="lbl">위기 사건 ${ib('term:위기 사건')}</p><div class="seg ns-crisis" role="group" aria-label="위기 사건">${Q.CRISIS_MODES.map((k) => `<button data-act="nsCrisis" data-v="${k}" aria-pressed="${nsCrisis === k}">${Q.CRISIS_MODE_NAME[k]}${k === 'normal' ? '<small>기본</small>' : ''}</button>`).join('')}</div></div></div>
       <p class="hint ns-line" id="ns-line">${esc(nsLine())}</p>
       <details class="ns-chal"${nsChal.size ? ' open' : ''}><summary>도전 과제 <small>(선택, 여러 개 가능 · 보상 없이 기록에만 남습니다)</small></summary><div class="ns-cg">${Q.CHALLENGES.map((k) => { const c = C.challenges[k], off = !!c.minYear && nsYear < c.minYear;
         return `<label class="chk ns-c${off ? ' off' : ''}"><input type="checkbox" data-ch="${k}" ${nsChal.has(k) && !off ? 'checked' : ''} ${off ? 'disabled' : ''}> <b>${esc(c.name)}</b><small>${esc(c.desc)}</small></label>`; }).join('')}</div></details></div>`;
@@ -3744,14 +3768,17 @@ export function startApp(): void {
     const s = game!.state, all = Q.AUTO_KINDS.every((k) => Q.autoOn(s, k.id)), none = !Q.AUTO_KINDS.some((k) => Q.autoOn(s, k.id)), pct = Math.round(config.autoDecide.guardShare * 100);
     const rule = (k: typeof Q.AUTO_KINDS[number]) => { // 3.7.1 지금 정한 답과 한 줄 효과
       const ans = Q.autoAnswer(s, k.id), init = ans === Q.autoInitial(k) ? '(기본 선택)' : '';
-      if (ans === 'rule') return `임원 위임과 같은 규칙으로 고릅니다${init}${k.id === 'priceWar' ? ': 버틸 때 줄어드는 판매가 인하 폭보다 크면 따라 내림' : ': 그 직원 능력이 같은 직무 평균 이상이면 붙잡음'}`;
+      if (ans === 'rule') return `임원 위임과 같은 규칙으로 고릅니다${init}${k.id === 'priceWar' ? ': 버틸 때 줄어드는 판매가 인하 폭보다 크면 따라 내림' : k.id.startsWith('crisis') ? `: 비용이 현금의 ${Math.round(config.crisis.delegate.cashShare * 100)}% 안이고 운영비 ${config.crisis.delegate.reserveMonths}개월 치가 남는 가장 적극적인 대응` : k.id === 'poach' ? ': 그 직원 능력이 같은 직무 평균 이상이면 붙잡음' : ''}`;
       const c = k.choices[ans]; return `「${c.label}」${josa(c.label, '을/를')} 고릅니다${init}: ${c.result}`;
     };
     const pick = (k: typeof Q.AUTO_KINDS[number]) => { const ans = Q.autoAnswer(s, k.id), init = Q.autoInitial(k);
       const opts: [number | 'rule', string][] = [...(k.rule === 'exec' ? [['rule', '규칙대로'] as [number | 'rule', string]] : []), ...k.choices.map((c, i) => [i, c.label] as [number, string])];
       return `<div class="seg auto-pick" role="group" aria-label="${esc(k.name)}: 자동으로 고를 답">${opts.map(([v, l]) => `<button data-act="autoPick" data-k="${esc(k.id)}" data-v="${v}" aria-pressed="${ans === v}">${esc(l)}${v === init ? '<small>기본 선택</small>' : ''}</button>`).join('')}</div>`; };
     const log = autoLogHtml();
-    return `<p class="lbl">결정 자동 승인 ${ib('term:결정 자동 승인')}</p><div class="row auto-all"><button class="btn" data-act="autoAll" data-v="1" ${all ? 'disabled' : ''}>모두 켜기</button><button class="btn" data-act="autoAll" data-v="0" ${none ? 'disabled' : ''}>모두 끄기</button></div>
+    const CI = Q.crisisInfo(s);
+    return `<p class="lbl">위기 사건 ${ib('term:위기 사건')}</p><div class="seg cr-mode" role="group" aria-label="위기 사건">${Q.CRISIS_MODES.map((k) => `<button data-act="crMode" data-v="${k}" aria-pressed="${CI.mode === k}">${Q.CRISIS_MODE_NAME[k]}</button>`).join('')}</div>
+      <p class="note">${CI.mode === 'off' ? '내 회사의 위기와 경쟁사 사건이 일어나지 않습니다.' : `창립 뒤 ${config.crisis.quietYears}년이 지나면 가끔 위기가 생깁니다(한 번에 하나). 잠깐 판매·현금이 줄지만 파산까지 가지 않게 비용에 상한이 있고, 효과는 기간이 끝나면 돌아옵니다. 대비 수단은 그룹 › 본사에 있습니다. 지금까지 ${CI.count}건.`}</p>
+      <p class="lbl">결정 자동 승인 ${ib('term:결정 자동 승인')}</p><div class="row auto-all"><button class="btn" data-act="autoAll" data-v="1" ${all ? 'disabled' : ''}>모두 켜기</button><button class="btn" data-act="autoAll" data-v="0" ${none ? 'disabled' : ''}>모두 끄기</button></div>
       <div class="set-list auto-kinds">${Q.AUTO_KINDS.map((k) => `<div class="auto-kind">${onOff('autoKind', k.id, k.name, Q.autoOn(s, k.id), esc(rule(k)))}${pick(k)}</div>`).join('')}</div>
       <p class="lbl">안전선</p><div class="set-list">${onOff('autoGuard', '', '큰돈이 드는 결정은 묻기', Q.autoGuardOn(s), `고른 선택지의 지출이 지금 현금의 ${pct}% 이상이거나 현금이 모자라면 자동으로 하지 않고 결정 창을 띄웁니다`)}</div>
       <p class="note">켠 종류의 결정은 창을 띄우지 않고 생기자마자 처리하며 시간도 멈추지 않습니다. 결과는 '자동 승인' 알림과 뉴스에 남습니다. 임원이 위임으로 처리하는 결정은 지금처럼 임원이 처리합니다.</p>
@@ -4372,14 +4399,14 @@ export function startApp(): void {
         if (gameOverShown) { gameOverShown = false; title.hidden = true; title.className = 'cover'; screen = 'garage'; lastPanel = ''; lastOv = ''; }
         toast('구제 금융을 받았습니다. 현금이 0이 되었습니다.', 'alert'); render(); return;
       }
-      case 'titleNew': titleMode = 'new'; logoDraft = { ...DEFAULT_LOGO }; diffSel = Q.difficultyInfo().find((d) => d.isDefault)?.id ?? 'easy'; nsYear = config.time.startYear; nsCond = 'normal'; nsChal.clear(); void showTitle(); return;
+      case 'titleNew': titleMode = 'new'; logoDraft = { ...DEFAULT_LOGO }; diffSel = Q.difficultyInfo().find((d) => d.isDefault)?.id ?? 'easy'; nsYear = config.time.startYear; nsCond = 'normal'; nsChal.clear(); nsCrisis = 'normal'; void showTitle(); return;
       case 'titleHome': titleMode = 'home'; void showTitle(); return;
       case 'newGame': titleMode = 'new'; logoDraft = { ...DEFAULT_LOGO }; void showTitle(); return;
       case 'home': if (game && game.state.status === 'playing' && dirty && !(await ask('처음 화면으로 갈까요? 저장하지 않은 진행은 마지막 자동 저장까지만 남습니다.', '처음 화면'))) return; titleMode = 'home'; sheet.hidden = true; void showTitle(); return;
       case 'startNew': {
         const co = $<HTMLInputElement>('#t-co').value.trim(), sd = ($<HTMLInputElement>('#t-seed').value || '').trim();
         const seed = /^\d+$/.test(sd) ? Number(sd) % 4294967296 : Math.floor(Math.random() * 1e9);
-        adopt(Game.create({ seed, companyName: co, difficulty: diffSel, startYear: nsYear, condition: nsCond, challenges: Q.CHALLENGES.filter((k) => nsChal.has(k)) }), { photos: {}, colors: {}, logo: cleanLogo(logoDraft) }); go('today'); /* 5.0.0 새 판의 첫 화면은 오늘 탭 */ toast(`「${game!.state.companyName}」${josa(game!.state.companyName, '을/를')} 세웠습니다(${nsYear}년). 첫 차를 기획할 차례입니다.`); return;
+        adopt(Game.create({ seed, companyName: co, difficulty: diffSel, startYear: nsYear, condition: nsCond, challenges: Q.CHALLENGES.filter((k) => nsChal.has(k)), crisis: nsCrisis }), { photos: {}, colors: {}, logo: cleanLogo(logoDraft) }); go('today'); /* 5.0.0 새 판의 첫 화면은 오늘 탭 */ toast(`「${game!.state.companyName}」${josa(game!.state.companyName, '을/를')} 세웠습니다(${nsYear}년). 첫 차를 기획할 차례입니다.`); return;
       }
       case 'continue': case 'loadSlot': {
         if (a === 'loadSlot' && game && title.hidden && dirty && !(await ask('마지막 저장 뒤의 진행은 사라집니다. 불러올까요?', '불러오기'))) return;
@@ -4430,6 +4457,10 @@ export function startApp(): void {
         const k = el.dataset.k; if (!game || !k) return;
         if (run(game.command({ type: 'setAutoDecide', kind: k, on: Q.autoOn(game.state, k), choice: v === 'rule' ? 'rule' : Number(v) }))) showSettings(); return;
       }
+      case 'crMode': if (game && Q.CRISIS_MODES.includes(v as never) && run(game.command({ type: 'setCrisisMode', mode: v as 'off' }))) { showSettings(); toast(`위기 사건: ${Q.CRISIS_MODE_NAME[v as 'off']}`); } return; // 6.1.0
+      case 'crAck': if (game && run(game.command({ type: 'ackCrisis' }))) render(); return;
+      case 'crPrep': if (game && run(game.command({ type: 'setCrisisPrep', prep: v as 'quality', on: !Q.crisisInfo(game.state).prep.find((x) => x.id === v)?.on }))) render(); return;
+      case 'nsCrisis': nsCrisis = v as 'off'; nsChanged(); return;
       case 'autoGuard': if (game && run(game.command({ type: 'setAutoDecideGuard', on: !Q.autoGuardOn(game.state) }))) showSettings(); return;
       case 'setTab': if (SET_TABS.some(([k]) => k === v)) showSettings(v as SetTab); return;
       case 'menuBack': void showMenu(); return;

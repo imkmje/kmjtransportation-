@@ -69,10 +69,11 @@ export type ChoiceEffect =
   | { type: 'retain' } // 3.5.0 이직 제안: 연봉을 올려 붙잡는다(PendingChoice.rv)
   | { type: 'tradeLobby' } // 5.5.0 무역 협정 로비: 비용(PendingChoice.tr.cost)을 내고 협정을 앞당긴다
   | { type: 'motorLimited' } // 5.6.0 우승 기념 한정판: 비용(PendingChoice.ms.cost)을 내고 한정판을 낸다
-  | { type: 'specialOrder' }; // 5.9.0 맞춤 제작 특별 주문을 받는다(PendingChoice.so, 돈은 그달 결산에 들어온다)
+  | { type: 'specialOrder' } // 5.9.0 맞춤 제작 특별 주문을 받는다(PendingChoice.so, 돈은 그달 결산에 들어온다)
+  | { type: 'crisis' }; // 6.1.0 위기 사건 대응(PendingChoice.cr: 선택지별 비용·결과, 효과는 crisis.ts) // 5.9.0 맞춤 제작 특별 주문을 받는다(PendingChoice.so, 돈은 그달 결산에 들어온다)
 export interface RandomEventDef {
   id: string; name: string; text: string; // text의 {car}는 대상 차 이름
-  needs: 'none' | 'carOnSale' | 'defectCar' | 'staffRoom' | 'rivalCell' | 'rivalry' | 'world' | 'motorsport' | 'special'; // special(5.9.0): 맞춤 제작 부서가 직접 띄우는 결정(추첨에서 빠진다) // motorsport(5.6.0): 우승이 직접 띄우는 결정(추첨에서 빠진다) // world(5.5.0): 무역 사건이 직접 띄우는 결정(추첨에서 빠진다) // rivalry(3.5.0): 경쟁 2부가 직접 띄우는 결정 창(무작위 사건 추첨에서 빠진다)
+  needs: 'none' | 'carOnSale' | 'defectCar' | 'staffRoom' | 'rivalCell' | 'rivalry' | 'world' | 'motorsport' | 'special' | 'crisis'; // crisis(6.1.0): 위기 사건이 직접 띄우는 결정(추첨에서 빠진다) // special(5.9.0): 맞춤 제작 부서가 직접 띄우는 결정(추첨에서 빠진다) // motorsport(5.6.0): 우승이 직접 띄우는 결정(추첨에서 빠진다) // world(5.5.0): 무역 사건이 직접 띄우는 결정(추첨에서 빠진다) // rivalry(3.5.0): 경쟁 2부가 직접 띄우는 결정 창(무작위 사건 추첨에서 빠진다)
   choices: { label: string; result: string; effects: ChoiceEffect[] }[];
   defaultChoice: number;
   onFire?: { type: 'rivalHit'; add: number; months: number } | { type: 'fxRoll'; good: number; bad: number; goodShare: number }; // 사건이 뜰 때 바로 생기는 일
@@ -225,6 +226,7 @@ export interface LedgerEntry {
   month: number; year: number; monthOfYear: number;
   revenue: number; cogs: number; salaries: number; upkeep: number; dev: number; marketing: number; interest: number; recall: number;
   upkeepHq?: number; // 0.5.1: upkeep 중 본사 몫(공장 몫 = upkeep − upkeepHq). 예전 장부에는 없다
+  crisis?: number; // 6.1.0 위기 대비 유지비(profit에서 뺌). 대응 비용은 oneOff
   oneOff: number; // 일회성 지출(채용 공고·교육·퇴직금·본사 승급·공장 건설). 명령 때 현금에서 바로 나가고, 장부에는 그달 지출로 적는다
   profit: number; cash: number; sold: number;
   world?: Record<string, LedgerWorld>; tariff?: number; ship?: number; worldUpkeep?: number; worldInv?: number; // 4.0.0 권역별 몫(revenue·cogs에 들어 있음), 관세·운송비·판매 법인 유지비(profit에서 뺌), 진출비·법인 투자(oneOff에 들어 있음). 해외가 없던 달에는 없다
@@ -245,7 +247,7 @@ export interface ResearchState {
   priority?: string; // 0.5.1 우선 연구(맨 앞, 주간 점수의 50%). 없으면 고르게 나눈다
 }
 /** 무작위 사건의 답을 기다리는 선택(4주 뒤 기본 선택) */
-export interface PendingChoice { id: number; eventId: string; text: string; week: number; deadline: number; genId: number | null; fx: number | null; rv?: RivalChoice; tr?: TradeChoice; ms?: MotorChoice; so?: SpecialOrderChoice } // rv(3.5.0): 경쟁 2부 결정 창의 대상, tr(5.5.0): 무역 협정, ms(5.6.0): 우승 기념 한정판
+export interface PendingChoice { id: number; eventId: string; text: string; week: number; deadline: number; genId: number | null; fx: number | null; rv?: RivalChoice; tr?: TradeChoice; ms?: MotorChoice; so?: SpecialOrderChoice; cr?: CrisisChoice } // cr(6.1.0): 위기 사건 대응 // rv(3.5.0): 경쟁 2부 결정 창의 대상, tr(5.5.0): 무역 협정, ms(5.6.0): 우승 기념 한정판
 /** 5.6.0 우승 기념 한정판 결정: 급, 바탕 세대, 이름, 대수·값·대당 원가, 비용(결정 때), 선택지별 결과 문장 */
 export interface MotorChoice { series: string; gen: number; name: string; units: number; price: number; unit: number; cost: number; rep: number; results: string[] }
 /** 5.5.0 무역 협정 결정: 권역, 로비 비용, 앞당기면 아끼는 관세 어림, 선택지별 결과 문장 */
@@ -435,7 +437,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 19;
+  saveVersion: 20;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -473,6 +475,7 @@ export interface CarState {
   former?: FormerStaff[]; // 4.1.0 전 직원(형식 12). 없으면 없음
   special?: SpecialState; // 5.9.0 특별한 차(형식 18). 없으면 아직 쓰지 않음(결과가 5.8.1과 같다)
   future?: FutureState; // 5.8.0 미래 기술 대형 과제(형식 17). 없으면 아직 쓰지 않음(결과가 5.7.5와 같다)
+  crisis?: CrisisState; // 6.1.0 위기 사건·경쟁사 사건(형식 20). 없으면 꺼짐(6.0.1과 같다). 새 게임 화면의 기본은 보통
   archive?: ArchiveState; // 6.0.1 박물관·연대기용 짧은 기록(형식 19). 없으면 아직 남길 일이 없었음. 판매·현금·평판 계산은 읽지 않는다
   motor?: MotorState; // 5.6.0 모터스포츠(형식 14). 없으면 아직 쓰지 않음(결과가 5.5.1과 같다)
   pendingWorldInv?: number; // 4.0.0 이번 달 진출비·판매 법인 투자(pendingOneOff에 들어 있음)
@@ -523,6 +526,7 @@ export type Command =
   | { type: 'resolveEvent'; eventId: number; choice: number }
   | { type: 'setAutoDecide'; kind: string; on: boolean; choice?: AutoAnswer } // 3.7.0 결정 자동 승인(kind 'all'이면 모든 종류). 3.7.1 choice: 자동 답(한 종류만)
   | { type: 'setAutoDecideGuard'; on: boolean } // 3.7.0 큰돈이 드는 결정은 묻기
+  | { type: 'setCrisisMode'; mode: CrisisMode } | { type: 'setCrisisPrep'; prep: CrisisPrep; on: boolean } | { type: 'ackCrisis' } // 6.1.0 위기 사건 설정·대비 수단·옛 저장 안내 확인
   // ---------- 임원(0.7.0) ----------
   | { type: 'appointExec'; role: ExecRole; staffId: number }
   | { type: 'dismissExec'; role: ExecRole }
@@ -628,6 +632,20 @@ export interface ArchGen { sid: number; mk: string; nm: string; bd: string; no: 
 /** 한정판(motor 우승 기념 · lux 고급 브랜드 특별판): 이름, 낸 달, 대수, 바탕 차 이름, 만든 곳, 차급, 바탕 본사 세대 ID(motor) 또는 모습(lux) */
 export interface ArchLimited { k: 'motor' | 'lux'; nm: string; m: number; u: number; base: string; mk: string; bd: string; gid?: number; lk?: ArchLook }
 /** 연대기 한 줄: 고급 브랜드 격 변화(t 새 격, up 올랐나), 자회사 매각 */
-export interface ArchLog { m: number; k: 'lux' | 'sell'; nm: string; t?: number; up?: boolean }
+export interface ArchLog { m: number; k: 'lux' | 'sell' | 'crisis' | 'rival'; nm: string; t?: number; up?: boolean } // crisis·rival(6.1.0): nm에 연대기 문장
 /** since: 이 달부터 기록이 남는다(6.0.1 전 저장을 변환한 판만), run: 자회사 모델(자회사 ID:차급)의 이번 세대 누적 판매 */
 export interface ArchiveState { since?: number; gens: ArchGen[]; ltd: ArchLimited[]; log: ArchLog[]; run: Record<string, number> }
+
+// ---------- 6.1.0 위기 사건·경쟁사 사건(설계서 9.14) ----------
+export type CrisisMode = 'off' | 'normal' | 'often';
+export type CrisisPrep = 'quality' | 'supply' | 'team';
+/** 결정 창의 위기: 종류, 선택지별 비용(만원, 결정 때 다시 현금 상한을 적용)·결과 문장 */
+export interface CrisisChoice { k: string; costs: number[]; results: string[] }
+/** 진행 중인 내 위기(한 번에 하나). pick: 고른 선택지(null = 답을 기다림), from~until: 효과 기간(달), scale: 규모(현금이 적으면 줄어듦),
+ *  dom: 대상 차 판매 배수, all: 모든 차 판매 배수, cap: 생산 한도 배수, exp: 해외 판매 배수, hit: 기간 동안 빠진 평판(끝나면 돌려준다), bonus: 끝날 때 더하는 평판 */
+export interface CrisisNow { id: number; k: string; gen: number | null; pt: string | null; what: string; at: number; pick: number | null; from: number; until: number; scale: number; dom: number; all: number; cap: number; exp: number; hit: number; bonus: number }
+/** 경쟁사 사건: 종류, 대상 회사, 기간, 칸 세기 배수, 신기술(tech), 인수 값 할인(disc) */
+export interface RivalEvt { id: number; k: string; ids: string[]; from: number; until: number; mult: number; tech?: string; disc?: number }
+/** mode: 끔·보통·잦음, prep: 켠 대비 수단, cur: 진행 중인 위기, last: 마지막 위기가 끝난 달, rv: 진행 중인 경쟁사 사건, rvLast: 마지막 경쟁사 사건 달, n: 지금까지 위기 수,
+ *  notice: 옛 저장(형식 19 이하)을 처음 열어 안내 한 줄을 보여 줄 차례 */
+export interface CrisisState { mode: CrisisMode; prep?: CrisisPrep[]; cur?: CrisisNow; last?: number; rv?: RivalEvt[]; rvLast?: number; n?: number; notice?: true }
