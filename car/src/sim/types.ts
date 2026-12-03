@@ -208,7 +208,15 @@ export interface Generation {
   world?: Record<string, GenWorld>; // 4.0.0 권역 수출(없으면 국내만)
   domFirst?: true; // 4.0.0 생산이 모자라면 국내 먼저(없으면 대당 이익이 큰 곳 먼저)
   elite?: true; opus?: true; // 4.1.0 직속 전담팀이 만든 세대, 수작(전담팀 차 중 평론 9.5 이상)
+  show?: GenShow; // 7.0.0 공개 행사(조용히 출시면 없다)
 }
+/** 7.0.0 공개 행사 기록: lv 규모(1~3), venue 장소 ID, region 해외 전시관 권역, cost 행사비, pre 사전 계약 대수, left 아직 인도하지 않은 몫, got 인도한 몫, tz 예고된 차(콘셉트카), by 고른 쪽,
+ *  star 첫 시승 기사 별점(1~5, 0.5 단위), out 매체, art 기사 글, am 기사 달 */
+export interface GenShow { lv: number; venue: string; region?: string; cost: number; pre: number; left: number; got: number; tz?: true; by: 'user' | 'auto'; star?: number; out?: string; art?: string; am?: number }
+/** 7.0.0 공개 행사 고르기(규모 0~3, 장소 ID, 해외 전시관이면 권역) */
+export interface UnveilPick { lv: number; venue?: string }
+/** 7.0.0 last 지난번 고른 행사(지난번과 같게), n 연 횟수, spent 누적 행사비, inv 이번 달 행사비(oneOff에 들어 있음, 장부의 unveil 칸용) */
+export interface UnveilState { last?: UnveilPick; n: number; spent: number; inv?: number }
 /** 세대 손익 누적(0.10.0): 매출·원가·광고비·리콜비, 개발비(처음·페이스리프트·의무 장비·긴급 개선), 월별 이익(sales와 같은 길이). est: 예전 저장에서 추정한 값이 섞임 */
 export interface GenPnl { rev: number; cogs: number; mk: number; recall: number; dev: { base: number; lift: number; retro: number; fix: number }; months: number[]; est?: true }
 /** 자동 가격(0.8.0): 시장 기준가의 pct% 유지 / 매달 최고 이익 가격. 월 결산 직전에 적용 */
@@ -233,13 +241,15 @@ export interface LedgerEntry {
   subDiv?: number; subInv?: number; // 3.0.0 자회사 배당(profit에 더한다)·자회사 설립·투자(oneOff에 들어 있음). 자회사가 없던 달에는 없다
   future?: number; // 5.8.0 미래 기술 과제 투자 + 연구소 유지비(profit에서 뺌). 쓰지 않은 달에는 없다
   land?: number; // 6.4.0 랜드마크 공사비(달마다 나눠 냄) + 유지비(profit에서 뺌). 쓰지 않은 달에는 없다
+  unveil?: number; // 7.0.0 신차 공개 행사비(oneOff에 들어 있음). 연 달에만 있다
   mob?: number; mobRev?: number; mobUnits?: number; mobInv?: number; // 6.3.0 모빌리티 사업 지출(운영비·사업장 유지비·차 구입, profit에서 뺌)·수입(이용료·중고차 매각, profit에 더함)·사업부가 사 간 내 차 대수(sold에 들어 있음, 차 값은 revenue에)·진출비(oneOff에 들어 있음). 쓰지 않은 달에는 없다
   special?: number; specialRev?: number; // 5.9.0 특별한 차 지출(착수비·부서 공사비·유지비·초고급차 생산 원가, profit에서 뺌)·수입(초고급차 판매·맞춤 제작 웃돈·특별 주문, profit에 더함). 쓰지 않은 달에는 없다
   motor?: number; motorRev?: number; // 5.6.0 모터스포츠 예산(profit에서 뺌)·우승 기념 한정판 판매(profit에 더함). 모터스포츠를 쓰지 않은 달에는 없다
   cars?: LedgerCar[]; execPay?: number; research?: number; // 0.9.0 월 결산 창용(예전 장부에는 없다): 차종별 한 줄, salaries 중 임원 몫, oneOff 중 연구 시작 비용
 }
 /** 0.9.0 장부의 차종별 한 줄(세대 ID). 이익 = 매출 − 원가 − 광고 − 리콜 */
-export interface LedgerCar { id: number; sold: number; revenue: number; cogs: number; marketing: number; recall: number; fleet?: number; exp?: { sold: number; revenue: number; landed: number } } // exp(4.0.0): 수출 몫(sold·revenue·원가는 위 칸에 들어 있음), landed 관세 + 운송비(이익에서 뺀다)
+export interface LedgerCar { id: number; sold: number; revenue: number; cogs: number; marketing: number; recall: number; fleet?: number; pre?: number; // pre(7.0.0): 이번 달 인도한 사전 계약(sold에 들어 있음)
+  exp?: { sold: number; revenue: number; landed: number } } // exp(4.0.0): 수출 몫(sold·revenue·원가는 위 칸에 들어 있음), landed 관세 + 운송비(이익에서 뺀다)
 
 /** 연구 상태(10장). done: 완료한 기술 ID(반복 기술은 여러 번), active: 진행 중(시작 순), early: 등장 연도보다 먼저 완료해 "세계 최초"를 아직 쓰지 않은 기술 */
 export interface ResearchState {
@@ -445,7 +455,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 23;
+  saveVersion: 24;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -485,6 +495,7 @@ export interface CarState {
   future?: FutureState; // 5.8.0 미래 기술 대형 과제(형식 17). 없으면 아직 쓰지 않음(결과가 5.7.5와 같다)
   trait?: { id: Exclude<TraitId, 'none'>; since: number; got: string[] }; // 6.2.0 회사 성향(형식 21). since: 적용 시작 주, got: 이룬 성향 이정표. 없으면 성향 없음
   traitPick?: { notice?: true }; // 6.2.0 옛 판(형식 20 이하): 성향을 한 번 고를 수 있음(notice: 오늘 탭 안내 한 줄)
+  unveil?: UnveilState; // 7.0.0 신차 공개 행사(형식 24). 없으면 아직 연 적 없음(결과가 6.4.0과 같다)
   land?: LandState; // 6.4.0 랜드마크(형식 23). 없으면 아직 짓지 않음(결과가 6.3.1과 같다)
   mob?: MobState; // 6.3.0 모빌리티 신사업(형식 22). 없으면 아직 쓰지 않음(결과가 6.2.0과 같다)
   crisis?: CrisisState; // 6.1.0 위기 사건·경쟁사 사건(형식 20). 없으면 꺼짐(6.0.1과 같다). 새 게임 화면의 기본은 보통
@@ -508,7 +519,7 @@ export type Command =
   | { type: 'startDerivative'; generationId: number; variant: string; name?: string; segment?: string; battery?: Battery; team?: number[] } // 1.3.0 파생 모델(판매 중인 세대 바탕). 같은 종류의 파생 차종이 있으면 그 다음 세대가 된다
   | { type: 'renameNameplate'; nameplateId: number; name: string; withDerivatives?: boolean } // 1.5.0 출시한 차종 이름 바꾸기. withDerivatives: 「바탕이름 접미사」 꼴인 파생 차종 이름도 함께
   | { type: 'setGenAuto'; nameplateId: number; on: boolean; launch?: boolean } // 1.3.0 세대교체 위임(기획 임원). launch 생략 = 출시도 자동
-  | { type: 'launch'; projectId: number; price: number; marketing: number; color: string; wheels: 0 | 1 | 2 }
+  | { type: 'launch'; projectId: number; price: number; marketing: number; color: string; wheels: 0 | 1 | 2; show?: UnveilPick } // show(7.0.0): 공개 행사. 빼면 조용히 출시(기획 임원 위임이면 임원이 정한다)
   | { type: 'discontinue'; generationId: number }
   | { type: 'setPrice'; generationId: number; price: number } // 다음 월말 정산부터 반영
   | { type: 'setMarketing'; generationId: number; marketing: number }

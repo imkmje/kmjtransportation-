@@ -1,1 +1,1 @@
-export const CAR_VERSION = '6.4.0';
+export const CAR_VERSION = '7.0.0';

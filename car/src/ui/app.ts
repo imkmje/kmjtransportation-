@@ -30,7 +30,7 @@ import * as I from './insight';
 import * as V from './views';
 import * as EQ from './equip';
 
-type Screen = 'museum' | 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor' | 'special'; // special: 5.9.0 차 › 특별한 차 // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
+type Screen = 'unveil' | 'museum' | 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor' | 'special'; // special: 5.9.0 차 › 특별한 차 // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
 /** 5.0.0 아래쪽 주 메뉴 7탭. 기존 화면(Screen)을 탭 아래로 묶는다(mainTab) */
 type Main = 'today' | 'car' | 'research' | 'people' | 'group' | 'market' | 'fin';
 type PlanTab = 'sum' | 'prev' | 'body' | 'look' | 'seg' | 'power' | 'opt' | 'dir' | 'budget';
@@ -42,7 +42,7 @@ type RecTab = 'cars' | 'hall' | 'awards' | 'combo' | 'news' | 'years' | 'stats' 
 type CoTab = 'chron' | 'sum' | 'staff' | 'hq' | 'factory' | 'exec' | 'sub' | 'world' | 'mob' | 'land'; // 6.4.0 'land': 그룹 › 랜드마크 // 6.3.0 'mob': 그룹 › 모빌리티 // 4.0.0 'world': 세계 시장 // 1.0.0 첫 화면 'sum'(요약 칸)
 type GSort = 'name' | 'launch' | 'price' | 'sold' | 'unit' | 'profit' | 'life' | 'review'; // 0.9.0 차고 요약 표 정렬
 type View = { ov: string; panel: string; look?: CarLook | null; office?: OfficeView; keys?: string }; // keys: 0.9.0 무대 아래 핵심 수치 띠
-interface LaunchSet { pid: number; price: number; marketing: number; color: string; wheels: 0 | 1 | 2 }
+interface LaunchSet { pid: number; price: number; marketing: number; color: string; wheels: 0 | 1 | 2; show?: number; venue?: string } // show·venue(7.0.0): 공개 행사 규모(0 = 조용히 출시)·장소
 /** 1.3.0 파생 모델 고르기: 바탕 세대, 고른 종류, 이름(새 파생 차종일 때만), 팀, 전기차판 배터리 */
 interface DeriveSet { genId: number; variant: string | null; name: string; team: number[]; battery?: Battery }
 
@@ -503,7 +503,7 @@ export function startApp(): void {
   }
 
   // ---------- 시간 ----------
-  const deciding = () => screen === 'start' || screen === 'plan' || screen === 'lift' || screen === 'derive' || screen === 'launch';
+  const deciding = () => screen === 'start' || screen === 'plan' || screen === 'lift' || screen === 'derive' || screen === 'launch' || screen === 'unveil'; // unveil(7.0.0): 공개 무대 화면도 시간을 멈춘다
   const isHeld = (): boolean => !game || !title.hidden || !sheet.hidden || !$('#ask').hidden || deciding() || game.state.status !== 'playing';
   const decisionHeld = (): boolean => !!game && title.hidden && (!sheet.hidden || !$('#ask').hidden || deciding());
 
@@ -543,6 +543,37 @@ export function startApp(): void {
     if (stage && revealWanted(stage)) { openSheet(); playReveal({ stage, sheet, body: sheetBody, kind: ed ? 'facelift' : 'new', name: nameOf(g), sub: `${g.number}세대${ed ? ' 페이스리프트' : ''}${vn ? ` · ${vn}` : ''} · ${bodyById(g.body).name} · ${segName(g.segment)}용`, sound: () => sfx('launch'), done: after }); }
     else after();
   }
+  // ----- 7.0.0 공개 무대 화면(창이 아닌 한 화면): 어두운 무대 → 덮개를 벗기며 조명이 켜짐 → 이름·제원·표어. 약 4초, 건너뛰기, 설정 '공개 장면'이 꺼져 있거나 배속이 빠르면 띄우지 않는다 -----
+  let unv: { id: number; rep: number; phase: 'cover' | 'lit' | 'done'; timers: number[] } | null = null;
+  const UNV_T = { lift: 1.3, done: 3.9 }; // 덮개를 벗기는 때, 장면이 끝나는 때(초)
+  function unveilScene(g: Generation, rep: number): void {
+    if (!stage || !revealWanted(stage) || speed >= 4) { showReview(g, rep); return; }
+    endUnveil();
+    unv = { id: g.id, rep, phase: 'cover', timers: [] };
+    stage.setBackdrop('dark'); $('#stage').classList.add('bg-dark'); stage.setRevealLight('dark'); stage.setYaw(-1.25); stage.setAutoRotate(true);
+    go('unveil'); stage.setCover(true); // 무대에 차가 오른 뒤 덮개 크기를 맞춘다
+    const at = (sec: number, fn: () => void) => unv!.timers.push(window.setTimeout(fn, sec * 1000));
+    at(UNV_T.lift, () => { stage!.setCover(false); stage!.setRevealLight('lit'); sfx('launch'); unvPhase('lit'); });
+    at(UNV_T.done, () => unvPhase('done'));
+  }
+  function unvPhase(p: 'lit' | 'done'): void { if (!unv) return; unv.phase = p; lastPanel = ''; lastOv = ''; render(); if (p === 'done') panel.querySelector<HTMLElement>('[data-act="unvClose"]')?.focus(); }
+  /** 장면을 끝내고 무대를 평소로(덮개·조명·배경) */
+  function endUnveil(): void {
+    if (!unv) return;
+    unv.timers.forEach(clearTimeout); unv = null;
+    stage?.setCover(false, true); stage?.setRevealLight('off'); stage?.setBackdrop('hall'); $('#stage').classList.remove('bg-dark');
+  }
+  function unveilView(): View {
+    const s = game!.state, U = unv!, g = Q.generationById(s, U.id)!, sh = g.show!, ed = g.editions[0], base = Q.genBasePrice(s, g);
+    const where = Q.venueText(sh.venue, sh.region), size = Q.UNVEIL_SIZES[sh.lv].name;
+    const ovh = ovTop(`신차 공개 · ${esc(size)} · ${esc(where)}`, esc(nameOf(g)), `${g.number}세대 · ${bodyById(g.body).name} · ${segName(g.segment)}용`);
+    const lines = [specLine(g.body, g.powertrain, ed.tier, g.segment), `가격 ${num(ed.price)}만원 · 평론 평균 ${score(g.reviewAvg)}`, `사전 계약 ${num(sh.pre)}대${sh.tz ? ' · 콘셉트카로 예고된 차' : ''}`, `행사비 ${money(sh.cost)}`];
+    const btns = U.phase === 'done' ? `<button class="btn" data-act="unvPhoto">사진 모드로</button><button class="go" data-act="unvClose">닫기 · 평론 보기</button>` : `<button class="btn ink" data-act="unvSkip">건너뛰기 <span aria-hidden="true">▸</span></button>`;
+    const card = `<div class="card unv-card ph-${U.phase}" aria-live="polite"><p class="lbl">${esc(size)} · ${esc(where)}</p><h2 class="unv-name">${esc(nameOf(g))} <small>${g.number}세대</small></h2>
+      <p class="unv-slogan">${esc(Q.unveilSlogan(g, base))}</p><ul class="unv-spec">${lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><div class="row unv-btns">${btns}</div></div>`;
+    return { ov: ovh, panel: card, look: genLook(g) };
+  }
+
   // ----- 0.8.0 자동 저장: 연속 요청은 묶어 한 번(프레임을 끊지 않게), 실패는 한 번만 알림 -----
   let saveTimer = 0, saveFailNoted = false, lastAuto: number | null = null; // lastAuto: 마지막 자동 저장의 게임 주
   function autoSave(now = false): void {
@@ -683,7 +714,7 @@ export function startApp(): void {
     const hqOf = (e: typeof L) => e.upkeepHq ?? Math.min(e.upkeep, Q.hqInfo(s).current.upkeep); // 0.5.1 전 장부는 지금 본사 유지비로 나눈다(재무 화면과 같게)
     // 지출 줄: [이름, 이번 달, 전월]. 임원·연구는 0.9.0부터 장부에 따로 있다(예전 달은 월급·일회성에 들어 있음)
     const costs = (e: typeof L): [string, number][] => [['차 원가', e.cogs], [e.execPay === undefined ? '직원·임원 월급' : '직원 월급', e.salaries - (e.execPay ?? 0)], ['임원 월급', e.execPay ?? 0], ['본사 유지비', hqOf(e)], [s.batteryPlant.level || s.batteryPlant.build ? '공장 유지비(배터리 공장 포함)' : '공장 유지비', e.upkeep - hqOf(e)],
-      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장 유지비', e.worldUpkeep ?? 0], ['해외 진출·판매 법인·현지 공장 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['미래 기술 과제(투자·연구소 유지비)', e.future ?? 0], ['특별한 차(착수비·맞춤 제작 부서·초고급차 생산 원가)', e.special ?? 0], ['위기 대비 유지비', e.crisis ?? 0], ['모빌리티 사업(차 구입·운영비·사업장 유지비)', e.mob ?? 0], ['모빌리티 진출비', e.mobInv ?? 0], ['랜드마크(공사비·유지비)', e.land ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0) - (e.mobInv ?? 0)]]; // 4.0.0 해외 항목
+      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장 유지비', e.worldUpkeep ?? 0], ['해외 진출·판매 법인·현지 공장 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['미래 기술 과제(투자·연구소 유지비)', e.future ?? 0], ['특별한 차(착수비·맞춤 제작 부서·초고급차 생산 원가)', e.special ?? 0], ['위기 대비 유지비', e.crisis ?? 0], ['모빌리티 사업(차 구입·운영비·사업장 유지비)', e.mob ?? 0], ['모빌리티 진출비', e.mobInv ?? 0], ['랜드마크(공사비·유지비)', e.land ?? 0], ['신차 공개 행사', e.unveil ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0) - (e.mobInv ?? 0) - (e.unveil ?? 0)]]; // 4.0.0 해외 항목
     const cur = costs(L), prev = P ? costs(P) : null;
     const dd = (a: number, b: number | undefined, cost = false) => b === undefined ? '<td class="r d">—</td>' : Math.round(a - b) === 0 ? '<td class="r d">±0</td>' : `<td class="r d ${(a > b) !== cost ? 'pos' : 'neg'}">${money(a - b, true)}</td>`;
     const kp = (label: string, v: string, a: number, b: number | undefined, cls = '') => `<div class="kpi"><small>${label}</small><b class="${longCls(cls, v)}">${v}</b>${b === undefined ? '' : `<small class="${a >= b ? 'pos' : 'neg'}">전월 대비 ${label === '판매' ? `${a - b >= 0 ? '+' : '−'}${num(Math.abs(a - b))}대` : money(a - b, true)}</small>`}</div>`;
@@ -698,7 +729,7 @@ export function startApp(): void {
     sheetBody.innerHTML = `<div class="mon"><div class="eyebrow"><i></i>${esc(s.companyName)} · 월 결산</div><h2>${ml(L)} 결산${P ? ` <small class="hint">전월(${ml(P)})과 비교</small>` : ''}</h2>
       <div class="kpis mon-kpis">${kp('판매', `${num(wSold(L))}<span>대</span>`, wSold(L), P ? wSold(P) : undefined)}${kp('매출', money(L.revenue), L.revenue, P?.revenue)}${kp('이익', money(L.profit, true), L.profit, P?.profit, L.profit >= 0 ? 'pos' : 'neg')}${kp('월말 현금', money(L.cash), L.cash, P?.cash, L.cash < 0 ? 'neg' : '')}</div>
       <div class="mon-cols"><section><p class="lbl">차종별 판매와 이익</p>${cars}<p class="note">차종 이익 = 매출 − 원가 − 광고 − 리콜${L.world ? ' − 관세·운송비' : ''}(직원 월급·유지비·개발비 전).</p>${L.world ? monWorld(L, P) : ''}</section>
-      <section><p class="lbl">지출 내역</p><table class="tbl mon-costs"><tr><th>항목</th><th class="r">금액</th><th class="r">전월 대비</th></tr><tr><td>판매 수입</td><td class="r pos">${money(L.revenue)}</td>${dd(L.revenue, P?.revenue)}</tr>${L.mobUnits ? `<tr class="mon-mobunits"><td><small>판매 수입 중 모빌리티 사업부가 산 내 차 ${num(L.mobUnits)}대</small></td><td class="r"></td><td></td></tr>` : ''}${L.subDiv !== undefined ? `<tr class="mon-subdiv"><td>자회사 배당</td><td class="r pos">${money(L.subDiv ?? 0)}</td>${dd(L.subDiv ?? 0, P ? P.subDiv ?? 0 : undefined)}</tr>` : ''}${L.motorRev ? `<tr class="mon-motorrev"><td>우승 기념 한정판 판매</td><td class="r pos">${money(L.motorRev)}</td>${dd(L.motorRev, P ? P.motorRev ?? 0 : undefined)}</tr>` : ''}${L.mobRev ? `<tr class="mon-mobrev"><td>모빌리티 이용료·중고차 매각</td><td class="r pos">${money(L.mobRev)}</td>${dd(L.mobRev, P ? P.mobRev ?? 0 : undefined)}</tr>` : ''}${L.specialRev ? `<tr class="mon-sprev"><td>특별한 차(초고급차 판매·맞춤 제작 웃돈·특별 주문)</td><td class="r pos">${money(L.specialRev)}</td>${dd(L.specialRev, P ? P.specialRev ?? 0 : undefined)}</tr>` : ''}${rows}<tr class="sum"><td>이익</td><td class="r ${L.profit >= 0 ? 'pos' : 'neg'}">${money(L.profit, true)}</td>${dd(L.profit, P?.profit)}</tr></table></section></div>${nav}</div>`;
+      <section><p class="lbl">지출 내역</p><table class="tbl mon-costs"><tr><th>항목</th><th class="r">금액</th><th class="r">전월 대비</th></tr><tr><td>판매 수입</td><td class="r pos">${money(L.revenue)}</td>${dd(L.revenue, P?.revenue)}</tr>${L.mobUnits ? `<tr class="mon-mobunits"><td><small>판매 수입 중 모빌리티 사업부가 산 내 차 ${num(L.mobUnits)}대</small></td><td class="r"></td><td></td></tr>` : ''}${(() => { const pre = Math.round((L.cars ?? []).reduce((x, c) => x + (c.pre ?? 0), 0)); return pre ? `<tr class="mon-pre"><td><small>판매 수입 중 사전 계약 인도 ${num(pre)}대${ib('term:사전 계약')}</small></td><td class="r"></td><td></td></tr>` : ''; })()}${L.subDiv !== undefined ? `<tr class="mon-subdiv"><td>자회사 배당</td><td class="r pos">${money(L.subDiv ?? 0)}</td>${dd(L.subDiv ?? 0, P ? P.subDiv ?? 0 : undefined)}</tr>` : ''}${L.motorRev ? `<tr class="mon-motorrev"><td>우승 기념 한정판 판매</td><td class="r pos">${money(L.motorRev)}</td>${dd(L.motorRev, P ? P.motorRev ?? 0 : undefined)}</tr>` : ''}${L.mobRev ? `<tr class="mon-mobrev"><td>모빌리티 이용료·중고차 매각</td><td class="r pos">${money(L.mobRev)}</td>${dd(L.mobRev, P ? P.mobRev ?? 0 : undefined)}</tr>` : ''}${L.specialRev ? `<tr class="mon-sprev"><td>특별한 차(초고급차 판매·맞춤 제작 웃돈·특별 주문)</td><td class="r pos">${money(L.specialRev)}</td>${dd(L.specialRev, P ? P.specialRev ?? 0 : undefined)}</tr>` : ''}${rows}<tr class="sum"><td>이익</td><td class="r ${L.profit >= 0 ? 'pos' : 'neg'}">${money(L.profit, true)}</td>${dd(L.profit, P?.profit)}</tr></table></section></div>${nav}</div>`;
     openSheet(true); renderTop();
   }
   /** 4.0.0 월 결산의 해외 권역 표 */
@@ -1037,6 +1068,8 @@ export function startApp(): void {
     const s = game.state;
     if (s.status === 'gameOver') { if (!gameOverShown) showGameOver(); return; }
     if (screen === 'launch' && (!launch || !Q.projectById(s, launch.pid))) screen = 'dev';
+    if (screen === 'unveil' && (!unv || !Q.generationById(s, unv.id)?.show)) screen = 'garage';
+    if (unv && screen !== 'unveil') endUnveil(); // 7.0.0 다른 화면으로 가면 무대를 평소로
     if (screen === 'plan' && !draft) screen = 'dev';
     if (screen === 'lift' && (!lift || !Q.generationById(s, lift.genId))) screen = 'garage';
     if (screen === 'derive' && (!derive || Q.generationById(s, derive.genId)?.status !== 'onSale')) { derive = null; screen = 'garage'; }
@@ -1052,7 +1085,7 @@ export function startApp(): void {
     const v: View = sx && screen !== 'plan' ? (screen === 'garage' ? subGarageView(sx.id) : screen === 'dev' ? subDevView(sx.id) : screen === 'records' ? subRecordsView(sx.id) : { ov: '', panel: subBar(sx) + subDetailView(sx.id), look: undefined })
       : screen === 'today' ? todayView() : screen === 'rivals' ? { ov: '', panel: rivalsView(), look: undefined } : screen === 'motor' ? { ov: '', panel: motorView(), look: undefined } : screen === 'special' ? specialView() : screen === 'museum' ? museumView()
       : screen === 'garage' ? (garageSub && s.subs?.some((x) => x.id === garageSub!.id) ? subGarageView(garageSub.id, true) : garageView()) : screen === 'start' ? startView() : screen === 'plan' ? planView() : screen === 'lift' ? liftView() : screen === 'derive' ? deriveView()
-      : screen === 'dev' ? devView() : screen === 'launch' ? launchView()
+      : screen === 'dev' ? devView() : screen === 'launch' ? launchView() : screen === 'unveil' ? unveilView()
       : { ov: '', panel: screen === 'company' ? companyView() : screen === 'research' ? researchTab() : screen === 'fin' ? finTab() : recordsView(), look: undefined };
     if (!sx) { const sb = secBar(); if (sb) v.panel = sb + v.panel; } // 5.0.0 탭 안 구역 전환 줄
     // 5.5.1 운영 전환의 차고·개발 전환은 왼쪽 목록이 맡는다(구역 줄 없음)
@@ -1675,6 +1708,12 @@ export function startApp(): void {
   }
   /** 5.6.0 차 탭 무대의 출전 차 표시(올해 시즌에 나간 차) */
   const msTag = (g: Generation): string => { const ss = game!.state.motor?.season, on = ss && ss.year === yearOf(game!.state.week) ? ss.entries.filter((e) => e.car === g.id) : []; return on.length ? ` <span class="ms-tag">모터스포츠 출전 · ${esc(on.map((e) => Q.MOTOR_SERIES.find((x) => x.id === e.series)!.short).join('·'))}</span>` : ''; };
+  /** 7.0.0 차 화면: 공개 행사·사전 계약(인도·남은 몫)·첫 시승 기사 */
+  function unvLine(g: Generation): string {
+    const sh = g.show, pl = Q.preLine(g); if (!sh || !pl) return '';
+    const art = sh.art ? `<p class="hint" style="margin-top:6px"><b>첫 시승 기사</b> · ${esc(sh.out ?? '')} · <span class="stars" aria-label="별점 ${sh.star!.toFixed(1)}">${Q.starText(sh.star!)}</span> ${esc(sh.art)}</p>` : '<p class="hint" style="margin-top:6px">첫 시승 기사는 출시 다음 달 결산에 나옵니다.</p>';
+    return `<div class="unv-line" style="margin-top:8px"><p class="lbl">공개 행사${ib('term:공개 행사')} · ${esc(Q.UNVEIL_SIZES[sh.lv].name)} · ${esc(Q.venueText(sh.venue, sh.region))}</p><div class="kpis">${kpi(`사전 계약${ib('term:사전 계약')}`, `${num(pl.pre)}<span>대</span>`)}${kpi('인도', `${num(pl.got)}<span>대</span>`)}${kpi('남은 몫', `${num(pl.left)}<span>대</span>`)}</div>${art}</div>`;
+  }
   function garageView(): View {
     const s = game!.state, gens = sellingGens(s), p = s.projects[0];
     const devCard = s.projects.map((p) => `<div class="card"><p class="lbl">개발 중</p><h2>${esc(p.name)}</h2><p class="hint">${p.phase === 'design' ? `설계 ${p.weeksDone}/${p.designWeeks}주` : `시험 ${p.testWeeks}주째`} · 남은 결함 약 ${p.defectEst}개</p><div class="row" style="margin-top:10px"><button class="btn" data-act="devSel" data-id="${p.id}">개발 화면 보기</button></div></div>`).join('');
@@ -1711,7 +1750,7 @@ export function startApp(): void {
       <button class="btn rv-cmp-btn" data-act="rivalCmp" data-id="${g.id}" style="width:100%;margin-top:8px">같은 차급의 경쟁 차와 비교</button>
       ${g.awards?.length ? `<p class="hint aw-line" style="margin-top:8px"><b>수상${ib('term:시상식')}</b> ${g.awards.map(esc).join(' · ')}${(g.awardUntil ?? -1) > monthOf(s.week) ? ` <small>(판매 +${Math.round(config.rivalry.awards.salesBoost * 100)}%, ${(g.awardUntil ?? 0) - monthOf(s.week)}개월 남음)</small>` : ''}</p>` : ''}
       ${(() => { const w = Q.activeWar(s); if (!w || w.body !== g.body) return ''; const rn = s.rivals.find((r) => r.id === w.rivalId)?.name ?? ''; return `<div class="warnbox ev-line" style="margin-top:8px">가격 전쟁${ib('term:가격 전쟁')}: ${esc(rn)}${josa(rn, '이/가')} 이 차급 가격을 ${Math.round(w.cut * 100)}% 내렸습니다(${w.until - monthOf(s.week)}개월 남음). ${w.follow ? `나도 따라 내려 이 차는 ${num(Math.round(e.price * (1 - w.cut)))}만원에 팔리고, 끝나면 ${num(e.price)}만원으로 돌아갑니다.` : w.follow === false ? '가격을 지키고 있습니다. 그동안 판매가 조금 줄어듭니다.' : '답을 기다리고 있습니다.'}</div>`; })()}
-      ${adviceLine(g)}${orderLine(g)}${Q.eventImpactOn(s, g.id).map((t) => `<div class="warnbox ev-line" style="margin-top:8px">${esc(t)}</div>`).join('')}</div>`;
+      ${unvLine(g)}${adviceLine(g)}${orderLine(g)}${Q.eventImpactOn(s, g.id).map((t) => `<div class="warnbox ev-line" style="margin-top:8px">${esc(t)}</div>`).join('')}</div>`;
     const gn = Q.priceForecast(s, g.id, price) ?? 0, gpr = monthProfit(gn, up, g.marketing);
     const card2 = ending ? '' : `<div class="card price-card"><p class="lbl">판매 가격</p>${priceBlock('gprice', { price, body: g.body, up, sales: `약 ${num(gn)}<span>대</span>`, profit: money(gpr, true), pcls: gpr >= 0 ? 'pos' : 'neg', gen: g.id })}
       <p class="hint px-note">이번 달 어림입니다(공장 한도 ${num(Q.capacityOf(s))}대). 월 이익은 광고비를 빼고 직원 월급·유지비는 넣지 않은 값입니다.</p>
@@ -1779,7 +1818,7 @@ export function startApp(): void {
       ${sel.kind === 'concept' ? '' : row(sel.kind === 'limited' ? '대수' : sel.kind === 'halo' ? '인도한 대수' : '누적 판매', sel.sold === null ? (sel.kind === 'sub' ? '<span class="hint">기록 없음(6.0.1 이전)</span>' : '—') : `${num(sel.sold)}대`)}${sel.best ? row('한 달 최고 판매', `${num(sel.best.v)}대 <small class="hint">${Q.monthLabel(sel.best.m)}</small>`) : ''}
       ${sel.review === null && (sel.kind === 'concept' || sel.kind === 'limited') ? '' : row('평론', sel.review === null ? '—' : score(sel.review))}${sel.kind === 'concept' || sel.kind === 'limited' ? '' : row('받은 상', sel.awards.length ? `${sel.awards.length}회` : '없음')}</table>
       ${sel.awards.length ? `<p class="hint aw-line"><b>수상</b> ${sel.awards.map(esc).join(' · ')}</p>` : ''}${sel.tags.length ? `<p class="hint">${sel.tags.map((t) => `<span class="mus-tag">${esc(t)}</span>`).join('')}</p>` : ''}
-      ${sel.quote ? `<blockquote class="mus-q">${esc(sel.quote)}</blockquote>` : ''}<button class="btn ink" data-act="phOpen" style="width:100%;margin-top:10px">사진 모드</button></div>`;
+      ${sel.quote ? `<blockquote class="mus-q">${esc(sel.quote)}</blockquote>` : ''}${sel.unveil ? `<div class="mus-unv"><p class="lbl">공개 행사${ib('term:공개 행사')}</p><p class="hint">${esc(sel.unveil.size)} · ${esc(sel.unveil.where)} · 사전 계약 ${num(sel.unveil.pre)}대</p>${sel.unveil.art ? `<p class="lbl" style="margin-top:8px">첫 시승 기사 · ${esc(sel.unveil.out ?? '')} · <span class="stars" aria-label="별점 ${sel.unveil.star!.toFixed(1)}">${Q.starText(sel.unveil.star!)}</span></p><blockquote class="mus-q">${esc(sel.unveil.art)}</blockquote>` : ''}</div>` : ''}<button class="btn ink" data-act="phOpen" style="width:100%;margin-top:10px">사진 모드</button></div>`;
     const pr = musPair(sel), pair = pr ? `<div class="card sp-cmp"><p class="lbl">같은 이름의 ${pr.a.number}세대와 ${pr.b.number}세대</p><div class="sp-pair"><figure>${thumb(genLook(pr.a), -0.65, 240, 150)}<figcaption>${pr.a.number}세대 · ${genYear(pr.a)}년</figcaption></figure><figure>${thumb(genLook(pr.b), -0.65, 240, 150)}<figcaption>${pr.b.number}세대 · ${genYear(pr.b)}년</figcaption></figure></div></div>` : '';
     const bodies = [...new Set(all.map((x) => x.body))].map((b) => ({ id: b, name: bodyById(b).name }));
     const filt = `<div class="card mus-f"><p class="lbl">차 박물관${ib('term:차 박물관')} · ${all.length}대</p><div class="seg mus-g" role="group" aria-label="갈래">${MUS_GROUP.map(([v, l]) => `<button data-act="musGroup" data-v="${v}" aria-pressed="${musGroup === v}">${l}<small>${all.filter((x) => v === 'all' || x.group === v).length}대</small></button>`).join('')}</div>
@@ -2012,7 +2051,7 @@ export function startApp(): void {
     if (obj(p.draft) && typeof p.draft!.body === 'string' && obj(p.draft!.direction) && Array.isArray(p.draft!.options) && Array.isArray(p.draft!.team)) {
       draft = p.draft as unknown as Draft; planTab = (p.planTab === 'sum' || ALL_TABS.some(([k]) => k === p.planTab) ? p.planTab : 'body') as PlanTab;
     } else if (obj(p.lift) && Number.isInteger(p.lift!.genId) && Array.isArray(p.lift!.options) && Array.isArray(p.lift!.team)) { const L = p.lift as unknown as LiftSet; if (Number.isInteger(L.faceSeed) && Number.isInteger(L.tier)) lift = L; }
-    if (obj(p.launch) && Number.isInteger(p.launch!.pid) && Q.projectById(game!.state, p.launch!.pid)) { const L = p.launch as unknown as LaunchSet; if ([L.price, L.marketing, L.wheels].every(Number.isFinite) && typeof L.color === 'string') launch = L; }
+    if (obj(p.launch) && Number.isInteger(p.launch!.pid) && Q.projectById(game!.state, p.launch!.pid)) { const L = p.launch as unknown as LaunchSet; if ([L.price, L.marketing, L.wheels].every(Number.isFinite) && typeof L.color === 'string') { if (!Number.isInteger(L.show) || L.show! < 0 || L.show! >= Q.UNVEIL_SIZES.length) L.show = 0; if (typeof L.venue !== 'string') L.venue = 'hq'; launch = L; } }
   }
   /** 낡은 초안 맞추기: 맞지 않는 값만 기본값으로 바꾸고 무엇을 바꿨는지 한 줄로 남긴다 */
   function fixDraft(d: Draft): void {
@@ -2530,15 +2569,36 @@ export function startApp(): void {
       ${critics.map((c, i) => `<div class="stat"><span>${c.name}${ib(`critic:${c.id}`, c.name)}</span><div class="track"><u style="width:${ex.scores[i] * 10}%"></u></div><b>${score(ex.scores[i])}</b></div>`).join('')}
       <p class="note">예상 월 판매는 인지도가 어느 정도 오른 출시 ${config.forecast.months}개월째를 기준으로 한 어림이며 ±${Math.round(config.forecast.spread * 100)}% 범위로 보입니다. 출시 직후는 이보다 적게 팔립니다. 실제 평론 점수는 예상과 0.7점 안팎 차이가 날 수 있습니다.${prev ? ' 풀체인지는 전작과 비교해 평론이 조금 오르내립니다.' : ''}</p></div>` : '';
     const sum = fl ? `새 얼굴로 바꿔 내놓습니다: <b>${num(L.price)}만원</b>(대당 이익 ${money(up, true)}) · 결함 약 ${num(p.defectEst)}개. 평론가는 다시 평가하지 않고 신문에 기사가 납니다.`
-      : `이 조건으로 출시합니다: <b>${num(L.price)}만원</b>(대당 이익 ${money(up, true)}) · 광고 ${MARKETING[L.marketing]} · 예상 평점 ${ex ? score(ex.avg) : '—'} · 월 ${fc ? `${num(fc.min)}~${num(fc.max)}대` : '—'} · 결함 약 ${num(p.defectEst)}개`;
+      : `이 조건으로 출시합니다: <b>${num(L.price)}만원</b>(대당 이익 ${money(up, true)}) · 광고 ${MARKETING[L.marketing]} · 예상 평점 ${ex ? score(ex.avg) : '—'} · 월 ${fc ? `${num(fc.min)}~${num(fc.max)}대` : '—'} · 결함 약 ${num(p.defectEst)}개 · ${showSum(p, L)}`;
     const card4 = `<div class="card launch-go"><p class="lbl">출시 요약</p><p class="hint launch-sum">${sum}</p>
       ${prev && prev.status === 'onSale' ? `<div class="warnbox prev-end" style="margin-top:10px">출시하면 ${prev.number}세대는 이번 달 말에 단종됩니다(재고 처분 1개월).</div>` : ''}
       ${free ? '' : `<div class="badbox" style="margin-top:10px">공장의 생산 라인 ${Q.linesOf(s)}개를 모두 쓰고 있습니다. 판매 중인 차를 단종하면 그달 말부터 라인이 빕니다. 공장을 증설하면 라인이 늘어납니다.</div><div class="row line-fix" style="margin-top:8px">${weakest() ? `<button class="btn" data-act="goWeak">가장 안 팔리는 「${esc(nameOf(weakest()!))}」 보기 · 단종</button>` : ''}<button class="btn" data-act="goCo" data-v="factory">공장 증설 보기</button></div>`}
       <div class="row" style="margin-top:12px"><button class="btn" data-act="devHome">← 개발 화면으로</button><button class="go" data-act="doLaunch" ${free && !reg ? '' : 'disabled'}>출시하기 <span aria-hidden="true">→</span></button></div></div>`;
     const t = tallStage(); // 키 큰 화면: 예상 평론 카드를 무대 아래로
-    return { ov: ovh, panel: pcols(card1, card4 + card0 + (t ? '' : card3) + card2), look, keys: keys + (t && card3 ? `<div class="key-more">${card3}</div>` : '') }; // 0.9.0 왼쪽: 가격, 오른쪽 위: 출시 요약·[출시하기](태블릿 가로에서 스크롤 없이), 그 아래 점검·평론·색
+    return { ov: ovh, panel: pcols(card1 + showCard(p, L), card4 + card0 + (t ? '' : card3) + card2), look, keys: keys + (t && card3 ? `<div class="key-more">${card3}</div>` : '') }; // 0.9.0 왼쪽: 가격, 오른쪽 위: 출시 요약·[출시하기](태블릿 가로에서 스크롤 없이), 그 아래 점검·평론·색
   }
 
+  // ----- 7.0.0 공개 행사: 출시 화면의 카드(규모·장소·지난번과 같게·위임), 출시 요약 한 줄 -----
+  const unvInfo = (p: Project, L: LaunchSet) => { const s = game!.state; return Q.unveilInfo(s, p, L.price, Q.preorderBase(s, p.id, L.price, L.marketing), monthOf(s.week)); };
+  function showSum(p: Project, L: LaunchSet): string {
+    const I = unvInfo(p, L); if (!I.on) return '';
+    if (I.delegated) return '공개 행사는 기획 임원이 정함';
+    const lv = L.show ?? 0; return lv ? `${Q.UNVEIL_SIZES[lv].name}(${esc(Q.venueText(L.venue ?? 'hq'))}) 행사비 ${money(I.sizes[lv].cost)}` : '조용히 출시';
+  }
+  function showCard(p: Project, L: LaunchSet): string {
+    const I = unvInfo(p, L); if (!I.on) return '';
+    const head = `<p class="lbl">공개 행사${ib('term:공개 행사')}</p>`;
+    if (I.delegated) return `<div class="card show-card">${head}<p class="note">기획 임원이 정합니다(위임: 신차 공개 행사 자동 결정${ib('term:공개 행사 위임')}). 출시하면 연 행사와 사전 계약 대수가 보고함에 남습니다.</p></div>`;
+    const lv = L.show ?? 0, ven = L.venue ?? 'hq', sz = I.sizes[lv], v = I.venues.find((x) => x.id === ven) ?? I.venues[0];
+    const sizes = `<div class="seg show-seg" role="group" aria-label="행사 규모">${I.sizes.map((x) => `<button data-act="lset" data-k="show" data-v="${x.lv}" aria-pressed="${lv === x.lv}" ${x.why ? 'disabled' : ''} title="${esc(x.why ?? x.desc)}">${esc(x.name)}<small>${x.lv ? (x.why ? '열 수 없음' : money(x.cost)) : '0원'}</small></button>`).join('')}</div>`;
+    const why = I.sizes.filter((x) => x.why).map((x) => `${x.name}: ${x.why}`);
+    const venues = lv ? `<p class="lbl" style="margin-top:12px">공개 장소</p><div class="seg show-seg ven" role="group" aria-label="공개 장소">${I.venues.map((x) => `<button data-act="lset" data-k="venue" data-v="${x.id}" aria-pressed="${ven === x.id}" ${x.why ? 'disabled' : ''} title="${esc(x.why ?? '')}">${esc(x.name)}<small>${x.why ? '잠김' : [x.pre ? `계약 +${Math.round(x.pre * 100)}%` : '', x.aw ? `인지도 +${Math.round(x.aw * 100)}%p` : '', x.rep ? `평판 +${x.rep}` : '', x.regionAw ? '권역 인지도' : ''].filter(Boolean).join(' · ') || '기본'}</small></button>`).join('')}</div>` : '';
+    const pre = lv ? I.preOf(lv, ven) : 0;
+    const eff = lv ? `<div class="kpis" style="margin-top:12px">${kpi('행사비', money(sz.cost))}${kpi('사전 계약 어림', `약 ${num(pre)}<span>대</span>`)}${kpi('인지도', `+${Math.round((sz.aw + v.aw) * 100)}<span>%p</span>`)}${kpi('평판', `+${sz.rep + v.rep}`)}</div>
+      <p class="hint">사전 계약 어림은 예상 평점 기준이라 실제 평론에 따라 달라집니다. 사전 계약은 출시 첫 ${config.unveil.spread}개월에 나눠 인도하고, 생산이 모자라면 다음 달로 넘깁니다. 다음 달 결산에 첫 시승 기사가 나옵니다${ib('term:시승 기사')}.${I.teased ? ` 콘셉트카 「${esc(I.teased)}」로 예고된 차라 사전 계약이 더 붙습니다.` : ''}</p>` : `<p class="hint">행사 없이 뉴스 한 줄로 출시합니다. 사전 계약·시승 기사는 없습니다.</p>`;
+    const last = I.last ? `<button class="btn" data-act="showLast" ${I.lastPick.lv === lv && (I.lastPick.venue ?? 'hq') === ven ? 'disabled' : ''}>지난번과 같게 · ${esc(Q.UNVEIL_SIZES[I.lastPick.lv].name)}${I.lastPick.lv ? `(${esc(Q.venueText(I.lastPick.venue ?? 'hq'))})` : ''}</button>` : '';
+    return `<div class="card show-card">${head}${sizes}${why.length ? `<p class="hint">${esc(why.join(' '))}</p>` : ''}${venues}${eff}${last ? `<div class="row" style="margin-top:10px">${last}</div>` : ''}</div>`;
+  }
   /** 판매 중인 차 가운데 지난달 판매가 가장 적은 차(라인 막힘 해결 바로 가기) */
   const weakest = (): Generation | undefined => sellingGens(game!.state).filter((g) => g.status === 'onSale').sort((a, b) => (a.sales.at(-1) ?? 0) - (b.sales.at(-1) ?? 0))[0];
   /** 출시 준비 화면 열기. 고르던 값(가격·광고·색·휠)이 있으면 그대로 */
@@ -2547,7 +2607,7 @@ export function startApp(): void {
     devSel = pid;
     if (launch?.pid === p.id) { go('launch'); return; }
     const g = p.kind === 'facelift' ? Q.generationById(s, p.targetId ?? -1) : undefined, e = g && currentEdition(g); // 페이스리프트: 지금 가격·색·휠·광고에서 시작
-        launch = e ? { pid: p.id, price: e.price, marketing: g!.marketing, color: e.color, wheels: e.wheels } : { pid: p.id, price: Math.round(Q.carBasePrice(s, p) / 10) * 10, marketing: 1, color: ui.colors[p.id] ?? PAINT[0][1], wheels: 1 };
+        launch = e ? { pid: p.id, price: e.price, marketing: g!.marketing, color: e.color, wheels: e.wheels } : { pid: p.id, price: Math.round(Q.carBasePrice(s, p) / 10) * 10, marketing: 1, color: ui.colors[p.id] ?? PAINT[0][1], wheels: 1, show: 0, venue: 'hq' }; // 7.0.0 공개 행사 기본은 조용히 출시
     go('launch');
   }
 
@@ -3901,7 +3961,7 @@ export function startApp(): void {
         <div class="seg auto-every" role="group" aria-label="자동 저장 간격">${SAVE_EVERY.map(([k, n]) => `<button data-act="saveEvery" data-v="${k}" aria-pressed="${saveSet.every === k}">${n}</button>`).join('')}</div>
         <div class="set-list">${onOff('saveBig', '', '큰 결정 뒤 저장', saveSet.big, '출시·개발 시작·증설·승급·해고·채용·임원 임명')}</div>
         <p class="note">끄지 않았으면 탭을 숨기거나 닫을 때도 저장합니다. 이 기기에 저장됩니다. 저장 칸과 파일 내보내기는 메뉴에 있습니다.</p>`
-      : `<p class="lbl">화면</p><div class="set-list"><button class="btn" data-act="logoSheet" style="width:100%">회사 로고 바꾸기</button>${onOff('reveal', '', '출시 공개 장면', revealOn(), '출시할 때 무대의 공개 연출(누르면 건너뜀)')}${onOff('debug', '', '디버그 표시', debugOn, '화면 속도·주 번호·시드')}</div>`;
+      : `<p class="lbl">화면</p><div class="set-list"><button class="btn" data-act="logoSheet" style="width:100%">회사 로고 바꾸기</button>${onOff('reveal', '', '공개 장면', revealOn(), '출시할 때 무대의 공개 연출과 공개 행사 무대(건너뛸 수 있음). 끄면 평론 창으로 바로 갑니다')}${onOff('debug', '', '디버그 표시', debugOn, '화면 속도·주 번호·시드')}</div>`;
     sheetBody.innerHTML = `<div class="settings"><div class="eyebrow"><i></i>메뉴 · 설정</div><h2>설정</h2><div class="seg set-tabs" role="tablist" aria-label="설정 묶음">${SET_TABS.map(([k, n]) => `<button role="tab" data-act="setTab" data-v="${k}" aria-selected="${t === k}">${n}</button>`).join('')}</div>
       <div class="set-body" data-tab="${t}">${body}</div><p class="note">${t === 'decide' ? '결정 설정은 지금 판에 저장됩니다(판마다 따로). 나머지 설정은 이 기기에 저장되며 모든 게임에 함께 쓰입니다.' : '설정은 이 기기에 저장되며 모든 게임에 함께 쓰입니다.'}</p>
       <div class="row end" style="margin-top:12px"><button class="btn" data-act="menuBack">← 메뉴</button><button class="btn ink" data-act="closeSheet">닫기</button></div></div>`;
@@ -4150,7 +4210,8 @@ export function startApp(): void {
         return;
       }
       case 'toLaunch': { const p = s && curProj(); if (p) openLaunch(p.id); return; }
-      case 'lset': if (!launch) return; (launch as unknown as Record<string, unknown>)[el.dataset.k!] = el.dataset.k === 'color' ? v : Number(v); render(); return;
+      case 'lset': if (!launch) return; (launch as unknown as Record<string, unknown>)[el.dataset.k!] = el.dataset.k === 'color' || el.dataset.k === 'venue' ? v : Number(v); render(); return;
+      case 'showLast': { if (!launch || !game) return; const pk = Q.unveilInfo(game.state, Q.projectById(game.state, launch.pid)!, launch.price, 0, monthOf(game.state.week)).lastPick; launch.show = pk.lv; launch.venue = pk.venue ?? 'hq'; render(); return; } // 7.0.0 지난번과 같게
       case 'doLaunch': {
         if (!game || !launch) return;
         const L = launch, p = Q.projectById(game.state, L.pid), adv = p && Q.defectAdvice(p, game.state);
@@ -4158,7 +4219,7 @@ export function startApp(): void {
         if (launch !== L) return;
         const before = new Set(allGens(game.state).map((g) => g.id)), proj = p!, rep0 = game.state.reputation;
         stage?.setColor(L.color);
-        const r: CommandResult = game.command({ type: 'launch', projectId: L.pid, price: L.price, marketing: L.marketing, color: L.color, wheels: L.wheels });
+        const r: CommandResult = game.command({ type: 'launch', projectId: L.pid, price: L.price, marketing: L.marketing, color: L.color, wheels: L.wheels, ...(L.show && Q.unveilInfo(game.state, proj, L.price, 0, monthOf(game.state.week)).on && !Q.unveilInfo(game.state, proj, L.price, 0, 0).delegated ? { show: { lv: L.show, venue: L.venue ?? 'hq' } } : {}) }); // 7.0.0 공개 행사
         if (!run(r)) return;
         const lifted = proj.kind === 'facelift' ? Q.generationById(game.state, proj.targetId ?? -1) : undefined;
         const g = lifted ?? allGens(game.state).find((x) => !before.has(x.id)), ed = lifted ? currentEdition(lifted) : undefined;
@@ -4168,9 +4229,13 @@ export function startApp(): void {
         render();
         const news = r.ok ? r.events?.find((e) => e.kind === 'news') : undefined;
         // M3 출시 공개 장면(설정 'car-company-reveal'). 끝나면 평론 창·신문. 1.3.0: 사용자가 닫을 때까지 떠 있다
-        if (g) launchScene(g, lifted ? ed : undefined, game.state.reputation - rep0, news?.text);
+        if (g && !lifted && g.show?.by === 'user') unveilScene(g, game.state.reputation - rep0); // 7.0.0 직접 공개 행사를 열었으면 공개 무대 화면(위임으로 정해진 행사는 평소 출시 장면)
+        else if (g) launchScene(g, lifted ? ed : undefined, game.state.reputation - rep0, news?.text);
         return;
       }
+      case 'unvSkip': if (unv && unv.phase !== 'done') { unv.timers.forEach(clearTimeout); unv.timers = []; stage?.setCover(false, true); stage?.setRevealLight('lit'); unvPhase('done'); } return; // 7.0.0 공개 무대
+      case 'unvClose': { if (!unv || !game) return; const g = Q.generationById(game.state, unv.id), rep = unv.rep; endUnveil(); if (g) { garageAt(g.id); showReview(g, rep); } else go('garage'); return; }
+      case 'unvPhoto': { if (!unv || !game) return; const id = unv.id; endUnveil(); garageAt(id); photo = { angle: 'front', bg: 'dark', cap: true, pair: false, bar: true }; photoUI(); render(); return; }
       case 'closeReview': reviewTimers.forEach(clearTimeout); sheet.hidden = true; if (screen === 'launch' || screen === 'dev' || screen === 'plan' || screen === 'lift') go('garage'); else { lastPanel = ''; render(); } return; // 5.5.1 출시 화면에서 본 평론은 차고로, 알림·기록에서 연 평론은 원래 자리로
       case 'goWeak': { const w = weakest(); if (w) garageAt(w.id); return; }
       case 'gprev': case 'gnext': { const L = garageList(), i = L.findIndex((g) => g.id === garageId); if (L.length) garageId = L[((i < 0 ? 0 : i) + (a === 'gnext' ? 1 : -1) + L.length) % L.length].id; lastPanel = ''; render(); return; }

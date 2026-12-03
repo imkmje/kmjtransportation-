@@ -434,3 +434,23 @@ body.photo #stage{position:fixed!important;inset:0!important;width:auto!importan
 .land-card .go{max-width:100%;margin-top:10px}
 .land-card.st-locked{opacity:.8}
 .land-card .build{margin-top:10px}
+/* 7.0.0 신차 공개 행사: 출시 화면 카드, 공개 무대 화면(창이 아닌 한 화면) */
+.show-seg button small{white-space:normal}
+.show-seg.ven{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+.show-card .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.unv-card .unv-name{font-size:clamp(28px,3.4vw,40px);font-weight:900;letter-spacing:-.02em;line-height:1.1;margin:4px 0 6px}
+.unv-card .unv-name small{font-size:.5em;font-weight:700;color:var(--ink3)}
+.unv-slogan{font-size:17px;font-weight:600;color:#0B1F3A;margin:0 0 12px}
+.unv-spec{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.unv-spec li{padding:10px 12px;background:#F5F7FA;border-radius:10px;font-size:15px;line-height:1.4}
+.unv-btns{margin-top:14px;flex-wrap:wrap}
+.unv-btns .btn,.unv-btns .go{min-height:44px}
+.unv-card.ph-cover .unv-name,.unv-card.ph-cover .unv-slogan,.unv-card.ph-cover .unv-spec,.unv-card.ph-lit .unv-slogan,.unv-card.ph-lit .unv-spec{visibility:hidden}
+.unv-card.ph-lit .unv-name{animation:unv-in .6s ease both}
+.unv-card.ph-done .unv-slogan{animation:unv-in .5s ease both}
+.unv-card.ph-done .unv-spec li{animation:unv-in .5s ease both}
+.unv-card.ph-done .unv-spec li:nth-child(2){animation-delay:.08s}.unv-card.ph-done .unv-spec li:nth-child(3){animation-delay:.16s}.unv-card.ph-done .unv-spec li:nth-child(4){animation-delay:.24s}
+@keyframes unv-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.unv-card *{animation:none!important}}
+.mus-unv{margin-top:10px;padding-top:10px;border-top:1px solid #e3e7ec}
+.stars{color:#0B1F3A;letter-spacing:.05em;font-weight:700}

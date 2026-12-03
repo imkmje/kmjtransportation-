@@ -807,6 +807,36 @@ export const config = {
         add: {} as Record<string, number>, region: { aw: 0.06, rep: 3 } },
     ] as { id: string; name: string; desc: string; open: { hq: number; year: number; rep: number }; cost: number; months: number; upkeep: number; rep: number; repYear: number; add: Record<string, number>; region?: { aw: number; rep: number } }[],
   },
+  // 7.0.0 신차 공개 행사(sim/unveil.ts, 설계서 9.18). 금액 만원. 새 차종·풀체인지·파생 모델을 출시할 때 고른다(페이스리프트는 행사 없음).
+  // 비용 = 가격 × units × hqMult[본사 등급 − 1], 단 현금 × cap을 넘지 않는다(상한). 고를 수 있으려면 비용을 낸 뒤 (현금 − 쌓인 개발비 − 운영비 reserveMonths개월 치)가 0 이상.
+  // 효과: 사전 계약 = 출시 때 이 차의 한 달 수요 어림 × (pre + 장소 pre + 예고된 차 pre). 출시 달부터 spread개월에 나눠 수요에 더하고, 생산 한도에 막힌 몫은 다음 달로 넘긴다(expire개월 뒤 남은 몫은 사라진다, 벌칙 없음).
+  // 그 차 인지도 + aw, 평판 + rep(한 번). 세계 동시 공개는 판매 법인이 있는 해외 권역 인지도 + worldAw. 조용히 출시(0)는 아무것도 바꾸지 않는다(6.4.0과 같은 결과)
+  unveil: {
+    on: true,
+    reserveMonths: 6,
+    sizes: [
+      { name: '조용히 출시', desc: '행사 없이 뉴스 한 줄로 출시합니다.', hq: 1, office: false, units: 0, cap: 0, pre: 0, aw: 0, rep: 0 },
+      { name: '발표회', desc: '기자와 판매점을 불러 차를 소개합니다.', hq: 1, office: false, units: 10, cap: 0.03, pre: 0.3, aw: 0.03, rep: 0.5 },
+      { name: '대형 공개 행사', desc: '무대·조명·초청객을 갖춘 큰 행사입니다.', hq: 3, office: false, units: 30, cap: 0.05, pre: 0.6, aw: 0.06, rep: 1.5 },
+      { name: '세계 동시 공개', desc: '국내와 해외 판매 법인에서 같은 날 공개합니다.', hq: 5, office: true, units: 70, cap: 0.08, pre: 1.0, aw: 0.1, rep: 3 },
+    ],
+    hqMult: [1, 1.4, 2, 2.8, 4, 5.5, 7.5, 10], // 회사 규모(본사 등급)
+    worldAw: 0.03,
+    // 장소: need 'land' = 그 랜드마크 완공, 'show' = 모터쇼(year년부터, 평판 rep 이상). 각각 작은 가산(regionAw: 해외 플래그십 전시관 권역 인지도)
+    venues: [
+      { id: 'hq', name: '본사', pre: 0, aw: 0, rep: 0 },
+      { id: 'motorshow', name: '모터쇼', show: { year: 1975, rep: 30 }, pre: 0.1, aw: 0, rep: 0.5 },
+      { id: 'hall', name: '브랜드 체험관', land: 'hall', pre: 0.05, aw: 0.03, rep: 0 },
+      { id: 'tower', name: '본사 사옥 타워', land: 'tower', pre: 0.05, aw: 0, rep: 1 },
+      { id: 'flagship', name: '해외 플래그십 전시관', land: 'flagship', pre: 0.05, aw: 0, rep: 0, regionAw: 0.03 },
+    ] as { id: string; name: string; land?: string; show?: { year: number; rep: number }; pre: number; aw: number; rep: number; regionAw?: number }[],
+    teased: 0.15, // 예고된 차: 같은 차급 콘셉트카의 양산 반영 기간 안이면 사전 계약 + 한 달 수요의 15%
+    spread: 3, expire: 12,
+    // 첫 시승 기사: 출시 다음 달 결산. 별점 = 평론 평균 / 2(0.5점 단위, 1~5). 별점 ≥ min이면 평판 + (별점 − 3) × rep, 그 차 인지도 + (별점 − 3) × aw. 낮아도 벌칙 없음(0)
+    star: { min: 3.5, rep: 1, aw: 0.03 },
+    outlets: ['주간 드라이브 노트', '도로와 바퀴', '시승 일보', '한빛 모터 리뷰'], // 가상의 매체
+    auto: { share: 0.1 }, // 위임(기획 임원 '신차 공개 행사 자동 결정'): 비용이 (현금 − 쌓인 개발비 − 운영비 6개월 치) × share 안인 가장 큰 규모, 사전 계약 가산이 가장 큰 장소
+  },
   // 6.0.0 차 박물관·회사 연대기(설계서 9.13). 기록을 읽기만 한다(균형 변화 없음)
   crisis: { // 6.1.0 위기 사건·경쟁사 사건(설계서 9.14). '벌칙 없음' 원칙의 예외(사용자 승인): 잠깐 판매·현금이 줄지만 파산까지는 가지 않게. 무작위는 시드 해시
     on: true,

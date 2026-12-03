@@ -118,6 +118,13 @@ export class Stage {
     this.contact = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(c3)), transparent: true, depthWrite: false })));
     this.contact.rotation.x = -Math.PI / 2; this.contact.position.y = .005; this.blob.parent!.add(this.contact);
     table.add(this.carG);
+    // 7.0.0 공개 행사 덮개: 차를 덮는 반구 천(평소에는 숨김). 벗기면 위로 떠오르며 사라진다
+    this.coverMat = keep(new THREE.MeshStandardMaterial({ color: 0x6e1f2a, roughness: .9, metalness: 0, transparent: true, side: THREE.DoubleSide }));
+    const cg = new THREE.SphereGeometry(1, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), cp = cg.attributes.position; // 덮개: 상자 같은 차를 덮도록 각진 반구(초타원체, 지수 4)
+    for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), d = (x ** 4 + y ** 4 + z ** 4) ** .25; cp.setXYZ(i, x / d, y / d, z / d); }
+    cg.computeVertexNormals();
+    this.cover = new THREE.Mesh(keep(cg), this.coverMat);
+    this.cover.castShadow = true; this.cover.visible = false; table.add(this.cover);
     this.M = createCarMaterials('#ffffff');
 
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(host); this.size();
@@ -138,6 +145,7 @@ export class Stage {
         table.rotation.y += this.still ? df : df * Math.min(1, dt * 4);
       } else if (!drag && this.auto && !this.still) table.rotation.y += dt * .22 * this.spin;
       this.tickLights(dt);
+      if (this.cover.visible && !this.coverOn) this.liftCover(this.still ? 1 : this.coverK + dt / .9);
       this.pop += (1 - this.pop) * Math.min(1, dt * 9);
       const k = .9 + .1 * this.pop; this.carG.scale.set(k, k, k);
       this.M.paint.color.lerp(this.target, Math.min(1, dt * 7));
@@ -223,12 +231,28 @@ export class Stage {
   }
   get empty(): boolean { return !this.carG.children.length; }
 
+  // ---------- 7.0.0 공개 행사 덮개 ----------
+  private cover: THREE.Mesh; private coverMat: THREE.MeshStandardMaterial; private coverOn = false; private coverK = 1; private coverFit = { L: 4.4, W: 1.75, H: 1.45 };
+  /** 덮개 씌우기(on) · 벗기기(off, instant면 바로 사라짐) */
+  setCover(on: boolean, instant = false): void {
+    this.coverOn = on;
+    if (on) { const f = this.coverFit; this.cover.scale.set(f.L * .62, f.H * 1.12, f.W * .68); this.cover.position.y = 0; this.coverMat.opacity = 1; this.coverK = 0; this.cover.visible = true; }
+    else if (instant) this.liftCover(1);
+  }
+  get covered(): boolean { return this.cover.visible; }
+  private liftCover(k: number): void {
+    this.coverK = Math.min(1, k); const e = this.coverK * this.coverK, f = this.coverFit;
+    this.cover.position.y = e * 2.6; this.coverMat.opacity = 1 - this.coverK; this.cover.scale.set(f.L * .62 * (1 + e * .15), f.H * 1.12 * (1 - e * .3), f.W * .68 * (1 + e * .15));
+    if (this.coverK >= 1) this.cover.visible = false;
+  }
+
   setCar(look: CarLook): void {
     const first = !this.carG.children.length;
     this.clear(); this.blob.visible = true;
     applyFinish(this.M, look); this.showcase(!!look.show);
     this.carG.add(buildCar(look, this.M));
     const b = chassisOf(look);
+    this.coverFit = { L: b.L, W: b.W, H: b.roof + .08 };
     this.blob.scale.set(b.L * 1.25, b.W * 1.7, 1); this.contact.scale.set(b.L * 1.02, b.W * 1.08, 1); this.contact.visible = true;
     this.pop = this.still ? 1 : 0;
     this.setColor(look.color);
