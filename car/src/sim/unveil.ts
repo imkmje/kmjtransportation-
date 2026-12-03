@@ -42,7 +42,7 @@ export function sizeError(s: CarState, lv: number, price: number): string | null
   if (s.hqLevel < d.hq) return `본사 ${d.hq}등급(${config.hq.levels[d.hq - 1].name})부터 열 수 있습니다.`;
   if (d.office && !officeRegions(s).length) return scenRules(s).includes('noExport') ? `${config.scenario.ruleText.noExport}. 세계 동시 공개도 열 수 없습니다.` : '판매 법인이 있는 해외 권역이 있어야 합니다(세계 화면에서 투자).';
   const c = unveilCost(s, price, lv);
-  if (unveilRoom(s) < c) return `행사비 ${won(c)}를 내면 운영비 ${U.reserveMonths}개월 치가 남지 않습니다.`;
+  if (unveilRoom(s) < c) return `행사비 ${won(c)}${josa(won(c), '을/를')} 내면 운영비 ${U.reserveMonths}개월 치가 남지 않습니다.`;
   return null;
 }
 /** 장소를 고를 수 없는 이유(고를 수 있으면 null) */
@@ -169,12 +169,13 @@ export function articleMonth(s: CarState, ev: GameEvent[], gens: Generation[], m
 }
 
 // ---------- 화면용 ----------
-/** 표어 한 줄(고객층 + 가장 큰 강점, 담백하게) */
-const SEG_LINE: Record<string, string> = { youth: '처음 갖는 내 차', family: '가족이 함께 타는 차', worker: '매일 타는 차', rich: '조용하고 여유 있는 차', fleet: '오래 달리는 일꾼', enthusiast: '달리는 즐거움을 위한 차' };
+/** 표어 한 줄(고객층 + 뚜렷한 강점, 담백하게). 7.1.1: 강점은 시승 기사의 첫 강점이 slogan.min점 이상이고 평론 평균이 slogan.review 이상일 때만(결함이 남은 차는 품질을 강점으로 쓰지 않는다). 아니면 차급·용도만 */
+const SEG_LINE: Record<string, string> = { youth: '처음 갖는 내 차', family: '가족이 함께 타는 차', worker: '매일 타는 차', rich: '여유 있는 손님을 위한 차', fleet: '법인과 택시를 위한 차', enthusiast: '달리는 즐거움을 위한 차' };
 const KEY_LINE: Record<Key, string> = { P: '힘 있는 주행', E: '적게 드는 연료', U: '넉넉한 실내', D: '단정한 모습', Q: '단단한 만듦새', V: '합리적인 값' };
 export function unveilSlogan(g: Generation, base: number): string {
-  const { good } = strengths(articleScores(g, base));
-  return `${SEG_LINE[g.segment] ?? `${bodyById(g.body).name}`}. ${KEY_LINE[good[0]]}.`;
+  const sc = articleScores(g, base), k = strengths(sc).good[0], seg = SEG_LINE[g.segment] ?? '새 차';
+  const strong = sc[k] >= U.slogan.min && g.reviewAvg >= U.slogan.review && !(k === 'Q' && g.editions[0].defects > config.critics.okDefects);
+  return strong ? `${seg}. ${KEY_LINE[k]}.` : `${bodyById(g.body).name}. ${seg}.`;
 }
 export const keyName = (k: string): string => KEY_NAME[k as Key] ?? k;
 /** 출시 화면: 규모·장소 목록(고를 수 있는지·이유·비용), 사전 계약 어림, 지난번, 위임 */

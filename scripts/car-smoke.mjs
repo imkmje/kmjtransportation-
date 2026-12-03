@@ -1589,7 +1589,9 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
     check('1.0.0 상단 바 최악 조건 + 조 단위 현금(3조 4,012억)·손익 ▲1,234억·평판 432(1024~1366): 겹침·잘림 없음, 좁으면 "3.4조"', Object.values(tw2).every((x) => !x.bad.length && x.h < 80 && x.rep === '432') && tw2[1024].cash === '3.4조', JSON.stringify(tw2));
     { await GG(() => { const s = window.__car.game.state; s.cash = 1.07e9; s.ledger.at(-1).profit = 22267000; window.__car.render(); }); await gp.setViewportSize({ width: 834, height: 1194 }); await gp.waitForTimeout(150); await topWorst(); // 6.3.1 세로 834: 10.7조·▲2,226.7억·정할 일이 함께 뜨면 메뉴가 화면 밖으로 잘리던 것
       const t8 = await GG(() => { const t = document.getElementById('top'); return { over: t.scrollWidth - t.clientWidth, out: ['#decbtn', '#speeds', '#skipbtn', '#menubtn'].map((q) => document.querySelector(q)).filter((e) => e && e.getBoundingClientRect().width).filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth - 8 || r.height < 44; }) /* 옛 CSS는 메뉴가 오른쪽 여백(14px)을 먹고 화면 끝(834)에 붙어 잘렸다 */.map((e) => e.id) }; });
-      check('6.3.1 세로 834 상단 바 최악 조건(10.7조·▲2,226.7억·정할 일): 메뉴·다음 일까지가 화면 안, 44px(넘치면 둘째 줄)', t8.over <= 1 && !t8.out.length, JSON.stringify(t8)); }
+      check('6.3.1 세로 834 상단 바 최악 조건(10.7조·▲2,226.7억·정할 일): 메뉴·다음 일까지가 화면 안, 44px(넘치면 둘째 줄)', t8.over <= 1 && !t8.out.length, JSON.stringify(t8));
+      const t9 = await GG(() => { const s = window.__car.game.state; s.cash = 2.02e9; s.ledger.at(-1).profit = 66225000; window.__car.render(); const r = (q) => document.querySelector(q).getBoundingClientRect(); return { dec: !!document.querySelector('#decbtn')?.getBoundingClientRect().width, menuTop: Math.round(r('#menubtn').top), skipTop: Math.round(r('#skipbtn').top), right: Math.round(r('#menubtn').right), h: Math.round(r('#top').height) }; });
+      check('7.1.1 세로 834 상단 바 20.2조·▲6,622.5억: [메뉴]가 둘째 줄로 내려가지 않고 한 줄(화면 안)', Math.abs(t9.menuTop - t9.skipTop) <= 4 && t9.right <= 834 - 8 && t9.h < 80, JSON.stringify(t9)); }
     await GG(() => { const s = window.__car.game.state; s.cash = 1e6; s.reputation = 50; window.__car.render(); }); }
   await gp.setViewportSize({ width: 1024, height: 768 }); await GG(() => window.__car.render());
   check('0.9.0 1024×768: 본문·패널 가로 넘침 없음(표·상세·재무·연구)', await (async () => { const r = []; for (const t of ['car', 'fin', 'research']) { await gp.click(`#tabs button[data-tab="${t}"]`); await gp.waitForTimeout(100); r.push(await GG(() => { const p = document.getElementById('panel'); return Math.max(document.documentElement.scrollWidth - innerWidth, p.scrollWidth - p.clientWidth); })); } return r.every((x) => x <= 0); })());
@@ -3794,6 +3796,8 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const locked = await lp.locator('#panel .land-card.st-locked').count();
   check(`6.4.0 그룹 › 랜드마크: 카드 6장, 조건이 안 되면 잠김과 이유(본사 등급)(${tag})`, (await lp.locator('#panel .land-card').count()) === 6 && locked >= 3 && (await lp.locator('#panel .land-card.st-locked').first().innerText()).includes('본사 6등급') && (await lp.locator('#panel .secbar [aria-selected="true"]').innerText()) === '랜드마크', String(locked));
   await shot('locked', '#panel .land-card.st-locked');
+  { const fills = await LG(() => ['open', 'locked'].map((k) => document.querySelector(`#panel .land-card.st-${k} .land-svg polygon:last-of-type`)?.getAttribute('fill')));
+    check(`7.1.1 랜드마크 그림: 지을 수 있는 곳(제 색을 흐리게)과 잠긴 곳(회색)의 색이 다름(${tag})`, !!fills[0] && !!fills[1] && fills[0] !== fills[1] && fills[1] === '#e3e7ec', JSON.stringify(fills)); }
   await LG(() => { const s = window.__car.game.state; [s.hqLevel, s.reputation] = window.__lk; window.__car.render(); }); await lp.waitForTimeout(150);
   check(`6.4.0 조건을 채우면 여섯 곳 모두 착공 단추(44px), 가로 넘침 없음(${tag})`, (await lp.locator('#panel [data-act="landBuild"]').count()) === 6 && await fits('#panel .land-wrap button'));
   const c0 = await LG(() => window.__car.game.state.cash);
@@ -3832,6 +3836,10 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const toLaunch = async () => { await devHome(up, true); await up.locator('[data-act="toLaunch"]').filter({ visible: true }).first().tap(); await up.waitForSelector('#panel .show-card'); };
   const launchIt = async () => { await up.locator('[data-act="doLaunch"]').filter({ visible: true }).first().tap(); await up.waitForTimeout(150); if (await up.locator('#ask').isVisible()) await up.locator('#ask-yes').tap(); };
   const monthEnd = () => UG(() => { const c = window.__car; do c.tick(1); while (c.game.state.week % 4 !== 0); c.game.state.events.pending.length = 0; c.render(); });
+  // 7.1.1 공개 무대 끝 장면: 가로는 카드가 무대 높이에 맞고, 세로는 카드 아래가 비지 않는다. 평론이 낮은 차(1.2점)의 표어는 강점을 말하지 않는다(차급·손님층 문장)
+  const unvFit = async () => { const r = await UG(() => { const st = document.querySelector('#main>.stage').getBoundingClientRect(), c = document.querySelector('#panel .unv-card').getBoundingClientRect(), tb = document.getElementById('tabs').getBoundingClientRect(), s = window.__car.game.state, g = s.nameplates.flatMap((n) => n.generations).sort((a, b) => b.id - a.id)[0]; return { stB: Math.round(st.bottom), cB: Math.round(c.bottom), tabs: Math.round(tb.top), avg: g.reviewAvg, slogan: document.querySelector('#panel .unv-slogan').innerText }; });
+    const fill = tag === 'land' ? Math.abs(r.stB - r.cB) <= 24 : r.tabs - r.cB <= 48;
+    check(`7.1.1 공개 무대 끝 장면: ${tag === 'land' ? '카드 높이가 무대와 같음' : '카드 아래 빈 곳 없음'}, 평론 1.2점 차의 표어는 강점 문장이 아님(${tag})`, fill && r.avg < 5 && r.slogan.startsWith('중형 세단.'), JSON.stringify(r)); };
   await open();
   check(`7.0.0 형식 23 저장(6.4.0으로 만든 판)을 불러오면 형식 25, 행사 기록 없음(${tag})`, (await UG(() => { const s = window.__car.game.state; return [s.saveVersion, s.unveil === undefined].join(); })) === '25,true');
   await UG(() => localStorage.setItem('car-company-reveal', '1'));
@@ -3849,7 +3857,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   check(`7.0.0 출시하면 공개 무대 화면(창 아님): 덮개를 씌운 차, 시간 멈춤, 행사비 지출(${tag})`, g7.screen === 'unveil' && g7.covered && g7.week === before.w && g7.show?.lv === 2 && g7.show?.venue === 'hall' && Math.abs(before.c - g7.cash - g7.show.cost) < 1 && (await up.locator('#sheet:not([hidden])').count()) === 0, JSON.stringify(g7.show));
   if (tag === 'land') {
     await up.waitForSelector('#panel .unv-card.ph-done', { timeout: 15000 });
-    await shot('lit', null, 300);
+    await shot('lit', null, 300); await unvFit();
     const ut = await up.locator('#panel .unv-card').innerText();
     check(`7.0.0 기다리면 덮개가 벗겨지고 조명, 이름·세대·표어·제원 4줄, [사진 모드로][닫기](${tag})`, !(await UG(() => window.__car.stage.covered)) && ut.includes('세대') && (await up.locator('#panel .unv-slogan').innerText()).length > 8 && (await up.locator('#panel .unv-spec li').count()) === 4 && ut.includes(`사전 계약 ${g7.show.pre.toLocaleString('ko-KR')}대`) && (await UG(() => window.__car.game.state.week)) === before.w && await fits('#panel .unv-btns button'), ut.replace(/\s+/g, ' ').slice(0, 160));
     await up.locator('#panel [data-act="unvPhoto"]').tap(); await up.waitForSelector('#photo .ph-bar');
@@ -3859,7 +3867,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
     const skipped = await UG(() => { const b = document.querySelector('#panel [data-act="unvSkip"]'); b?.click(); return !!b; }); // 장면 타이머와 겨루지 않게 바로 누른다
     await up.waitForSelector('#panel .unv-card.ph-done', { timeout: 3000 });
     check(`7.0.0 [건너뛰기]: 바로 덮개가 벗겨진 끝 장면(${tag})`, skipped && !(await UG(() => window.__car.stage.covered)) && (await up.locator('#panel .unv-spec li').count()) === 4);
-    await shot('lit', null, 300);
+    await shot('lit', null, 300); await unvFit();
     await up.locator('#panel [data-act="unvClose"]').tap(); await up.waitForSelector('#sheet .critic');
     check(`7.0.0 [닫기 · 평론 보기] → 그 차 차고와 평론 창(${tag})`, (await up.locator('#sheet .critic').count()) === 4 && (await UG(() => [window.__car.screen, window.__car.garageId].join())) === `garage,${g7.id}`);
     await up.locator('#sheet [data-act="closeReview"]').tap();
@@ -3890,6 +3898,11 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await up.locator('#sheet [data-act="closeSheet"]').first().tap();
   await toLaunch(); await up.locator('#panel .show-card [data-k="show"][data-v="1"]').tap(); await launchIt(); await up.waitForSelector('#sheet .critic', { timeout: 20000 });
   check(`7.0.0 장면 끔: 발표회를 열어도 공개 무대 없이 평론 창(${tag})`, (await UG(() => { const s = window.__car.game.state, g = s.nameplates.flatMap((n) => n.generations).sort((a, b) => b.id - a.id)[0]; return [window.__car.screen, g.show?.lv, g.show?.by].join(); })) === 'garage,1,user');
+  // 7.1.1 아주 빠름(배속 4): 장면을 켜 둬도 공개 무대를 띄우지 않는다(7.0.0 미확인 항목). 실제 플레이처럼 아주 빠름으로 가다 출시 대기에서 자동으로 멈춘(빠르기 0) 뒤 출시
+  await open(); await UG(() => { localStorage.setItem('car-company-reveal', '1'); window.__car.setSpeed(4); window.__car.setSpeed(0); });
+  await toLaunch(); await up.locator('#panel .show-card [data-k="show"][data-v="1"]').tap(); await launchIt(); await up.waitForSelector('#sheet .rvl, #sheet .critic', { timeout: 20000 });
+  check(`7.1.1 아주 빠름으로 가다 멈춘 뒤 발표회로 출시: 공개 무대 없이 평소 출시 장면·평론 창(${tag})`, (await UG(() => { const s = window.__car.game.state, g = s.nameplates.flatMap((n) => n.generations).sort((a, b) => b.id - a.id)[0]; return [window.__car.screen, g.show?.lv].join(); })) === 'garage,1' && (await up.locator('#panel .unv-card').count()) === 0);
+  await UG(() => window.__car.setSpeed(0));
   // 위임: 다시 연 판(장면 켬)에서 기획 임원에게 맡기면 고르는 칸 없이 출시 → 공개 무대 없이 평소 출시 장면·평론 창, 임원 보고
   await open(); await UG(() => localStorage.setItem('car-company-reveal', '1'));
   await UG(() => window.__car.goCo('exec')); await up.waitForSelector('.exec-card[data-role="product"] [data-act="execDeleg"][data-k="autoUnveil"]');

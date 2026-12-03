@@ -50,7 +50,7 @@ export function landCommand(s: CarState, cmd: { type: string; id?: string; regio
   const err = landOpenError(s, d.id); if (err) return fail(err);
   if (d.region && !landRegions(s).includes(cmd.region ?? '')) return fail('전시관을 지을 권역을 고르세요(판매 법인이 있는 해외 권역).');
   const room = s.cash - s.pendingDev - monthlyFixed(s) * L.reserveMonths;
-  if (room < d.cost / d.months) return fail(`첫 달 공사비 ${won(d.cost / d.months)}를 내면 운영비 ${L.reserveMonths}개월 치가 남지 않습니다.`);
+  if (room < d.cost / d.months) return fail(`첫 달 공사비 ${won(d.cost / d.months)}${josa(won(d.cost / d.months), '을/를')} 내면 운영비 ${L.reserveMonths}개월 치가 남지 않습니다.`);
   start(s, d, cmd.region, 'user');
   return { ok: true };
 }
@@ -103,7 +103,7 @@ function autoPlan(s: CarState, room: number): void {
   if (!d) return;
   const region = d.region ? landRegions(s).map((id) => s.world!.regions.find((r) => r.id === id)!).sort((a, b) => b.sold - a.sold || (a.id < b.id ? -1 : 1))[0].id : undefined;
   start(s, d, region, 'auto');
-  addReport(s, 'product', 'autoLandmark', `랜드마크 「${region ? `${regionName(region)} ` : ''}${d.name}」${josa(d.name, '을/를')} 착공했습니다. 건설비 ${won(d.cost)}를 ${d.months}개월에 나눠 냅니다. 건설비가 현금 여유의 ${Math.round(L.auto.share * 100)}% 안인 것 가운데 가장 싼 것을 골랐습니다.`, [`현금 ${won(s.cash)}`], { tab: 'company', sub: 'land' }, true);
+  addReport(s, 'product', 'autoLandmark', `랜드마크 「${region ? `${regionName(region)} ` : ''}${d.name}」${josa(d.name, '을/를')} 착공했습니다. 건설비 ${won(d.cost)}${josa(won(d.cost), '을/를')} ${d.months}개월에 나눠 냅니다. 건설비가 현금 여유의 ${Math.round(L.auto.share * 100)}% 안인 것 가운데 가장 싼 것을 골랐습니다.`, [`현금 ${won(s.cash)}`], { tab: 'company', sub: 'land' }, true);
 }
 
 // ---------- 화면용 ----------

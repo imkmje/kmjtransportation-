@@ -184,9 +184,10 @@ body #main.today:has(.today.narrow)>#panel{overflow-y:auto}
 
 /* ---- 좁은 화면(세로 태블릿·폰): 차 탭 목록은 위쪽 가로 줄 ---- */
 @media (max-width:899px){
-  body #top{gap:10px;padding:8px 14px}
+  body #top{gap:8px;padding:8px 14px}
   .top-cash b{font-size:20px}
-  body .speeds button{padding:0 10px}
+  .top-date{font-size:13px}
+  body .speeds button{padding:0 8px} /* 7.1.1 간격·글자를 줄여 20조대 현금·천억대 손익·정할 일이 함께여도 [메뉴]가 한 줄에(그래도 넘치면 둘째 줄) */
   body .sp-t{display:none}body .sp-i{display:inline}
   body #main{padding:12px 14px}
   body #main.flow{display:flex;flex-direction:column;padding:12px 14px}
@@ -452,5 +453,7 @@ body.photo #stage{position:fixed!important;inset:0!important;width:auto!importan
 .unv-card.ph-done .unv-spec li:nth-child(2){animation-delay:.08s}.unv-card.ph-done .unv-spec li:nth-child(3){animation-delay:.16s}.unv-card.ph-done .unv-spec li:nth-child(4){animation-delay:.24s}
 @keyframes unv-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.unv-card *{animation:none!important}}
+@media (min-width:900px){body #main.flow:has(.unv-card){grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.unv-card{flex:1;display:flex;flex-direction:column}.unv-spec{flex:1;align-content:center}.unv-btns{margin-top:14px}} /* 7.1.1 가로: 무대를 넓히고 카드를 무대 높이에 맞춘다(오른쪽 아래가 비던 것) */
+@media (max-width:899px){body #main.flow:has(.unv-card)>.stage{flex:1 1 auto;min-height:clamp(210px,34dvh,360px)}body #main.flow:has(.unv-card)>#panel{flex:none}} /* 7.1.1 세로: 카드 아래가 비지 않게 무대가 남는 높이를 쓴다 */
 .mus-unv{margin-top:10px;padding-top:10px;border-top:1px solid #e3e7ec}
 .stars{color:#0B1F3A;letter-spacing:.05em;font-weight:700}

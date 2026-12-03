@@ -174,7 +174,8 @@ export function mobPlan(s: CarState, ev: GameEvent[], m: number, spend: (c: numb
     if (!top) break;
     top[2].lv--;
   }
-  const halt = due() > allowed + 1e-6;
+  const buyCost = live.reduce((a, [d, r, x]) => { const p = plan(d, r, x, false); return a + p.buy * (p.cg ? priceOf(p.cg.g) : 0); }, 0);
+  const halt = due() > allowed + 1e-6 || s.cash - s.pendingDev - buyCost < 0; // 7.1.1 결산 뒤 현금이 마이너스인 달, 또는 차를 사면 마이너스가 되는 달은 새 차를 사지 않는다(이용료로 산 값을 메우는 계산이 마이너스 현금에서도 사게 두었다). 운영·이용료는 그대로
   const lowered = live.filter(([, , x], i) => x.lv < prev[i]), raised = live.filter(([, , x], i) => x.lv > prev[i] && x.cut !== undefined);
   for (const [, , x] of live) { if (x.lv < x.want) x.cut = m; else delete x.cut; }
   const nm = (d: MobDef, r: string) => `${mobRegionName(r)} ${d.name}`;
