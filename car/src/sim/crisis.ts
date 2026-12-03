@@ -94,6 +94,7 @@ export function crisisWeights(s: CarState): { k: string; name: string; w: number
       case 'crisisPress': w *= low * K.press.per + K.press.min; why = `평론 ${K.press.low} 미만 차 ${Math.round(low * 100)}%`; break;
       case 'crisisFx': w *= ex >= K.fx.minShare ? ex * K.fx.per : 0; why = `해외 매출 비중 ${Math.round(ex * 100)}%(${Math.round(K.fx.minShare * 100)}% 이상일 때)`; break;
     }
+    if ((t.id === 'crisisRecall' && !bad) || (t.id === 'crisisProbe' && !diesel) || (t.id === 'crisisPress' && !low)) why += ' · 없어도 기본 확률로 일어남'; // 6.3.1 '이유: 디젤차 0%'처럼 읽히던 것
     const p = t.prep as CrisisPrep;
     if (prepOn(s, p) && C.prep[p].weight) { w *= C.prep[p].weight!; why += ` · ${PREP_NAME[p]}로 ×${C.prep[p].weight}`; }
     return { k: t.id, name: nameOf(t.id), w, why };

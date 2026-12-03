@@ -155,7 +155,7 @@ const GOAL_LABEL: Record<string, string> = { rep: '평판', sold: '누적 판매
 export function goalVal(k: string, v: number): string {
   switch (k) {
     case 'rep': return String(Math.round(v));
-    case 'sold': return `${Math.round(v / 10000).toLocaleString('ko-KR')}만 대`;
+    case 'sold': return v < 10000 ? `${Math.round(v).toLocaleString('ko-KR')}대` : `${Math.round(v / 10000).toLocaleString('ko-KR')}만 대`; // 6.3.1 1만 대 아래는 '0만 대'로 보이던 것
     case 'net': case 'profit12': return Math.abs(v) < 1 ? '0원' : won(v);
     case 'motorWins': return `${Math.round(v)}회`;
     default: return String(v);

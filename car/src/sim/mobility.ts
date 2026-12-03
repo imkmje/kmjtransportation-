@@ -167,7 +167,7 @@ export function mobPlan(s: CarState, ev: GameEvent[], m: number, spend: (c: numb
     const fit = cg?.fit ?? 0, rev = x.val * d.rev * utilOf(fit), cost = x.val * d.op * opMultOf(fit) + upkeepOfUnit(d, r, x.lv);
     return { cg, buy, due: buy * (cg ? priceOf(cg.g) : 0) + cost - rev };
   };
-  const allowed = s.cash - monthlyFixed(s) * M.reserveMonths;
+  const allowed = s.cash - s.pendingDev - monthlyFixed(s) * M.reserveMonths; // 6.3.1 이번 달 쌓인 개발비(결산 때 나감)도 빼고 본다(미래 기술처럼 이번 달 개발비를 낸 뒤 기준. 빼지 않으면 월말 현금이 마이너스가 될 수 있었다)
   const due = (halt = false) => live.reduce((a, [d, r, x]) => a + plan(d, r, x, halt).due, 0);
   while (due() > allowed + 1e-6) {
     const top = live.filter(([, , x]) => x.lv > 0).sort((a, b) => plan(b[0], b[1], b[2], false).due - plan(a[0], a[1], a[2], false).due || (a[0].id + a[1] < b[0].id + b[1] ? -1 : 1))[0];
@@ -207,7 +207,7 @@ export function mobSettle(s: CarState, ev: GameEvent[], m: number, orders: MobOr
     x.n += buy; x.val += pay; x.units += buy; st.units += buy; out.units += buy;
     const util = utilOf(fit), rev = x.val * d.rev * util + sale, cost = x.val * d.op * opMultOf(fit) + upkeepOfUnit(d, r, x.lv) + pay;
     x.rev += rev; x.cost += cost; st.earned += rev; st.spent += cost; out.rev += rev; out.spend += cost;
-    x.last = { buy, util: cg ? util : 0, rev, cost, gen: cg?.g.id ?? null };
+    x.last = { buy, util, rev, cost, gen: cg?.g.id ?? null }; // 6.3.1 맞는 차가 없어도 있는 차는 이 이용률로 번다(화면이 0%로 보이던 것)
   }
   const rep = units(s).reduce((a, [d, r, x]) => a + d.rep * Math.min(1, x.n / d.fleet[SIZES - 1]) * (r === REGION ? 1 : 0.5), 0) + (st.rep ?? 0);
   delete st.rep;
@@ -247,7 +247,7 @@ export function mobInfo(s: CarState) {
     const rows = Object.entries(s.mob?.u[d.id] ?? {}).sort(([a], [b]) => regionOrder(a) - regionOrder(b)).map(([r, x]) => {
       const cg = unitGen(s, d, x), L = x.last;
       return {
-        region: r, regionName: mobRegionName(r), lv: x.lv, want: x.want, lowered: x.lv < x.want, quitting: x.want < 0, by: x.by, np: x.np,
+        region: r, regionName: mobRegionName(r), settled: !!L, lv: x.lv, want: x.want, lowered: x.lv < x.want, quitting: x.want < 0, by: x.by, np: x.np,
         car: cg ? { gen: cg.g.id, name: s.nameplates.find((n) => n.generations.includes(cg.g))!.name, fit: cg.fit, auto: cg.auto } : null,
         n: Math.round(x.n), target: targetOf(d, r, Math.max(0, x.lv)), util: L?.util ?? (cg ? utilOf(cg.fit) : 0),
         monthRev: L?.rev ?? 0, monthCost: L?.cost ?? 0, buy: L?.buy ?? 0, rev: x.rev, cost: x.cost, units: Math.round(x.units), since: x.since, upkeep: upkeepOfUnit(d, r, Math.max(0, x.lv)),
