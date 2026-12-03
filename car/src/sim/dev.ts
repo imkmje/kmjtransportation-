@@ -118,8 +118,8 @@ export function stepProject(state: CarState, p: Project, rng: Rng): WeekLog {
     const rand = () => rng.range(d.randMin, d.randMax);
     const per = p.kind === 'facelift' ? faceliftWeekByStaff(team, p, rand, state.week, boost) : designWeekByStaff(team, p, rand, state.week, boost);
     const week = zeroStats(), speed = 1 + devSpeed(state); // 연구: 개발 속도
-    const dz = 1 + traitAdd(state, 'design'); // 6.2.0 디자인 중심: 디자인 점수
-    per.forEach((w, i) => { for (const k of STATS) { w[k] *= speed * (k === 'D' ? dz : 1); week[k] += w[k]; } log.staff[i].stats = w; });
+    const dz = 1 + traitAdd(state, 'design'), qz = 1 + traitAdd(state, 'quality'); // 6.2.0 디자인 중심: 디자인 점수, 6.4.0 랜드마크(디자인 센터·주행 시험장)
+    per.forEach((w, i) => { for (const k of STATS) { w[k] *= speed * (k === 'D' ? dz : k === 'Q' ? qz : 1); week[k] += w[k]; } log.staff[i].stats = w; });
     let made = 0;
     for (const k of STATS) { p.points[k] += week[k]; made += week[k]; }
     if (boost) made = per.reduce((a, w, i) => a + STATS.reduce((b, k) => b + w[k], 0) / boost(team[i]), 0); // 전담팀원의 가산 점수에는 결함이 붙지 않는다

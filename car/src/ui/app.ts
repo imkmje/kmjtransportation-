@@ -39,7 +39,7 @@ type Draft = ProjectSpec & { equip?: EQ.Equip; equipMode?: 'rec' | 'prev' | 'cus
 /** 페이스리프트 기획 */
 interface LiftSet { genId: number; faceSeed: number; options: string[]; tier: number; team: number[]; equip?: EQ.Equip } // 1.1.0 equip: 장비 구성(options는 sim에 넘기는 파생값)
 type RecTab = 'cars' | 'hall' | 'awards' | 'combo' | 'news' | 'years' | 'stats' | 'past'; // awards: 3.5.0 시상식 // stats·past: 1.5.0 통계·지난 판의 차
-type CoTab = 'chron' | 'sum' | 'staff' | 'hq' | 'factory' | 'exec' | 'sub' | 'world' | 'mob'; // 6.3.0 'mob': 그룹 › 모빌리티 // 4.0.0 'world': 세계 시장 // 1.0.0 첫 화면 'sum'(요약 칸)
+type CoTab = 'chron' | 'sum' | 'staff' | 'hq' | 'factory' | 'exec' | 'sub' | 'world' | 'mob' | 'land'; // 6.4.0 'land': 그룹 › 랜드마크 // 6.3.0 'mob': 그룹 › 모빌리티 // 4.0.0 'world': 세계 시장 // 1.0.0 첫 화면 'sum'(요약 칸)
 type GSort = 'name' | 'launch' | 'price' | 'sold' | 'unit' | 'profit' | 'life' | 'review'; // 0.9.0 차고 요약 표 정렬
 type View = { ov: string; panel: string; look?: CarLook | null; office?: OfficeView; keys?: string }; // keys: 0.9.0 무대 아래 핵심 수치 띠
 interface LaunchSet { pid: number; price: number; marketing: number; color: string; wheels: 0 | 1 | 2 }
@@ -683,7 +683,7 @@ export function startApp(): void {
     const hqOf = (e: typeof L) => e.upkeepHq ?? Math.min(e.upkeep, Q.hqInfo(s).current.upkeep); // 0.5.1 전 장부는 지금 본사 유지비로 나눈다(재무 화면과 같게)
     // 지출 줄: [이름, 이번 달, 전월]. 임원·연구는 0.9.0부터 장부에 따로 있다(예전 달은 월급·일회성에 들어 있음)
     const costs = (e: typeof L): [string, number][] => [['차 원가', e.cogs], [e.execPay === undefined ? '직원·임원 월급' : '직원 월급', e.salaries - (e.execPay ?? 0)], ['임원 월급', e.execPay ?? 0], ['본사 유지비', hqOf(e)], [s.batteryPlant.level || s.batteryPlant.build ? '공장 유지비(배터리 공장 포함)' : '공장 유지비', e.upkeep - hqOf(e)],
-      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장 유지비', e.worldUpkeep ?? 0], ['해외 진출·판매 법인·현지 공장 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['미래 기술 과제(투자·연구소 유지비)', e.future ?? 0], ['특별한 차(착수비·맞춤 제작 부서·초고급차 생산 원가)', e.special ?? 0], ['위기 대비 유지비', e.crisis ?? 0], ['모빌리티 사업(차 구입·운영비·사업장 유지비)', e.mob ?? 0], ['모빌리티 진출비', e.mobInv ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0) - (e.mobInv ?? 0)]]; // 4.0.0 해외 항목
+      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장 유지비', e.worldUpkeep ?? 0], ['해외 진출·판매 법인·현지 공장 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['미래 기술 과제(투자·연구소 유지비)', e.future ?? 0], ['특별한 차(착수비·맞춤 제작 부서·초고급차 생산 원가)', e.special ?? 0], ['위기 대비 유지비', e.crisis ?? 0], ['모빌리티 사업(차 구입·운영비·사업장 유지비)', e.mob ?? 0], ['모빌리티 진출비', e.mobInv ?? 0], ['랜드마크(공사비·유지비)', e.land ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0) - (e.mobInv ?? 0)]]; // 4.0.0 해외 항목
     const cur = costs(L), prev = P ? costs(P) : null;
     const dd = (a: number, b: number | undefined, cost = false) => b === undefined ? '<td class="r d">—</td>' : Math.round(a - b) === 0 ? '<td class="r d">±0</td>' : `<td class="r d ${(a > b) !== cost ? 'pos' : 'neg'}">${money(a - b, true)}</td>`;
     const kp = (label: string, v: string, a: number, b: number | undefined, cls = '') => `<div class="kpi"><small>${label}</small><b class="${longCls(cls, v)}">${v}</b>${b === undefined ? '' : `<small class="${a >= b ? 'pos' : 'neg'}">전월 대비 ${label === '판매' ? `${a - b >= 0 ? '+' : '−'}${num(Math.abs(a - b))}대` : money(a - b, true)}</small>`}</div>`;
@@ -1130,7 +1130,7 @@ export function startApp(): void {
       case 'car': garageSum = false; devFrom = 'car'; go('garage'); return; // 차 탭은 고른 차의 무대부터(전 차종 표는 왼쪽 목록 맨 위)
       case 'research': go('research'); return;
       case 'people': if (coTab !== 'staff' && coTab !== 'exec') coTab = 'staff'; go('company'); return;
-      case 'group': if (!['sum', 'hq', 'factory', 'sub', 'mob', 'chron'].includes(coTab)) coTab = 'sum'; go('company'); return;
+      case 'group': if (!['sum', 'hq', 'factory', 'sub', 'mob', 'land', 'chron'].includes(coTab)) coTab = 'sum'; go('company'); return;
       case 'market': if (mkLast === 'world') { coTab = 'world'; go('company'); } else if (mkLast === 'awards') { recTab = 'awards'; go('records'); } else go(mkLast === 'motor' ? 'motor' : 'rivals'); return;
       case 'fin': go('fin'); return;
     }
@@ -1138,7 +1138,7 @@ export function startApp(): void {
   /** 탭 안에 화면이 여럿이면 위쪽 구역 전환 줄. [act, v, 이름] */
   const SECS: Partial<Record<Main, [string, string, string][]>> = {
     people: [['psec', 'staff', '직원'], ['psec', 'hire', '채용'], ['psec', 'elite', '직속 전담팀'], ['cotab', 'exec', '임원'], ['sec', 'office', '사무실']],
-    group: [['cotab', 'sum', '그룹 종합'], ['cotab', 'hq', '본사'], ['cotab', 'factory', '공장'], ['cotab', 'sub', '자회사'], ['cotab', 'mob', '모빌리티'], ['cotab', 'chron', '연대기']], // 6.0.0 연대기, 6.3.0 모빌리티
+    group: [['cotab', 'sum', '그룹 종합'], ['cotab', 'hq', '본사'], ['cotab', 'factory', '공장'], ['cotab', 'sub', '자회사'], ['cotab', 'mob', '모빌리티'], ['cotab', 'land', '랜드마크'], ['cotab', 'chron', '연대기']], // 6.0.0 연대기, 6.3.0 모빌리티, 6.4.0 랜드마크
     market: [['sec', 'rivals', '경쟁사'], ['cotab', 'world', '세계'], ['sec', 'motor', '모터스포츠'], ['rectab', 'awards', '시상식']], // 5.6.0 모터스포츠
     fin: [['sec', 'fin', '재무'], ['sec', 'records', '기록']],
   };
@@ -2632,7 +2632,7 @@ export function startApp(): void {
   }
 
   // ----- 회사(9장): 안쪽 탭 재무 / 직원 / 본사 / 공장 -----
-  const CO_TABS: [CoTab, string][] = [['sum', '요약'], ['staff', '직원'], ['exec', '임원'], ['hq', '본사'], ['factory', '공장'], ['sub', '자회사'], ['world', '세계'], ['mob', '모빌리티'], ['chron', '연대기']];
+  const CO_TABS: [CoTab, string][] = [['sum', '요약'], ['staff', '직원'], ['exec', '임원'], ['hq', '본사'], ['factory', '공장'], ['sub', '자회사'], ['world', '세계'], ['mob', '모빌리티'], ['land', '랜드마크'], ['chron', '연대기']];
   const ROLE_ORDER: Role[] = ['designer', 'engineer', 'tester', 'sales'];
   const condWord = (c: number) => (c < config.staff.condition.low ? '지침' : c < config.staff.condition.mid ? '보통' : '좋음');
   const growWord = (gap: number) => (gap >= 25 ? '성장 여지 큼' : gap >= 15 ? '성장 여지 보통' : '성장 여지 작음');
@@ -2657,7 +2657,7 @@ export function startApp(): void {
     return pcols(left, right || '<div class="card"><p class="hint">아직 기록이 없습니다.</p></div>');
   }
   function companyView(): string {
-    return (coTab === 'chron' ? chronTab() : coTab === 'sum' ? V.companySummary(game!.state) : coTab === 'exec' ? execTab() : coTab === 'hq' ? hqTab() : coTab === 'factory' ? factoryTab() : coTab === 'sub' ? subTab() : coTab === 'world' ? worldTab() : coTab === 'mob' ? mobTab() : staffTab());
+    return (coTab === 'chron' ? chronTab() : coTab === 'sum' ? V.companySummary(game!.state) : coTab === 'exec' ? execTab() : coTab === 'hq' ? hqTab() : coTab === 'factory' ? factoryTab() : coTab === 'sub' ? subTab() : coTab === 'world' ? worldTab() : coTab === 'mob' ? mobTab() : coTab === 'land' ? landTab() : staffTab());
   }
   // ----- 4.0.0 세계 시장 -----
   let worldSel = 'na';
@@ -3351,6 +3351,54 @@ export function startApp(): void {
     return `<div class="card gsec sub-cars"><h3>자회사 차 ${list.length}대 <small class="hint">누르면 무대에서 봅니다</small></h3>${list.map(({ x, m }) => `<button class="gsr" data-act="gsubOpen" data-id="${x.id}" data-k="${m.body}"><span class="g-th">${thumb(subLook(m), -0.65, 160, 100)}</span><span class="g-name"><b>${esc(m.name)}</b><small><i class="sub-own">내 자회사</i> ${esc(x.name)} · ${m.bodyName} · ${m.number}세대</small></span><span>평론 ${score(m.critic)}${m.awards.length ? '<small class="aw-s">수상</small>' : ''}</span><span>지난달 ${num(m.sold)}대</span><span aria-hidden="true">→</span></button>`).join('')}</div>`;
   }
 
+  // ----- 6.4.0 그룹 › 랜드마크: 건물 6곳(조건·건설비·기간·유지비·이득), 한 번에 한 곳 공사 -----
+  const landReg: Record<string, string> = {}; // 착공 전 고른 권역(해외 플래그십 전시관)
+  function landTab(): string {
+    const s = game!.state, I = Q.landInfo(s), seat = !!s.execs?.seats.product, b = I.rows.find((r) => r.status === 'building');
+    const del = seat ? `<div class="toggle deleg"><span>랜드마크 자동 건설${ib('term:랜드마크 위임')}<small>기획 임원이 해마다 1월에 현금 여유 안에서 싼 것부터 하나씩 짓습니다.</small></span><button class="btn" data-act="execDeleg" data-role="product" data-k="autoLandmark" data-v="${I.delegated ? '0' : '1'}" aria-pressed="${I.delegated}" aria-label="랜드마크 자동 건설 ${I.delegated ? '끄기' : '켜기'}">${I.delegated ? '켜짐' : '꺼짐'}</button></div>`
+      : `<p class="note">기획 임원을 두면 '랜드마크 자동 건설'을 위임할 수 있습니다(사람 › 임원)${ib('term:랜드마크 위임')}.</p>`;
+    const head = `<div class="card land-head"><p class="lbl">랜드마크${ib('term:랜드마크')}</p><h2>본사와 따로 짓는 상징 건물</h2>${landStrip(I)}
+      <div class="kpis">${kpi('완공', `${I.built}<span>/ ${I.rows.length}곳</span>`)}${kpi('공사 중', b ? `${esc(b.name)}` : '없음')}${kpi('월 유지비', money(I.upkeep))}${kpi('누적 공사비·유지비', money(I.spent))}</div>
+      <p class="note">한 번에 한 곳을 짓습니다. 건설비는 공사 기간에 나눠 월 결산에서 냅니다. 그달 공사비를 내면 운영비 ${I.reserveMonths}개월 치가 남지 않을 때는 공사를 한 달 쉽니다${ib('term:랜드마크 현금 보호')}. 완공한 건물은 계속 남고, 이득도 계속됩니다.</p>${del}</div>`;
+    return `<div class="cols land-wrap">${head}${I.rows.map((r) => landCard(r)).join('')}</div>`;
+  }
+  /** 랜드마크 작은 그림(로우폴리 한 덩이, 쿼터뷰). st: 완공 = 색, 공사 중 = 비계, 그 밖 = 흐린 윤곽 */
+  const LAND_COL: Record<string, string> = { track: '#7f9c8a', hall: '#d98f5f', tower: '#6f86a6', design: '#b98bb0', park: '#e0b84f', flagship: '#5aa0a8' };
+  const LAND_BOX: Record<string, [number, number, number][]> = { // 상자들(폭, 깊이, 높이), 차례로 쌓지 않고 옆으로 놓는다
+    track: [[3.2, 2.0, 0.25], [0.8, 0.8, 0.9]], hall: [[2.2, 1.6, 1.1], [1.0, 1.6, 0.6]], tower: [[1.1, 1.1, 3.2], [1.8, 1.4, 0.5]],
+    design: [[1.6, 1.6, 1.4], [1.2, 1.0, 0.8]], park: [[2.6, 2.0, 0.3], [0.6, 0.6, 1.6], [0.9, 0.9, 0.7]], flagship: [[1.8, 1.8, 1.8], [0.8, 0.8, 0.5]],
+  };
+  function landSvg(id: string, st: string, size = 64): string {
+    const U = 9, cx = 32, by = 46, col = st === 'done' ? LAND_COL[id] ?? '#8a96a3' : st === 'building' ? '#c9ced4' : '#e3e7ec', line = st === 'done' ? '#0B1F3A' : '#9aa5b1';
+    const shade = (hex: string, k: number) => { const n = parseInt(hex.slice(1), 16), c = (v: number) => Math.round(Math.min(255, Math.max(0, v * k))); return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`; };
+    let x0 = 0, out = '';
+    for (const [w, d, h] of LAND_BOX[id] ?? [[1.5, 1.5, 1.5]]) {
+      const ox = cx + (x0 - 1.2) * U * 0.87, oy = by + (x0 - 1.2) * U * 0.5, a = (u: number, v: number, z: number) => `${(ox + (u - v) * U * 0.87).toFixed(1)},${(oy + (u + v) * U * 0.5 - z * U).toFixed(1)}`;
+      out += `<polygon points="${a(0, d, 0)} ${a(w, d, 0)} ${a(w, d, h)} ${a(0, d, h)}" fill="${shade(col, 0.82)}" stroke="${line}" stroke-width=".6"/>`
+        + `<polygon points="${a(w, 0, 0)} ${a(w, d, 0)} ${a(w, d, h)} ${a(w, 0, h)}" fill="${shade(col, 0.68)}" stroke="${line}" stroke-width=".6"/>`
+        + `<polygon points="${a(0, 0, h)} ${a(w, 0, h)} ${a(w, d, h)} ${a(0, d, h)}" fill="${col}" stroke="${line}" stroke-width=".6"/>`;
+      if (st === 'building') out += `<path d="M${a(0, d, 0)} L${a(w, d, h)} M${a(w, d, 0)} L${a(0, d, h)}" stroke="#FFC94A" stroke-width="1.2"/>`;
+      x0 += Math.max(w, d) * 0.75;
+    }
+    return `<svg class="land-svg" viewBox="0 0 64 56" width="${size}" height="${Math.round(size * 56 / 64)}" aria-hidden="true">${out}</svg>`;
+  }
+  /** 머리 카드·본사 화면의 작은 줄: 6곳의 그림과 이름 */
+  const landStrip = (I: ReturnType<typeof Q.landInfo>) => `<div class="land-strip" role="list" aria-label="랜드마크 ${I.built}곳 완공">${I.rows.map((r) => `<div role="listitem" class="land-mini st-${r.status}">${landSvg(r.id, r.status, 52)}<small>${esc(r.name)}<br>${r.status === 'done' ? '완공' : r.status === 'building' ? '공사 중' : r.status === 'open' ? '지을 수 있음' : '잠김'}</small></div>`).join('')}</div>`;
+  function landCard(r: ReturnType<typeof Q.landInfo>['rows'][number]): string {
+    const I = Q.landInfo(game!.state), cond = `본사 ${r.open.hq}등급 · ${r.open.year}년부터${r.open.rep ? ` · 평판 ${r.open.rep}` : ''}`;
+    const st = r.status === 'done' ? `완공 · ${Q.monthLabel(r.done!)}${r.by === 'auto' ? ' · 위임' : ''}` : r.status === 'building' ? `공사 중 · ${r.left}개월 남음${r.by === 'auto' ? ' · 위임' : ''}` : r.status === 'open' ? '지을 수 있음' : '잠김';
+    const gains = `<table class="tbl land-gain"><tr><th>지속 이득</th><th class="r">${r.status === 'done' ? '받는 중' : '완공하면'}</th></tr>${r.gains.map((g) => `<tr><td>${esc(g.label)}</td><td class="r"><b class="${r.status === 'done' ? 'pos' : ''}">${esc(g.text)}</b></td></tr>`).join('')}</table>`;
+    const nums = `<div class="kpis">${kpi('건설비', money(r.cost))}${kpi('공사 기간', `${r.months}<span>개월</span>`)}${kpi('월 공사비', money(r.monthPay))}${kpi('월 유지비', money(r.upkeep))}</div>`;
+    let act = '';
+    if (r.status === 'building') act = `<div class="build"><p class="lbl">공사 진척 · 낸 공사비 ${money(r.paid)}</p><div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((1 - r.left! / r.months) * 100)}" aria-label="${esc(r.name)} 공사 진척"><u style="width:${((1 - r.left! / r.months) * 100).toFixed(1)}%"></u></div>${r.hold ? '<p class="hint neg">현금 보호로 이달 공사를 쉬고 있습니다. 현금이 회복되면 다시 짓습니다.</p>' : ''}</div>`;
+    else if (r.status === 'open') {
+      const pick = r.needRegion ? (landReg[r.id] ?? I.regions[0]?.id ?? '') : '';
+      const seg = r.needRegion ? `<p class="lbl">전시관을 지을 권역</p><div class="seg ms-steps mob-seg" role="group" aria-label="전시관 권역">${I.regions.map((x) => `<button data-act="landReg" data-k="${r.id}" data-v="${x.id}" aria-pressed="${pick === x.id}">${esc(x.name)}</button>`).join('')}</div>` : '';
+      act = `${seg}<button class="go" data-act="landBuild" data-k="${r.id}" data-v="${pick}">${esc(r.name)} 착공 · ${money(r.cost)}</button><p class="hint">건설비는 ${r.months}개월에 나눠 냅니다.</p>`;
+    } else if (r.status === 'locked') act = `<p class="hint">${esc(r.why ?? '')}</p>`;
+    return `<div class="card land-card st-${r.status}" data-land="${r.id}"><div class="land-top">${landSvg(r.id, r.status)}<div><p class="lbl">${esc(r.name)}${r.regionName ? ` · ${esc(r.regionName)}` : ''} · ${st}</p><h2>${esc(r.desc)}</h2><p class="hint">조건: ${cond}</p></div></div>${nums}${gains}${act}</div>`;
+  }
+
   // ----- 6.3.0 그룹 › 모빌리티: 사업 4갈래(권역·규모·투입 차), 본업에 준 이득 -----
   const mobPick: Record<string, number> = {}; // 진출 전 고른 규모(사업:권역)
   const mobSeg = (act: string, k: string, items: { v: string; label: string; sub?: string; on: boolean; dis?: string | null }[], aria: string) =>
@@ -3390,9 +3438,9 @@ export function startApp(): void {
     const steps = `<ol class="lv5">${config.hq.levels.map((l, i) => `<li class="${i + 1 < c.level ? 'done' : i + 1 === c.level ? 'on' : ''}"><b>${i + 1}</b><small>${esc(l.name)}</small></li>`).join('')}</ol>`;
     const cur = `<div class="card hq-cur"><p class="lbl">지금 본사 · ${c.level}등급</p><h2>${esc(c.name)}</h2>${steps}
       <div class="kpis">${kpi('정원', `${h.staffCount}/${c.staffCap}<span>명</span>`)}${kpi('동시에 개발할 수 있는 차', `${c.teams}<span>대</span>`)}${kpi('월 유지비', money((c.upkeep)))}</div>
-      <p class="note">본사가 클수록 직원을 더 뽑고, 여러 차를 함께 개발하고, 차에 옵션을 더 넣을 수 있습니다. 개발 탭의 사무실도 넓어집니다.</p></div>`;
+      <p class="note">본사가 클수록 직원을 더 뽑고, 여러 차를 함께 개발하고, 차에 옵션을 더 넣을 수 있습니다. 개발 탭의 사무실도 넓어집니다.</p>${config.landmark.on ? `<p class="lbl" style="margin-top:12px">랜드마크${ib('term:랜드마크')}</p>${landStrip(Q.landInfo(s))}<button class="btn" data-act="cotab" data-v="land">랜드마크 화면으로</button>` : ''}</div>`;
     const next = n ? `<div class="card hq-next"><p class="lbl">다음 등급 · ${n.level}등급</p><h2>${esc(n.name)}</h2>
-      <table class="tbl" style="margin-top:8px"><tr><th>무엇이 늘어나나</th><th class="r">지금</th><th class="r">키우면</th></tr>${cmpRow('정원', `${c.staffCap}명`, `${n.staffCap}명`)}${cmpRow('동시에 개발할 수 있는 차', `${c.teams}대`, `${n.teams}대`)}${config.elite.seats[n.level - 1] ? cmpRow('직속 전담팀 자리', config.elite.seats[c.level - 1] ? `${config.elite.seats[c.level - 1]}명` : '없음', `${config.elite.seats[n.level - 1]}명`) : ''}${cmpRow('월 유지비', money((c.upkeep)), money((n.upkeep)), true)}</table>
+      <table class="tbl" style="margin-top:8px"><tr><th>무엇이 늘어나나</th><th class="r">지금</th><th class="r">키우면</th></tr>${cmpRow('정원', `${c.staffCap}명`, `${n.staffCap}명`)}${cmpRow('동시에 개발할 수 있는 차', `${c.teams}대`, `${n.teams}대`)}${config.research.slots[n.level - 1] !== config.research.slots[c.level - 1] ? cmpRow('동시에 할 수 있는 연구', `${config.research.slots[c.level - 1]}개`, `${config.research.slots[n.level - 1]}개`) : ''}${config.elite.seats[n.level - 1] ? cmpRow('직속 전담팀 자리', config.elite.seats[c.level - 1] ? `${config.elite.seats[c.level - 1]}명` : '없음', `${config.elite.seats[n.level - 1]}명`) : ''}${cmpRow('월 유지비', money((c.upkeep)), money((n.upkeep)), true)}</table>
       <div class="kpis" style="margin-top:10px">${kpi('승급 비용', money(n.cost))}${kpi('필요한 평판', n.rep ? `${n.rep}<span>이상 (지금 ${Math.floor(s.reputation)})</span>` : '없음')}</div>
       ${h.canUpgrade ? '' : `<div class="badbox" style="margin-top:10px">${esc(h.reason ?? '')}</div>`}
       <button class="go" data-act="upgradeHQ" ${h.canUpgrade ? '' : 'disabled'}>본사 키우기 · ${money(n.cost)}</button></div>`
@@ -4228,6 +4276,8 @@ export function startApp(): void {
         return;
       }
       case 'mobAck': if (game && run(game.command({ type: 'ackMob' }))) render(); return;
+      case 'landReg': landReg[el.dataset.k!] = v; render(); return; // 6.4.0 랜드마크
+      case 'landBuild': { if (!game) return; const id = el.dataset.k!, nm = Q.landInfo(game.state).rows.find((x) => x.id === id)?.name ?? ''; if (run(game.command({ type: 'landBuild', id, ...(v ? { region: v } : {}) }))) { toast(`「${nm}」 공사를 시작했습니다. 건설비는 다음 월 결산부터 나눠 냅니다.`); render(); } return; }
       case 'rivalClose': rivalSel = null; lastPanel = ''; render(); return;
       case 'techClose': techSel = null; lastPanel = ''; render(); return;
       case 'priRes': if (game && run(game.command({ type: 'prioritizeResearch', techId: v }))) { toast(`이 연구가 주간 연구 점수의 ${Math.round(config.research.priorityShare * 100)}%를 받습니다. 나머지는 다른 연구가 나눠 받습니다.`); render(); } return;

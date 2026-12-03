@@ -103,6 +103,8 @@ export const config = {
       // 3.0.0(사용자 지시: 차 6대에 직원 20명 상한은 모자라다). 유지비는 등급마다 약 2.5배(기존 3배·2.7배 추세)
       { name: '그룹 본사', cost: 80000000, rep: 120, staff: 30, teams: 4, options: 4, upkeep: 100000 },
       { name: '글로벌 캠퍼스', cost: 150000000, rep: 150, staff: 40, teams: 6, options: 4, upkeep: 250000 }, // 3.1.0 조건 3조·평판 170 → 1.5조·평판 150(60년 봇 6판: 모범 6/6, 신중 3/6 도달. 3조는 모범 1/6)
+      // 6.4.0 후반의 큰 지출처(게임을 편하게 하는 쪽이라 승급비를 크게). 정원·개발팀이 늘고, 8등급만 연구 칸 +1(research.slots)·직속 전담팀 자리 +2(elite.seats). 유지비는 7등급의 2.5배
+      { name: '세계 본부', cost: 600000000, rep: 300, staff: 50, teams: 7, options: 4, upkeep: 625000 },
     ],
   },
   staff: { // 9.1 직원
@@ -171,6 +173,7 @@ export const config = {
     expandRatio: 1.3, expandMonths: 3, boundShare: 0.97, expandFill: 0.75, fillFrom: 5, expandLoan: 0.7, // expandLoan(1.0.0): 증설비가 모자라면 대출 한도의 70%까지 빌린다
     // fillFrom(1.0.0): 이 등급부터 expandFill 조건(전에는 마지막 등급만). expandFill(0.4.2): 마지막 등급은 지난달 주문이 그 한도의 75% 이상일 때만 증설 // 공장 증설: 지난 3개월 모두 한도의 97% 이상 팔았고 지난달 주문이 한도의 1.3배 이상
     hqCashMult: 6, // 본사 승급: 현금이 승급비 × 6 + 여유분 이상일 때
+    hq8CashMult: 3, // 6.4.0 8등급 승급(hq8 봇만): 현금이 승급비 × 3 + 여유분 이상일 때(× 6이면 60년 안에 거의 닿지 않는다)
     tier2Cash: 500000, tier3Cash: 5000000, // 채용 공고 등급: 현금 50억 이상 2등급, 500억 이상 3등급
     salesShare: 0.2, // 정원 중 영업 직원 비율
     leadMonths: 12, // 후속 차 개발을 시작하는 시점(교체 몇 개월 전). 0.4.2: 개발이 약 1년이 되어 5 → 12
@@ -189,7 +192,7 @@ export const config = {
     pointsDiv: 10, // 교육·휴식 중이 아닌 엔지니어 1명이 매주 능력 / 10 점(개발에 배치되어 있으면 그 30%)
     projectShare: 0.3, // 0.5.0: 개발 중인 엔지니어도 연구 점수의 30%를 낸다(창업 직후 전원 개발이라 연구가 0이었다)
     labMult: 1.5, labHq: 4, // 전담 연구원(본사 4등급부터): 산출 × 1.5
-    slots: [3, 4, 5, 6, 6, 6, 6], // 본사 등급별 동시 연구 수. 0.4.2: 1/1/1/2/2 → 3/4/5/6/6(사용자 피드백: 연구 두 개는 박하다). 주간 점수는 시작 순으로 채우므로 칸이 늘어도 전체 속도는 같다
+    slots: [3, 4, 5, 6, 6, 6, 6, 7], // 본사 등급별 동시 연구 수. 0.4.2: 1/1/1/2/2 → 3/4/5/6/6(사용자 피드백: 연구 두 개는 박하다). 주간 점수는 시작 순으로 채우므로 칸이 늘어도 전체 속도는 같다
     earlyRate: 0.25, earlyMax: 4, // 등장 연도보다 먼저: 비용 × (1 + 0.25 × 앞당긴 햇수), 최대 4년
     lateYears: 8, lateMult: 0.5, // 등장 연도 + 8년이 지나면 비용 × 0.5
     repeatGrowth: 1.5, // 반복 기술(차세대)은 할 때마다 비용 × 1.5
@@ -249,6 +252,9 @@ export const config = {
       entry: { label: '해외 진출비', unit: 'cut' }, aw: { label: '해외 인지도 오르는 속도', unit: 'pct' },
       hire: { label: '채용 후보 능력·성장 한계', unit: 'n' }, train: { label: '교육 한 번의 능력 상승', unit: 'n' },
       fresh: { label: '출시 첫 1년 판매', unit: 'pct' }, abroad: { label: '해외 판매', unit: 'pct' },
+      // 6.4.0 랜드마크만 쓰는 칸(성향에는 없다)
+      quality: { label: '개발 중 품질 점수', unit: 'pct' }, dexp: { label: '출시 때 디자이너 능력 상승', unit: 'n' },
+      visit: { label: '국내 판매(전시장 방문)', unit: 'pct' }, awDom: { label: '국내 인지도 목표', unit: 'pp' }, family: { label: '가족·청년 차 국내 판매', unit: 'pct' },
     },
     list: {
       tech: { name: '기술 중심', desc: '연구와 미래 기술에 강한 회사입니다.', add: { research: 0.15, future: 0.15, cost: 0.01 },
@@ -315,7 +321,7 @@ export const config = {
     hard: { name: '어려움', desc: '자금이 빠듯하고 경쟁이 강하며, 구제 금융이 없습니다.', cash: 220000, loanBase: 200000, bankruptcyMonths: 6, rivalMult: 1.05, upkeepMult: 1.1, prototypeMult: 1, recallMult: 1, manyDefects: 15, bailouts: 0, repLossMult: 1, bigUpkeepMult: 1.1 },
   },
   exec: { // 0.7.0 임원(9.7). 금액 만원
-    seats: [1, 2, 4, 5, 6, 6, 6], // 본사 등급별 임원 자리 수
+    seats: [1, 2, 4, 5, 6, 6, 6, 6], // 본사 등급별 임원 자리 수
     allowance: 300, // 직원을 임원으로 임명하면 월급에 더하는 수당(월)
     allocMin: 0.5, // 5.6.1 생산 배분 자동 조정: 주문이 한도를 넘어도 대당 이익이 남는 차는 주문 비례 몫의 이만큼을 먼저 받는다(한 차만 0대가 되지 않게). 나머지는 대당 이익이 큰 차부터
     seatAllowance: [0, 0, 5000, 7000, 9000, 10000], // 0.8.0: 임원이 n명일 때 임원마다 더 붙는 수당(월). 2명까지(본사 1~2등급)는 0, 3명부터 누진. 임원이 정원 밖이 되어 균형을 여기와 replace(기준·폭·간격)로 맞춘다
@@ -345,7 +351,7 @@ export const config = {
   // splitWaitMonths개월 넘게 기다린 차종은 나눈 팀(또는 쉬는 직원 전원)으로라도 시작하되, 예상 평론이 전작보다 splitWaitDrop 넘게 떨어지면 기다린다(1.6.1 급락 방지)
   // 4.1.0 직속 전담팀(설계서 9.10, 계산은 sim/elite.ts). 본사 hq등급부터, 자리는 본사 등급별(정원과 따로), 개발팀 수와 별개인 한 팀. 위임·자동 처리는 쓰지 않는다
   elite: {
-    hq: 3, seats: [0, 0, 4, 5, 7, 8, 10],
+    hq: 3, seats: [0, 0, 4, 5, 7, 8, 10, 12],
     payMult: 2.5, // 월급 = 일반 월급 공식 × 2.5(옮겨 온 직원도 같다)
     // 전용 후보: refreshMonths개월마다 count명(직무는 디자이너·엔지니어·테스터 차례), 능력 abilityMin~abilityMax + 평판 효과/repDiv(최대 maxAbility), 성장 한계 = 능력 + potMin~potMax(최대 100). 시드 해시(게임 난수를 쓰지 않는다)
     cand: { count: 4, refreshMonths: 6, abilityMin: 76, abilityMax: 90, repDiv: 40, maxAbility: 96, potMin: 4, potMax: 12 },
@@ -417,7 +423,7 @@ export const config = {
   },
   // 3.0.0 자회사(sim/subs.ts, 설계서 9.9). 금액 만원, 기간 개월. 자회사 모델은 경쟁 모델(rivals)과 같은 구조(세대·주기·기본 A)로 그 차급 수요를 나눠 갖는다
   subs: {
-    hqMin: 4, maxByHq: [0, 0, 0, 1, 3, 4, 4], // 세울 수 있는 본사 등급, 본사 등급별 자회사 수 상한
+    hqMin: 4, maxByHq: [0, 0, 0, 1, 3, 4, 4, 4], // 세울 수 있는 본사 등급, 본사 등급별 자회사 수 상한
     kinds: {
       // cost: 설립비, rep: 필요 평판, bodies·segments: 맡을 수 있는 차급·고객층(segment: 기본 고객층),
       // price·unitCost·vol: 시장 기준가·대당 원가·판매 대수 배수, a: 모델 세기(기본 A) 가산, rep0: 설립 때 브랜드 평판 = 본사 평판 × rep0
@@ -776,6 +782,30 @@ export const config = {
         fitText: '해치백·중형 세단·SUV·미니밴 가운데 자율주행 3·4단계 장비를 넣은 차(전기차·4단계면 더 좋음)',
         rebuy: 0.002, rep: 0.08, enterRep: 5, gain: { demand: 0.06, fleet: 0.1 } },
     ],
+  },
+  // 6.4.0 랜드마크(sim/landmark.ts, 설계서 9.17). 금액 만원. 본사와 따로 짓는 상징 건물. 한 번에 한 곳 공사, 건설비는 공사 months개월에 나눠 월 결산에서 낸다.
+  // 이번 달 낼 공사비가 (결산 뒤 현금 − 운영비 reserveMonths개월 치)를 넘으면 그달 공사를 쉰다(진척 없음, 벌칙 없음). 완공하면 평판 rep 한 번, 해마다 repYear(달로 나눠), 월 유지비 upkeep.
+  // add: 다른 계산이 traitAdd로 읽는 칸(성향과 같은 칸에 더한다. 단위는 trait.keys). 실패·무작위·철거 없음, 한 번 지으면 계속.
+  // flagship은 지을 때 판매 법인이 있는 해외 권역 하나를 고른다: 그 권역 인지도 목표 + region.aw, 권역 평판 해마다 + region.rep
+  // 위임(기획 임원 '랜드마크 자동 건설'): 해마다 1월, 공사 중인 곳이 없으면 열린 것 가운데 싼 것부터 건설비가 (현금 − 쌓인 개발비 − 운영비 reserveMonths개월 치) × auto.share 안이면 착공
+  landmark: {
+    on: true,
+    reserveMonths: 6,
+    auto: { share: 0.1 },
+    list: [
+      { id: 'track', name: '주행 시험장', desc: '험로·고속 주회로·충돌 시험동을 갖춘 시험장', open: { hq: 4, year: 1985, rep: 0 }, cost: 15000000, months: 18, upkeep: 20000, rep: 4, repYear: 0.5,
+        add: { defects: 0.08, quality: 0.04 } as Record<string, number> },
+      { id: 'hall', name: '브랜드 체험관', desc: '시승 코스와 전시장을 갖춘 도심 체험관', open: { hq: 5, year: 1990, rep: 0 }, cost: 20000000, months: 18, upkeep: 30000, rep: 6, repYear: 1,
+        add: { visit: 0.03, awDom: 0.04 } as Record<string, number> },
+      { id: 'tower', name: '본사 사옥 타워', desc: '도심에 세우는 그룹의 얼굴', open: { hq: 6, year: 1995, rep: 150 }, cost: 50000000, months: 36, upkeep: 50000, rep: 10, repYear: 2,
+        add: { hire: 3 } as Record<string, number> },
+      { id: 'design', name: '디자인 센터', desc: '스튜디오·점토 모형실·색채 연구실을 모은 건물', open: { hq: 6, year: 1998, rep: 0 }, cost: 30000000, months: 24, upkeep: 40000, rep: 5, repYear: 0.5,
+        add: { design: 0.06, dexp: 1 } as Record<string, number> },
+      { id: 'park', name: '자동차 테마파크', desc: '주행 체험·어린이 교통 학교·전시관을 갖춘 가족 공원', open: { hq: 7, year: 2005, rep: 250 }, cost: 80000000, months: 30, upkeep: 80000, rep: 8, repYear: 1.5,
+        add: { family: 0.05 } as Record<string, number> },
+      { id: 'flagship', name: '해외 플래그십 전시관', desc: '해외 대도시 한복판의 대표 전시관', open: { hq: 7, year: 2010, rep: 300 }, cost: 40000000, months: 24, upkeep: 40000, rep: 6, repYear: 1,
+        add: {} as Record<string, number>, region: { aw: 0.06, rep: 3 } },
+    ] as { id: string; name: string; desc: string; open: { hq: number; year: number; rep: number }; cost: number; months: number; upkeep: number; rep: number; repYear: number; add: Record<string, number>; region?: { aw: number; rep: number } }[],
   },
   // 6.0.0 차 박물관·회사 연대기(설계서 9.13). 기록을 읽기만 한다(균형 변화 없음)
   crisis: { // 6.1.0 위기 사건·경쟁사 사건(설계서 9.14). '벌칙 없음' 원칙의 예외(사용자 승인): 잠깐 판매·현금이 줄지만 파산까지는 가지 않게. 무작위는 시드 해시

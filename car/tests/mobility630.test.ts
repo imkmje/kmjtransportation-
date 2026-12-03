@@ -180,15 +180,15 @@ describe('6.3.0 쓰지 않은 판', () => {
 
 describe('6.3.0 저장 형식 22', () => {
   it('형식 21 픽스처(6.2.0 코드): 모빌리티 없음으로 열리고 진출·저장 왕복 뒤 같은 결과', () => {
-    const r = raw(); expect(r.saveVersion).toBe(21); expect(SAVE_VERSION).toBe(22);
-    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(22); expect(g.state.mob).toBeUndefined();
+    const r = raw(); expect(r.saveVersion).toBe(21); expect(SAVE_VERSION).toBe(23);
+    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(23); expect(g.state.mob).toBeUndefined();
     ok(g.command({ type: 'mobSet', biz: 'lease', region: 'domestic', size: 1 })); months(g, 2);
     const back = Game.fromJSON(g.toJSON()); months(g, 6); months(back, 6);
     expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(g.toJSON()));
   });
   it('형식 8~21이 모두 열리고 1년 이어진다', () => {
     for (let v = 8; v <= 21; v++) {
-      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(22);
+      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(23);
       months(g, 12); expect(g.state.status).toBe('playing');
     }
   });

@@ -279,6 +279,7 @@ const LV: Record<Level, LevelStyle> = {
   5: { base: '#e2dfd8', office: '#c4bba9', wallL: '#ecebe7', wallR: '#e0ddd6', seam: 'stone', light: 'pendant' },
   6: { base: '#e2dfd8', office: '#bcc3c9', wallL: '#ecebe7', wallR: '#e0ddd6', seam: 'stone', light: 'pendant' },
   7: { base: '#e5e2dc', office: '#c2b8a6', wallL: '#efeeea', wallR: '#e3e0da', seam: 'stone', light: 'pendant' },
+  8: { base: '#e8e6e1', office: '#b9c2c0', wallL: '#f1f0ec', wallR: '#e5e3dd', seam: 'stone', light: 'pendant' }, // 6.4.0 세계 본부: 밝은 돌 바닥, 청회색 사무 구역
 };
 /** 시대별 책상 집기 */
 type Kit = 'drafting' | 'terminal' | 'crt' | 'lcd' | 'slim';
