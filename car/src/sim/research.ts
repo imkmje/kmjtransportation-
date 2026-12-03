@@ -6,6 +6,7 @@ import { josa } from './josa';
 import { monthOf, yearOf } from './time';
 import { motorResearchMult } from './motor';
 import { futurePtCut } from './future';
+import { mobResearchMult } from './mobility';
 import { REGION, eraTimeline } from './events';
 import type { Battery, BodyDef, CarState, GameEvent, OptionDef, PowertrainDef, Staff, TechDef, TechEffect, TechField } from './types';
 import { traitAdd } from './trait';
@@ -193,6 +194,7 @@ export function researchWeek(s: CarState, ev: GameEvent[]): void {
   if (!(cur && req.has(cur) && s.research.active.some((a) => a.techId === cur))) { const r = s.research.active.find((a) => req.has(a.techId)); if (r) { s.research.priority = r.techId; s.research.active = [r, ...s.research.active.filter((a) => a !== r)]; } }
   const got = researchShares(s, weeklyResearchPoints(s));
   if (s.motor?.boosts.length) s.research.active.forEach((a, i) => { got[i] *= motorResearchMult(s, a.techId, monthOf(s.week)); }); // 5.6.0 모터스포츠 우승: 관련 분야 연구 속도
+  if (s.mob) s.research.active.forEach((a, i) => { got[i] *= mobResearchMult(s, techById(a.techId).field); }); // 6.3.0 호출 서비스의 주행 자료
   s.research.active.forEach((a, i) => { a.points += got[i]; });
   const done = s.research.active.filter((a) => a.points >= a.need - 1e-9);
   if (!done.length) return;

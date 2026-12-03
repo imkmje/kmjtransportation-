@@ -70,7 +70,7 @@ describe('6.0.0 회사 연대기', () => {
   it('형식 8~17 저장이 모두 열리고 박물관·연대기가 만들어진 뒤 이어 돌아간다(상태는 그대로)', () => {
     for (let v = 8; v <= 17; v++) {
       const g = load(v), before = JSON.stringify(g.state);
-      expect(g.state.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(21);
+      expect(g.state.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(22);
       expect(museumItems(g.state).length).toBeGreaterThan(0); expect(chronicle(g.state).length).toBeGreaterThan(0);
       chronicleYears(g.state); museumRecords(g.state);
       expect(JSON.stringify(g.state)).toBe(before); // 읽기만 한다
