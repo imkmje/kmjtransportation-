@@ -23,9 +23,9 @@ const unflat575 = () => Object.assign(L.ladder, ladder0);
 
 describe('5.7.0 저장 형식 15', () => {
   it('형식 14 픽스처(5.6.1로 만든 2005년 판): 15로 올라오고 고급 브랜드는 고급 격·모두 위임, 인수 브랜드(포티, 고급 성격 아님)는 운영 상태가 없다', () => {
-    expect(raw('save-v14.json').saveVersion).toBe(14); expect(SAVE_VERSION).toBe(24);
+    expect(raw('save-v14.json').saveVersion).toBe(14); expect(SAVE_VERSION).toBe(25);
     const g = load(), s = g.state, p = prem(g);
-    expect(s.saveVersion).toBe(24);
+    expect(s.saveVersion).toBe(25);
     expect(p.lux).toMatchObject({ tier: L.start.tier, pts: L.start.pts, cap: null, flag: null, ident: null, price: null, disc: null, backlog: 0, her: 0 });
     expect(s.subs!.find((x) => x.kind === 'acquired')!.lux).toBeUndefined();
     expect(p.models.every((md) => md.plat === undefined)).toBe(true);
@@ -34,7 +34,7 @@ describe('5.7.0 저장 형식 15', () => {
   });
   it('형식 8~13 픽스처도 모두 열리고 이어서 돌아간다(고급 브랜드가 있으면 운영 상태가 생긴다)', () => {
     for (const v of [8, 9, 10, 11, 12, 13]) {
-      const g = load(`save-v${v}.json`); expect(g.state.saveVersion).toBe(24);
+      const g = load(`save-v${v}.json`); expect(g.state.saveVersion).toBe(25);
       const p = g.state.subs?.find((x) => x.kind === 'premium');
       if (p) expect(p.lux?.tier).toBe(1);
       month(g, 2); expect(g.state.status).toBe('playing');

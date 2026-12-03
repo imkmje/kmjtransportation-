@@ -9,12 +9,15 @@ import { autoChoice } from './rivalry';
 import { tradeAuto } from './world';
 import { limitedAuto } from './motor';
 import { crisisAuto } from './crisis';
+import { nemAuto, nemChoiceError } from './nemesis';
 import type { AutoAnswer, CarState, PendingChoice } from './types';
 
 /** 자동 승인할 수 있는 결정 종류(무작위 사건 + 경쟁 2부 결정 창), 자료 순서 */
-export const AUTO_KINDS = RANDOM_EVENTS.map((d) => ({ id: d.id, name: d.name, rule: d.needs === 'rivalry' || d.needs === 'world' || d.needs === 'motorsport' || d.needs === 'crisis' ? 'exec' as const : 'default' as const, defaultLabel: d.choices[d.defaultChoice].label,
+export const AUTO_KINDS = RANDOM_EVENTS.map((d) => ({ id: d.id, name: d.name, nem: d.needs === 'nemesis', rule: d.needs === 'rivalry' || d.needs === 'world' || d.needs === 'motorsport' || d.needs === 'crisis' || d.needs === 'nemesis' ? 'exec' as const : 'default' as const, defaultLabel: d.choices[d.defaultChoice].label,
   defaultChoice: d.defaultChoice, choices: d.choices.map((c) => ({ label: c.label, result: c.result })) }));
 type AutoKind = typeof AUTO_KINDS[number];
+/** 7.1.0 이 판에서 보이는 종류(숙적 구도를 끈 판에는 숙적 결정이 없다) */
+export const autoKinds = (s: Pick<CarState, 'nemesis'>): AutoKind[] => AUTO_KINDS.filter((k) => !k.nem || !!s.nemesis);
 /** 3.7.1 답을 정하지 않은 종류의 답: 규칙 종류는 규칙대로, 나머지는 기본 선택(3.7.0과 같다) */
 export const autoInitial = (k: AutoKind): AutoAnswer => k.rule === 'exec' ? 'rule' : k.defaultChoice;
 export const autoAnswerOk = (k: AutoKind, a: unknown): a is AutoAnswer => a === 'rule' ? k.rule === 'exec' : Number.isInteger(a) && (a as number) >= 0 && (a as number) < k.choices.length;
@@ -29,12 +32,13 @@ export const autoGuardOn = (s: CarState): boolean => s.autoDecide?.guard !== fal
 export function autoPick(s: CarState, pc: PendingChoice): { choice: number; why: string | null } {
   const ans = autoAnswer(s, pc.eventId);
   if (ans !== 'rule') return { choice: ans, why: null };
-  const a = pc.tr ? tradeAuto(s, pc) : pc.ms ? limitedAuto(s, pc) : pc.cr ? crisisAuto(s, pc) : autoChoice(s, pc); // 6.1.0 위기: 재무 임원 위임과 같은 규칙 // 5.5.0 무역 협정: 아끼는 관세가 로비 비용보다 크면 로비. 5.6.0 한정판: 다 팔아 남으면 낸다
+  const a = pc.tr ? tradeAuto(s, pc) : pc.ms ? limitedAuto(s, pc) : pc.cr ? crisisAuto(s, pc) : pc.nm ? nemAuto(s, pc) : autoChoice(s, pc); // 6.1.0 위기: 재무 임원 위임과 같은 규칙 // 5.5.0 무역 협정: 아끼는 관세가 로비 비용보다 크면 로비. 5.6.0 한정판: 다 팔아 남으면 낸다
   return a ? { choice: a.choice, why: a.why } : { choice: RANDOM_EVENTS.find((d) => d.id === pc.eventId)!.defaultChoice, why: null };
 }
 /** 3.7.1 그 선택지를 지금 할 수 없으면 이유(효과가 걸 대상이 없음), 아니면 null */
 export function autoBlocked(s: CarState, pc: PendingChoice, choice: number): string | null {
   const def = RANDOM_EVENTS.find((d) => d.id === pc.eventId)!, x = pc.rv;
+  if (pc.nm) { const e = nemChoiceError(s, pc, choice); if (e) return e.split('.')[0]; } // 7.1.0 정원·현금
   const car = pc.genId !== null && s.nameplates.some((n) => n.generations.some((g) => g.id === pc.genId && g.status !== 'discontinued')); // applyChoice·choiceMoney와 같은 대상
   for (const e of def.choices[choice].effects) {
     if (e.type === 'hire' && staffCount(s) >= staffCap(s)) return '직원 정원이 다 찼습니다';

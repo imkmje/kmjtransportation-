@@ -70,10 +70,10 @@ export type ChoiceEffect =
   | { type: 'tradeLobby' } // 5.5.0 무역 협정 로비: 비용(PendingChoice.tr.cost)을 내고 협정을 앞당긴다
   | { type: 'motorLimited' } // 5.6.0 우승 기념 한정판: 비용(PendingChoice.ms.cost)을 내고 한정판을 낸다
   | { type: 'specialOrder' } // 5.9.0 맞춤 제작 특별 주문을 받는다(PendingChoice.so, 돈은 그달 결산에 들어온다)
-  | { type: 'crisis' }; // 6.1.0 위기 사건 대응(PendingChoice.cr: 선택지별 비용·결과, 효과는 crisis.ts) // 5.9.0 맞춤 제작 특별 주문을 받는다(PendingChoice.so, 돈은 그달 결산에 들어온다)
+  | { type: 'crisis' } | { type: 'nemesis' }; // 7.1.0 숙적 영입 경쟁·인수 다툼(PendingChoice.nm, 효과는 nemesis.ts). 6.1.0 위기 사건 대응(PendingChoice.cr: 선택지별 비용·결과, 효과는 crisis.ts) // 5.9.0 맞춤 제작 특별 주문을 받는다(PendingChoice.so, 돈은 그달 결산에 들어온다)
 export interface RandomEventDef {
   id: string; name: string; text: string; // text의 {car}는 대상 차 이름
-  needs: 'none' | 'carOnSale' | 'defectCar' | 'staffRoom' | 'rivalCell' | 'rivalry' | 'world' | 'motorsport' | 'special' | 'crisis'; // crisis(6.1.0): 위기 사건이 직접 띄우는 결정(추첨에서 빠진다) // special(5.9.0): 맞춤 제작 부서가 직접 띄우는 결정(추첨에서 빠진다) // motorsport(5.6.0): 우승이 직접 띄우는 결정(추첨에서 빠진다) // world(5.5.0): 무역 사건이 직접 띄우는 결정(추첨에서 빠진다) // rivalry(3.5.0): 경쟁 2부가 직접 띄우는 결정 창(무작위 사건 추첨에서 빠진다)
+  needs: 'none' | 'carOnSale' | 'defectCar' | 'staffRoom' | 'rivalCell' | 'rivalry' | 'world' | 'motorsport' | 'special' | 'crisis' | 'nemesis'; // nemesis(7.1.0): 숙적 구도가 직접 띄우는 결정(추첨에서 빠진다). crisis(6.1.0): 위기 사건이 직접 띄우는 결정(추첨에서 빠진다) // special(5.9.0): 맞춤 제작 부서가 직접 띄우는 결정(추첨에서 빠진다) // motorsport(5.6.0): 우승이 직접 띄우는 결정(추첨에서 빠진다) // world(5.5.0): 무역 사건이 직접 띄우는 결정(추첨에서 빠진다) // rivalry(3.5.0): 경쟁 2부가 직접 띄우는 결정 창(무작위 사건 추첨에서 빠진다)
   choices: { label: string; result: string; effects: ChoiceEffect[] }[];
   defaultChoice: number;
   onFire?: { type: 'rivalHit'; add: number; months: number } | { type: 'fxRoll'; good: number; bad: number; goodShare: number }; // 사건이 뜰 때 바로 생기는 일
@@ -259,7 +259,7 @@ export interface ResearchState {
   priority?: string; // 0.5.1 우선 연구(맨 앞, 주간 점수의 50%). 없으면 고르게 나눈다
 }
 /** 무작위 사건의 답을 기다리는 선택(4주 뒤 기본 선택) */
-export interface PendingChoice { id: number; eventId: string; text: string; week: number; deadline: number; genId: number | null; fx: number | null; rv?: RivalChoice; tr?: TradeChoice; ms?: MotorChoice; so?: SpecialOrderChoice; cr?: CrisisChoice } // cr(6.1.0): 위기 사건 대응 // rv(3.5.0): 경쟁 2부 결정 창의 대상, tr(5.5.0): 무역 협정, ms(5.6.0): 우승 기념 한정판
+export interface PendingChoice { id: number; eventId: string; text: string; week: number; deadline: number; genId: number | null; fx: number | null; rv?: RivalChoice; tr?: TradeChoice; ms?: MotorChoice; so?: SpecialOrderChoice; cr?: CrisisChoice; nm?: NemChoice } // nm(7.1.0): 숙적과의 인재 영입 경쟁·인수 다툼 // cr(6.1.0): 위기 사건 대응 // rv(3.5.0): 경쟁 2부 결정 창의 대상, tr(5.5.0): 무역 협정, ms(5.6.0): 우승 기념 한정판
 /** 5.6.0 우승 기념 한정판 결정: 급, 바탕 세대, 이름, 대수·값·대당 원가, 비용(결정 때), 선택지별 결과 문장 */
 export interface MotorChoice { series: string; gen: number; name: string; units: number; price: number; unit: number; cost: number; rep: number; results: string[] }
 /** 5.5.0 무역 협정 결정: 권역, 로비 비용, 앞당기면 아끼는 관세 어림, 선택지별 결과 문장 */
@@ -455,7 +455,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 24;
+  saveVersion: 25;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -495,6 +495,7 @@ export interface CarState {
   future?: FutureState; // 5.8.0 미래 기술 대형 과제(형식 17). 없으면 아직 쓰지 않음(결과가 5.7.5와 같다)
   trait?: { id: Exclude<TraitId, 'none'>; since: number; got: string[] }; // 6.2.0 회사 성향(형식 21). since: 적용 시작 주, got: 이룬 성향 이정표. 없으면 성향 없음
   traitPick?: { notice?: true }; // 6.2.0 옛 판(형식 20 이하): 성향을 한 번 고를 수 있음(notice: 오늘 탭 안내 한 줄)
+  nemesis?: NemesisState; // 7.1.0 숙적 구도(형식 25). 없으면 끔(결과가 7.0.0과 같다). 새 게임 화면의 기본은 켬, 옛 저장은 켬으로 연다
   unveil?: UnveilState; // 7.0.0 신차 공개 행사(형식 24). 없으면 아직 연 적 없음(결과가 6.4.0과 같다)
   land?: LandState; // 6.4.0 랜드마크(형식 23). 없으면 아직 짓지 않음(결과가 6.3.1과 같다)
   mob?: MobState; // 6.3.0 모빌리티 신사업(형식 22). 없으면 아직 쓰지 않음(결과가 6.2.0과 같다)
@@ -519,6 +520,7 @@ export type Command =
   | { type: 'startDerivative'; generationId: number; variant: string; name?: string; segment?: string; battery?: Battery; team?: number[] } // 1.3.0 파생 모델(판매 중인 세대 바탕). 같은 종류의 파생 차종이 있으면 그 다음 세대가 된다
   | { type: 'renameNameplate'; nameplateId: number; name: string; withDerivatives?: boolean } // 1.5.0 출시한 차종 이름 바꾸기. withDerivatives: 「바탕이름 접미사」 꼴인 파생 차종 이름도 함께
   | { type: 'setGenAuto'; nameplateId: number; on: boolean; launch?: boolean } // 1.3.0 세대교체 위임(기획 임원). launch 생략 = 출시도 자동
+  | { type: 'setNemesis'; rivalId: string } // 7.1.0 숙적 직접 지목·바꾸기(config.nemesis.pickYears년에 한 번)
   | { type: 'launch'; projectId: number; price: number; marketing: number; color: string; wheels: 0 | 1 | 2; show?: UnveilPick } // show(7.0.0): 공개 행사. 빼면 조용히 출시(기획 임원 위임이면 임원이 정한다)
   | { type: 'discontinue'; generationId: number }
   | { type: 'setPrice'; generationId: number; price: number } // 다음 월말 정산부터 반영
@@ -693,3 +695,24 @@ export interface RivalEvt { id: number; k: string; ids: string[]; from: number; 
 /** mode: 끔·보통·잦음, prep: 켠 대비 수단, cur: 진행 중인 위기, last: 마지막 위기가 끝난 달, rv: 진행 중인 경쟁사 사건, rvLast: 마지막 경쟁사 사건 달, n: 지금까지 위기 수,
  *  notice: 옛 저장(형식 19 이하)을 처음 열어 안내 한 줄을 보여 줄 차례 */
 export interface CrisisState { mode: CrisisMode; prep?: CrisisPrep[]; cur?: CrisisNow; last?: number; rv?: RivalEvt[]; rvLast?: number; n?: number; notice?: true }
+
+// ---------- 7.1.0 숙적 구도(설계서 9.19) ----------
+/** 갈래별 [승, 패, 무]: art 비교 기사, year 연간 판매 대결, talent 인재 영입 경쟁, bid 인수 다툼(건너뛴 경쟁은 세지 않는다) */
+export type NemRec = Record<'art' | 'year' | 'talent' | 'bid', [number, number, number]>;
+/** 비교 기사: m 달, gen 내 세대 ID, car·rcar 차 이름(세대 포함), rival 숙적 ID, out 매체, rows 항목(k 능력치 키, a 내 점수, b 숙적 점수, w 1 이김·−1 짐·0 비김), win 종합, text 기사 글 */
+export interface NemArticle { m: number; gen: number; car: string; rival: string; rcar: string; out: string; rows: { k: string; a: number; b: number; w: -1 | 0 | 1 }[]; win: -1 | 0 | 1; text: string }
+/** 연간 판매 대결: y 해, id 숙적, me 내 국내 판매, them 숙적 국내 판매 어림, win, rep·aw 받은 가산(지면 0), streak 그때 연승 */
+export interface NemYear { y: number; id: string; me: number; them: number; win: -1 | 0 | 1; rep: number; aw: number; streak: number }
+/** 지난 숙적: from~to 달, rec 그동안의 전적, why 끝난 이유 */
+export interface NemPast { id: string; name: string; from: number; to: number; rec: NemRec; why: string }
+/** 숙적 상태. id 지금 숙적(없으면 아직 없음), since 시작 달, by 정한 쪽, pick 마지막 직접 지목 달, lead 연말 자동 기준 1위와 연속 햇수, again 이 달 결산에 자동 기준을 다시 본다(경쟁사 사건과 겹쳐 미룸),
+ *  streak 연간 대결 연승, cur 올해 판매 대결 누적(n 달 수), bonus 연간 대결 승리 가산(until 달 전까지), boost 비교 기사 승리 수요 가산, grow 경쟁사별 경쟁력 가산(영입·인수, 상한 growMax),
+ *  taken 숙적이 인수한 회사(by 숙적 ID), arts 최근 비교 기사, done 비교 기사가 난 내 세대 ID, yrs 연간 대결, past 지난 숙적, lastT·lastB 마지막 영입 경쟁·인수 다툼 달, log 연대기 기록 */
+export interface NemesisState {
+  id?: string; since?: number; by?: 'auto' | 'user'; pick?: number; lead?: { id: string; n: number }; again?: number;
+  rec: NemRec; streak: number; cur?: { y: number; id: string; me: number; them: number; n: number }; bonus?: { aw: number; until: number };
+  boost: { body: string; until: number; v: number }[]; grow: Record<string, number>; taken: { id: string; by: string; m: number }[];
+  arts: NemArticle[]; done: number[]; yrs: NemYear[]; past: NemPast[]; lastT: number; lastB: number; log: { m: number; k: string; text: string }[];
+}
+/** 숙적과 겨루는 결정: k talent 인재 영입 경쟁(name·role·ability·potential 후보, pay 단계별 월급 가산) · bid 인수 다툼(target 매물 회사). rival 숙적, costs 단계별 계약금·입찰가(이길 때만 낸다), p 단계별 이길 확률, results 선택지 글(건너뛰기 포함) */
+export interface NemChoice { k: 'talent' | 'bid'; rival: string; target?: string; name?: string; role?: Role; ability?: number; potential?: number; pay?: number[]; costs: number[]; p: number[]; results: string[] }

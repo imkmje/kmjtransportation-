@@ -13,7 +13,7 @@ import type { GameEvent, PendingChoice } from '../src/sim/types';
 import { ok } from './util';
 
 vi.setConfig({ testTimeout: 300_000 });
-const WPY = 48, ALL = RANDOM_EVENTS.map((d) => d.id);
+const WPY = 48, ALL = RANDOM_EVENTS.filter((d) => d.needs !== 'nemesis').map((d) => d.id); // 7.1.0 숙적 결정은 숙적 구도를 켠 판에만
 const load = () => Game.fromJSON(JSON.parse(readFileSync('car/tests/fixtures/save-v9.json', 'utf8'))); // 1998년, 본사 5등급, 현금 약 3.9조
 const defOf = (id: string) => RANDOM_EVENTS.find((d) => d.id === id)!;
 /** 자동 승인 기록 한 줄에서 고른 선택지 이름 */
@@ -27,8 +27,8 @@ function until(g: Game, test: (p: PendingChoice) => boolean, years = 12): Pendin
 
 describe('결정 자동 승인', () => {
   it('종류 목록은 무작위 사건 8종 + 경쟁 2부 2종(임원 규칙)이고, 기본은 모두 끔(상태에 칸이 없다)', () => {
-    expect(AUTO_KINDS.map((k) => k.id)).toEqual(ALL);
-    expect(AUTO_KINDS.filter((k) => k.rule === 'exec').map((k) => k.id)).toEqual(['priceWar', 'poach', 'tradeDeal', 'motorLimited', 'crisisRecall', 'crisisSupply', 'crisisPlant', 'crisisProbe', 'crisisPress', 'crisisFx']); // 5.5.0 무역 협정, 5.6.0 우승 기념 한정판, 6.1.0 위기 6종(재무 임원 규칙)
+    expect(AUTO_KINDS.map((k) => k.id)).toEqual([...ALL, 'nemTalent', 'nemBid']);
+    expect(AUTO_KINDS.filter((k) => k.rule === 'exec').map((k) => k.id)).toEqual(['priceWar', 'poach', 'tradeDeal', 'motorLimited', 'crisisRecall', 'crisisSupply', 'crisisPlant', 'crisisProbe', 'crisisPress', 'crisisFx', 'nemTalent', 'nemBid']); // 5.5.0 무역 협정, 5.6.0 우승 기념 한정판, 6.1.0 위기 6종(재무 임원 규칙)
     const g = Game.create({ seed: 1 });
     expect(g.state.autoDecide).toBeUndefined();
     expect(g.command({ type: 'setAutoDecide', kind: 'nope', on: true }).ok).toBe(false);
@@ -51,7 +51,7 @@ describe('결정 자동 승인', () => {
         expect(e.text).toMatch(/^자동 승인: .+ → .+ 선택 — /);
         const d = RANDOM_EVENTS.find((x) => e.text.startsWith(`자동 승인: ${x.name} → `))!;
         expect(d).toBeDefined();
-        if (d.needs !== 'rivalry' && d.needs !== 'crisis') expect(picked(e.text)).toBe(d.choices[d.defaultChoice].label);
+        if (d.needs !== 'rivalry' && d.needs !== 'crisis' && d.needs !== 'nemesis') expect(picked(e.text)).toBe(d.choices[d.defaultChoice].label);
         seen.set(d.id, (seen.get(d.id) ?? 0) + 1);
       }
     }
@@ -62,7 +62,7 @@ describe('결정 자동 승인', () => {
 
   it('끈 종류는 지금처럼 대기하고(결정 대기 이벤트도 나온다), 켠 종류만 바로 처리된다', () => {
     const g = load(), s = g.state, OFF = ['motorshow', 'fx', 'materials', 'celebrity', 'poach'];
-    for (const k of ALL.filter((x) => !OFF.includes(x))) ok(g.command({ type: 'setAutoDecide', kind: k, on: true }));
+    for (const k of [...ALL, 'nemTalent', 'nemBid'].filter((x) => !OFF.includes(x))) ok(g.command({ type: 'setAutoDecide', kind: k, on: true }));
     ok(g.command({ type: 'setAutoDecideGuard', on: false }));
     let waited = 0;
     for (let i = 0; i < 10 * WPY; i++) {
@@ -129,14 +129,14 @@ describe('결정 자동 승인', () => {
   });
 
   it('저장 왕복: 켠 종류·안전선이 저장되고 이어서 돌린 결과가 같다. 형식은 10 그대로, 예전 저장은 모두 끔', () => {
-    expect(SAVE_VERSION).toBe(24);
+    expect(SAVE_VERSION).toBe(25);
     const old = load(); expect(old.state.autoDecide).toBeUndefined();
     const g = load();
     ok(g.command({ type: 'setAutoDecide', kind: 'all', on: true })); ok(g.command({ type: 'setAutoDecide', kind: 'motorshow', on: false })); ok(g.command({ type: 'setAutoDecideGuard', on: false }));
     for (let i = 0; i < WPY; i++) g.tick();
     const a = JSON.stringify(g.toJSON()), b = Game.fromJSON(JSON.parse(a));
     expect(JSON.stringify(b.toJSON())).toBe(a);
-    expect(b.state.autoDecide).toEqual({ on: ALL.filter((k) => k !== 'motorshow'), guard: false });
+    expect(b.state.autoDecide).toEqual({ on: [...ALL, 'nemTalent', 'nemBid'].filter((k) => k !== 'motorshow'), guard: false }); // 7.1.0 옛 저장은 숙적 구도를 켠 채로 연다
     for (let i = 0; i < 2 * WPY; i++) { g.tick(); b.tick(); }
     expect(JSON.stringify(b.toJSON())).toBe(JSON.stringify(g.toJSON()));
   });

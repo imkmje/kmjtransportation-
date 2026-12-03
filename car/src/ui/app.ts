@@ -93,6 +93,7 @@ const EV = config.events.charging.powertrain;
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string): T => document.querySelector<T>(s)!;
 /** 용어 설명 버튼(ⓘ). 타일 같은 버튼 안에도 넣을 수 있게 span으로 만든다 */
+const NEM_KEY: Record<string, string> = { D: '디자인', Q: '품질', P: '성능', E: '연비', V: '가격 대비' }; // 7.1.0 비교 기사 항목
 const ib = (key: string, label = key.slice(key.indexOf(':') + 1)) => `<span class="ib" role="button" tabindex="0" data-info="${esc(key)}" aria-label="${esc(label)} 설명"></span>`;
 
 
@@ -141,7 +142,7 @@ export function startApp(): void {
   let recTab: RecTab = 'cars'; // 기록 탭 안쪽 탭
   let statsRange: Q.StatsRange = 'all', pastSort: 'recent' | 'sold' = 'recent'; // 1.5.0 통계 기간, 지난 이름 정렬
   let nsStep: 'co' | 'scen' | 'trait' | 'more' = 'co', nsScen: ScenarioId = 'free', nsTrait: TraitId = 'none', nsSeed = ''; // 6.2.0 새 게임 화면 단계·시나리오·성향
-  let nsYear: number = config.time.startYear, nsCond: StartCondition = 'normal', nsChal = new Set<Challenge>(), nsCrisis: 'off' | 'normal' | 'often' = 'normal'; // 6.1.0 위기 사건(기본 보통) // 1.5.0 새 게임 화면의 시작 연도·조건·도전 과제
+  let nsYear: number = config.time.startYear, nsCond: StartCondition = 'normal', nsChal = new Set<Challenge>(), nsCrisis: 'off' | 'normal' | 'often' = 'normal', nsNem = true; // 6.1.0 위기 사건(기본 보통) // 1.5.0 새 게임 화면의 시작 연도·조건·도전 과제
   let devSel: number | null = null; // 개발 탭에서 고른 프로젝트(동시 개발)
   let officeSent = -Infinity; // 마지막으로 점수·결함 연출을 보낸 시각
   let office: Office | null = null, officeOn = false, officeLast: OfficeView | null = null, officeScores = 0; // officeLast·officeScores: 점검용
@@ -701,7 +702,7 @@ export function startApp(): void {
       <div class="yr-cols"><section><p class="lbl">차종별 판매와 이익</p>${cars}${r.best ? `<p class="hint">가장 잘 팔린 차: <b>${esc(r.best.name)}</b> ${num(r.best.sold)}대</p>` : ''}
         <p class="lbl">직원</p><p class="hint">직원 ${r.staff}명${r.execs.length ? ` · 임원 ${r.execs.map(esc).join(', ')}` : ' · 임원 없음'}</p>
         <p class="lbl">올해 출시</p>${li(r.launches, '없음')}<p class="lbl">올해 단종</p>${li(r.discontinued, '없음')}<p class="lbl">올해 끝낸 연구</p>${li(r.research, '없음')}${yearFuture(y)}${yearSpecial(y)}</section>
-      <section>${yearWorld(y)}<p class="lbl">평판 변화와 이유</p>${rep}<p class="lbl">주요 사건</p>${li(r.events.map(newsLine), '없음')}${r.next.length ? `<p class="lbl">내년에 볼 것</p>${li(r.next, '')}` : ''}</section></div>
+      <section>${yearWorld(y)}<p class="lbl">평판 변화와 이유</p>${rep}${r.nemesis ? `<p class="lbl">숙적 판매 대결${ib('term:판매 대결')}</p><p class="hint yr-nem">${esc(r.nemesis)}</p>` : ''}<p class="lbl">주요 사건</p>${li(r.events.map(newsLine), '없음')}${r.next.length ? `<p class="lbl">내년에 볼 것</p>${li(r.next, '')}` : ''}</section></div>
       <div class="row end" style="margin-top:12px"><button class="btn ink" data-act="closeSheet">닫기</button></div></div>`;
     openSheet(true); renderTop();
   }
@@ -1261,10 +1262,10 @@ export function startApp(): void {
   const tdHead = (tag: string, h: string, p: string) => `<div class="td-dh"><span class="td-tag">${esc(tag)}</span><h1>${esc(h)}</h1>${p ? `<p>${esc(p)}</p>` : ''}</div>`;
   const autoChk = new Set<number>(); // 오늘 탭 결정의 '자동 승인' 체크(패널을 다시 그려도 남게)
   function choiceBlock(c: ReturnType<typeof Q.pendingChoices>[number]): string {
-    const def = c.choices[c.defaultChoice]?.label ?? '';
+    const def = c.choices[c.defaultChoice]?.label ?? '', npc = game!.state.events.pending.find((p) => p.id === c.id), nerr = (i: number) => (npc?.nm ? Q.nemChoiceError(game!.state, npc, i) : null); // 7.1.0 정원·현금이 안 되면 그 단계는 막고 이유를 보인다
     return `<div class="choice-sheet td-choice" data-id="${c.id}">${tdHead(`결정 · ${c.weeksLeft}주 남음`, c.name, c.text)}
-      <div class="evchoices">${c.choices.map((x, i) => `<button class="evc" data-act="resolveEv" data-id="${c.id}" data-v="${i}"><b>${esc(x.label)}${i === c.defaultChoice ? ' <small>(고르지 않으면 이것)</small>' : ''}</b><small>${esc(x.result)}</small>${x.costText ? `<span class="ev-cost ${x.cost > 0 ? 'neg' : 'pos'}">${esc(x.costText)}</span>` : ''}</button>`).join('')}</div>
-      <p class="hint">${c.weeksLeft}주 안에 고르지 않으면 「${esc(def)}」${josa(def, '으로/로')} 정해집니다.</p>${c.eventId.startsWith('crisis') ? `<p class="note">효과는 적힌 기간이 지나면 원래대로 돌아옵니다. 일어날 조건과 확률·대비 수단 ${ib('term:위기 사건')} · 재무 임원에게 '위기 자동 대응'을 위임할 수 있습니다 ${ib('term:위기 자동 대응')}</p>` : ''}
+      <div class="evchoices">${c.choices.map((x, i) => `<button class="evc" data-act="resolveEv" data-id="${c.id}" data-v="${i}"${nerr(i) ? ' disabled' : ''}>${nerr(i) ? `<span class="ev-cost neg">${esc(nerr(i)!)}</span>` : ''}<b>${esc(x.label)}${i === c.defaultChoice ? ' <small>(고르지 않으면 이것)</small>' : ''}</b><small>${esc(x.result)}</small>${x.costText ? `<span class="ev-cost ${x.cost > 0 ? 'neg' : 'pos'}">${esc(x.costText)}</span>` : ''}</button>`).join('')}</div>
+      <p class="hint">${c.weeksLeft}주 안에 고르지 않으면 「${esc(def)}」${josa(def, '으로/로')} 정해집니다.</p>${npc?.nm ? `<p class="note">이기면 얻고, 지거나 건너뛰어도 내 현금·직원·판매·평판은 줄지 않습니다. 돈은 이겼을 때만 냅니다. 결과는 고르는 순간 정해집니다 ${ib(npc.nm.k === 'talent' ? 'term:인재 영입 경쟁' : 'term:인수 다툼')} · 기획 임원에게 '숙적 영입·입찰 자동 결정'을 위임할 수 있습니다 ${ib('term:숙적 영입·입찰 자동 결정')}</p>` : ''}${c.eventId.startsWith('crisis') ? `<p class="note">효과는 적힌 기간이 지나면 원래대로 돌아옵니다. 일어날 조건과 확률·대비 수단 ${ib('term:위기 사건')} · 재무 임원에게 '위기 자동 대응'을 위임할 수 있습니다 ${ib('term:위기 자동 대응')}</p>` : ''}
       ${Q.autoOn(game!.state, c.eventId) ? `<p class="hint auto-held">${esc(heldWhy(c.id))}</p>` : `<label class="chk auto-chk"><input type="checkbox" data-ad="${esc(c.eventId)}"${autoChk.has(c.id) ? ' checked' : ''}> 이 종류(${esc(c.name)})는 앞으로 지금 고르는 답으로 자동 승인 ${ib('term:결정 자동 승인')}</label>`}
       <div class="row td-btns"><button class="btn" data-act="later">나중에</button></div></div>`;
   }
@@ -1619,9 +1620,32 @@ export function startApp(): void {
       <div class="row end" style="margin-top:12px"><button class="btn" data-act="rivalClose">닫기</button></div></div>`;
     openSheet(); renderTop();
   }
+  /** 7.1.0 시장 › 경쟁사 맨 위 '숙적' 칸: 숙적 요약·전적·올해 판매 대결·진행 중인 다툼·최근 비교 기사·지난 숙적 */
+  function nemCard(): string {
+    const s = game!.state, N = Q.nemesisInfo(s);
+    if (!N) return '';
+    const pc = (v: number) => `${Math.round(v * 100)}%`, ym = (m: number) => `${config.time.startYear + Math.floor(m / config.time.monthsPerYear)}년 ${(m % config.time.monthsPerYear) + 1}월`;
+    const rec = (r: [number, number, number]) => `${r[0]}승 ${r[1]}패${r[2] ? ` ${r[2]}무` : ''}`;
+    if (!N.id) return `<div class="card nem-card"><h3>숙적 ${ib('term:숙적 구도')}</h3><p class="hint">아직 숙적이 없습니다. 창립 1년이 지난 연말에 국내에서 판매가 가장 가깝게 붙은 회사가 숙적이 됩니다. 경쟁사를 눌러 직접 지목할 수도 있습니다.</p>${N.close.length ? `<p class="lbl" style="margin-top:10px">지금 가장 가깝게 붙은 회사</p><ul class="rv-ev">${N.close.map((x) => `<li><b>${esc(x.name)}</b><small>겹치는 국내 판매 월 약 ${num(x.v)}대 · ${esc(x.bodies.join('·'))}</small></li>`).join('')}</ul>` : '<p class="hint" style="margin-top:6px">국내에서 차를 팔기 시작하면 맞붙는 회사가 보입니다.</p>'}${N.past.length ? nemPast(N, rec) : ''}</div>`;
+    const R = N.rec, rows: [string, string, [number, number, number]][] = [['비교 기사', 'term:비교 기사', R.art], ['판매 대결', 'term:판매 대결', R.year], ['인재 영입 경쟁', 'term:인재 영입 경쟁', R.talent], ['인수 다툼', 'term:인수 다툼', R.bid]];
+    const cur = N.cur ? `<p class="nem-cur">올해 판매 대결 ${N.cur.n}개월: 나 <b>${num(N.cur.me)}대</b> · ${esc(N.name!)} 약 <b>${num(Math.round(N.cur.them / 100) * 100)}대</b>${N.cur.me > N.cur.them ? ' · 앞섬' : N.cur.me < N.cur.them ? ' · 뒤짐' : ''}</p>` : '<p class="nem-cur">올해 판매 대결은 내년 1월부터 셉니다.</p>';
+    const bonus = N.bonus ? `<p class="hint">판매 대결 승리 효과: 국내 광고 효과 +${(N.bonus.aw * 100).toFixed(1).replace(/\.0$/, '')}%p · ${ym(N.bonus.until)} 전까지</p>` : '';
+    const pend = N.pending.length ? `<ul class="rv-ev nem-pend">${N.pending.map((p) => `<li><b>${p.kind === 'talent' ? '인재 영입 경쟁' : '인수 다툼'} · 결정 대기 ${p.weeksLeft}주 남음</b><small>${esc(p.text)} 오늘 탭에서 고릅니다.${N.delegated ? ' 기획 임원에게 위임되어 있습니다.' : ''}</small></li>`).join('')}</ul>` : '';
+    const a = N.arts[0], art = a ? `<p class="lbl" style="margin-top:12px">최근 비교 기사 · ${ym(a.m)} · ${esc(a.out)}</p><div class="tblwrap"><table class="tbl nem-art"><tr><th>항목</th><th class="r">「${esc(a.car)}」</th><th class="r">「${esc(a.rcar)}」</th></tr>${a.rows.map((x) => `<tr><td>${esc(NEM_KEY[x.k] ?? x.k)}</td><td class="r${x.w > 0 ? ' nem-w' : ''}">${x.a.toFixed(1)}</td><td class="r${x.w < 0 ? ' nem-w' : ''}">${x.b.toFixed(1)}</td></tr>`).join('')}<tr class="acq-sum"><th>종합</th><td class="r" colspan="2"><b>${a.win > 0 ? '내 차 우세' : a.win < 0 ? '숙적 차 우세' : '비슷함'}</b></td></tr></table></div><p class="hint">${esc(a.text)}</p>` : `<p class="hint" style="margin-top:10px">${N.nextArt ? `출시 ${config.nemesis.art.after}개월 뒤 비교 기사를 기다리는 내 차 ${N.nextArt}대.` : '숙적과 같은 차급에 새 차를 내면 출시 몇 달 뒤 비교 기사가 나옵니다.'}</p>`;
+    const yr = N.yrs.length ? `<details class="nem-more"><summary>지난 판매 대결 ${N.yrs.length}번</summary><ul class="rv-ev">${N.yrs.slice(0, 12).map((y) => `<li><b>${y.y}년 · ${y.win > 0 ? '승' : y.win < 0 ? '패' : '무'}${y.streak >= 2 ? `(${y.streak}연승)` : ''}</b><small>나 ${num(y.me)}대 · ${esc(s.rivals.find((r) => r.id === y.id)?.name ?? '')} 약 ${num(Math.round(y.them / 100) * 100)}대${y.win > 0 ? ` · 평판 +${y.rep}, 광고 효과 +${(y.aw * 100).toFixed(1).replace(/\.0$/, '')}%p` : ''}</small></li>`).join('')}</ul></details>` : '';
+    const taken = N.taken.length ? `<p class="hint">숙적이 가져간 회사: ${N.taken.map((x) => `${esc(x.name)}(${ym(x.m)})`).join(', ')}</p>` : '';
+    return `<div class="card nem-card"><h3>숙적 ${ib('term:숙적 구도')}</h3><div class="nem-head">${logo(N.id, 32)}<div><b class="nem-name">${esc(N.name!)}</b><small>${ym(N.since!)}부터 · ${N.by === 'user' ? '직접 지목' : '판매가 가장 가깝게 붙은 회사'} · 국내 월 판매 약 ${num(Math.round(N.monthly / 100) * 100)}대${N.grow ? ` · 놓친 인재·매물로 차 경쟁력 +${pc(N.grow)}` : ''}</small></div><button class="btn" data-act="rivalOpen" data-v="${N.id}">경쟁사 창 ›</button></div>
+      <div class="tblwrap"><table class="tbl nem-rec"><tr><th>맞대결</th><th class="r">승</th><th class="r">패</th><th class="r">무</th></tr>${rows.map(([n, k, r]) => `<tr><td>${n}${ib(k)}</td><td class="r">${r[0]}</td><td class="r">${r[1]}</td><td class="r">${r[2]}</td></tr>`).join('')}<tr class="acq-sum"><th>합계</th><td class="r"><b>${N.total[0]}</b></td><td class="r"><b>${N.total[1]}</b></td><td class="r"><b>${N.total[2]}</b></td></tr></table></div>
+      ${cur}${N.streak >= 2 ? `<p class="hint">판매 대결 ${N.streak}연승 중</p>` : ''}${bonus}${pend}${art}${yr}${taken}${N.past.length ? nemPast(N, rec) : ''}
+      <p class="note">이기면 얻고, 져도 내 현금·직원·판매·평판은 줄지 않습니다. 놓친 인재·매물은 숙적에게 갑니다.</p></div>`;
+  }
+  function nemPast(N: NonNullable<ReturnType<typeof Q.nemesisInfo>>, rec: (r: [number, number, number]) => string): string {
+    const ym = (m: number) => `${config.time.startYear + Math.floor(m / config.time.monthsPerYear)}년`;
+    return `<details class="nem-more"><summary>지난 숙적 ${N.past.length}곳</summary><ul class="rv-ev">${N.past.map((p) => `<li><b>${esc(p.name)} · ${ym(p.from)}~${ym(p.to)}</b><small>${rec(p.total)}${p.why ? ` · ${esc(p.why)}` : ''}</small></li>`).join('')}</ul></details>`;
+  }
   /** 3.5.0 경쟁사와의 관계 표시(제휴 중·가격 전쟁 중·대응 신차 준비 중) */
   function relTags(x: Q.RivalRelation): string {
-    const t = [x.alliance ? '<i class="rv-tag ally">제휴 중</i>' : '', x.war ? '<i class="rv-tag war">가격 전쟁 중</i>' : '', x.counters.length ? '<i class="rv-tag ctr">대응 신차 준비 중</i>' : ''].join('');
+    const t = [Q.nemesisInfo(game!.state)?.id === x.id ? '<i class="rv-tag nem">숙적</i>' : '', x.alliance ? '<i class="rv-tag ally">제휴 중</i>' : '', x.war ? '<i class="rv-tag war">가격 전쟁 중</i>' : '', x.counters.length ? '<i class="rv-tag ctr">대응 신차 준비 중</i>' : ''].join('');
     return t ? `<span class="rv-tags">${t}</span>` : '';
   }
   /** 3.5.0 경쟁사 창의 관계·행동: 지금 관계, 기술 제휴(기술 사 오기), 경쟁사 인재 영입, 인수 */
@@ -1640,7 +1664,9 @@ export function startApp(): void {
     const tal = `<div class="card rv-card"><h3>경쟁사 인재${ib('term:경쟁사 인재')}</h3>${x.talent.length ? `<div class="rv-tals">${x.talent.map((t) => `<div class="rv-tal"><span><b>${esc(t.name)}</b><small>${esc(t.roleName)} · 능력 ${t.ability}(성장 한계 ${t.potential}) · ${t.monthsLeft}개월 뒤 사라짐</small><small>월급 ${money(t.salary)}(웃돈 ${money(t.pay)} 포함) · 영입비 ${money(t.fee)}</small></span><button class="btn ink" data-act="talentHire" data-id="${t.id}" ${t.reason ? 'disabled' : ''}>영입</button>${t.reason ? `<small class="neg">${esc(t.reason)}</small>` : ''}</div>`).join('')}</div>` : `<p class="hint">지금 이 회사에서 영입할 수 있는 인재가 없습니다. 본사 ${config.rivalry.talent.hqMin}등급부터 ${config.rivalry.talent.refreshMonths}개월마다 후보가 바뀝니다.</p>`}
       <p class="note">영입하면 이 회사의 차가 조금 약해집니다(한 명에 ${pc(config.rivalry.talent.weaken)}, 최대 ${pc(config.rivalry.talent.weakMax)}).</p></div>`;
     const acq = `<div class="card rv-card"><h3>인수${ib('term:경쟁사 인수')}</h3><p class="hint">지금 값 <b>${money(x.acquire.price)}</b>${x.acquire.reason ? ` · <span class="neg">${esc(x.acquire.reason)}</span>` : ''}</p><button class="btn" data-act="acqOpen" data-v="${id}" style="margin-top:6px">인수 검토</button></div>`;
-    return `${now ? `<ul class="rv-now">${now}</ul>` : '<p class="hint rv-now0">지금 이 회사와 걸린 일은 없습니다.</p>'}<div class="rv-acts">${ally}${tal}${acq}</div>`;
+    const NI = Q.nemesisInfo(s), ne = NI ? Q.nemPickError(s, id) : null, isNem = NI?.id === id;
+    const nem = NI ? `<div class="card rv-card"><h3>숙적${ib('term:숙적 구도')}</h3>${isNem ? `<p class="hint">지금 숙적입니다. 전적 ${NI.total[0]}승 ${NI.total[1]}패${NI.total[2] ? ` ${NI.total[2]}무` : ''}.</p>` : `${ne ? '' : `<p class="hint">직접 지목은 ${config.nemesis.pickYears}년에 한 번입니다. 직접 고른 숙적은 자동으로 바뀌지 않습니다.${NI.name ? ` 지금 숙적 ${esc(NI.name)}${josa(NI.name, '은/는')} 지난 숙적 기록으로 넘어갑니다.` : ''}</p>`}<button class="btn ink" data-act="nemPick" data-v="${id}" ${ne ? 'disabled' : ''} style="margin-top:6px">숙적으로 지목</button>${ne ? `<p class="hint neg">${esc(ne)}</p>` : ''}`}</div>` : '';
+    return `${now ? `<ul class="rv-now">${now}</ul>` : '<p class="hint rv-now0">지금 이 회사와 걸린 일은 없습니다.</p>'}<div class="rv-acts">${nem}${ally}${tal}${acq}</div>`;
   }
   /** 3.5.0 인수 창: 평가액·웃돈·값, 인수 뒤 예상 실적 */
   function showAcquire(id: string): void {
@@ -2855,9 +2881,9 @@ export function startApp(): void {
   function rivalsView(): string {
     const s = game!.state, mine = sellingGens(s).reduce((a, g) => a + WD.madeLast(g), 0), rel = Q.rivalRelations(s), wide = todayWide();
     if (rivalSel && !Q.rivalLineup(s, rivalSel)) rivalSel = null;
-    const cards0 = `<div class="card rivals-card"><h3>경쟁사</h3><div class="rivals">${s.rivals.map((r, i) => rel[i].out ? `<div class="rv-co rv-out">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>인수함 · 내 자회사</small></span><small class="rv-strong">${esc(s.subs?.find((x) => x.from === r.id)?.name ?? '')}</small></div>` : `<button class="rv-co" data-act="rivalOpen" data-v="${r.id}" aria-label="${esc(r.name)} 라인업 보기">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>${esc(RIVALS.find((x) => x.id === r.id)?.trait ?? '')}</small>${relTags(rel[i])}</span><small class="rv-strong">${rivalStrong(r.cells)}<br><b class="rv-sold">국내 월 판매 약 ${num(Math.round(Q.rivalValue(s, r.id).monthly / 100) * 100)}대</b><br>라인업 ${Object.keys(r.models).length}종 ›</small></button>`).join('')}<div class="me">${myLogo(26)}<span>${esc(s.companyName)}<br><small>평판 ${Math.round(s.reputation)}</small></span><span>지난달 ${num(mine)}대</span></div></div><p class="note">회사를 누르면 모델 라인업과 지난 세대, 기술 제휴·인재 영입·인수를 봅니다. 경쟁사 이름·모델 이름·로고는 실제 브랜드를 본뜬 가상의 것이며, 도형은 새로 그렸습니다.</p></div>`;
+    const cards0 = `<div class="card rivals-card"><h3>경쟁사</h3><div class="rivals">${s.rivals.map((r, i) => rel[i].out ? (Q.nemTakenBy(s, r.id) ? `<div class="rv-co rv-out">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>${esc(Q.nemTakenBy(s, r.id)!)}에 인수됨</small></span><small class="rv-strong">숙적이 가져감</small></div>` : `<div class="rv-co rv-out">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>인수함 · 내 자회사</small></span><small class="rv-strong">${esc(s.subs?.find((x) => x.from === r.id)?.name ?? '')}</small></div>`) : `<button class="rv-co" data-act="rivalOpen" data-v="${r.id}" aria-label="${esc(r.name)} 라인업 보기">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>${esc(RIVALS.find((x) => x.id === r.id)?.trait ?? '')}</small>${relTags(rel[i])}</span><small class="rv-strong">${rivalStrong(r.cells)}<br><b class="rv-sold">국내 월 판매 약 ${num(Math.round(Q.rivalValue(s, r.id).monthly / 100) * 100)}대</b><br>라인업 ${Object.keys(r.models).length}종 ›</small></button>`).join('')}<div class="me">${myLogo(26)}<span>${esc(s.companyName)}<br><small>평판 ${Math.round(s.reputation)}</small></span><span>지난달 ${num(mine)}대</span></div></div><p class="note">회사를 누르면 모델 라인업과 지난 세대, 기술 제휴·인재 영입·인수를 봅니다. 경쟁사 이름·모델 이름·로고는 실제 브랜드를 본뜬 가상의 것이며, 도형은 새로 그렸습니다.</p></div>`;
     const ce = Q.crisisInfo(s).rivals; // 6.1.0 진행 중인 경쟁사 사건
-    const cards = (ce.length ? `<div class="card rv-evts"><h3>경쟁사 사건 ${ib('term:경쟁사 사건')}</h3><ul class="rv-ev">${ce.map((e) => `<li><b>${esc(e.name)} · ${esc(e.who)}</b><small>${esc(e.effect)} · ${e.monthsLeft}개월 남음</small></li>`).join('')}</ul></div>` : '') + cards0; // 진행 중인 사건을 목록 위에
+    const cards = nemCard() + (ce.length ? `<div class="card rv-evts"><h3>경쟁사 사건 ${ib('term:경쟁사 사건')}</h3><ul class="rv-ev">${ce.map((e) => `<li><b>${esc(e.name)} · ${esc(e.who)}</b><small>${esc(e.effect)} · ${e.monthsLeft}개월 남음</small></li>`).join('')}</ul></div>` : '') + cards0; // 진행 중인 사건을 목록 위에
     const det = rivalSel ? rivalHtml(rivalSel) : '<div class="td-empty"><h1>경쟁사를 고르세요</h1><p>회사를 누르면 모델 라인업·지난 세대와 기술 제휴·인재 영입·인수가 여기 열립니다.</p></div>';
     return wide ? `<div class="split"><div class="sp-l">${cards}</div><section class="sp-r card" aria-label="경쟁사 자세히">${det}</section></div>` : cards + (rivalSel ? `<div class="card rv-in">${det}</div>` : '');
   }
@@ -3824,7 +3850,7 @@ export function startApp(): void {
   };
   const nsCrisisNow = () => (nsScenDef()?.crisis as typeof nsCrisis | undefined) ?? nsCrisis;
   /** 6.2.0 아래 띠의 고른 것 한 줄 */
-  const nsPicked = () => `${nsScen === 'free' ? '자유 판' : esc(config.scenario.list[nsScen].name)} · ${nsTrait === 'none' ? '성향 없음' : esc(config.trait.list[nsTrait].name)} · ${esc(config.difficulty[diffSel].name)} · ${nsYearNow()}년 · 위기 ${Q.CRISIS_MODE_NAME[nsCrisisNow()]}`;
+  const nsPicked = () => `${nsScen === 'free' ? '자유 판' : esc(config.scenario.list[nsScen].name)} · ${nsTrait === 'none' ? '성향 없음' : esc(config.trait.list[nsTrait].name)} · ${esc(config.difficulty[diffSel].name)} · ${nsYearNow()}년 · 위기 ${Q.CRISIS_MODE_NAME[nsCrisisNow()]}${nsNem ? '' : ' · 숙적 끔'}`;
   function newGameOpts(): string {
     const C = config.newGame, sd = nsScenDef();
     const yearLock = sd ? `<p class="hint ns-lock">시나리오 「${esc(config.scenario.list[nsScen as Exclude<ScenarioId, 'free'>].name)}」는 ${sd.year}년에 시작합니다.</p>` : '';
@@ -3832,6 +3858,7 @@ export function startApp(): void {
     return `<div id="ns-box"><p class="lbl" style="margin-top:6px">시작 연도</p><div class="seg ns-year" role="group" aria-label="시작 연도">${Q.START_YEARS.map((y) => `<button data-act="nsYear" data-v="${y}" aria-pressed="${nsYearNow() === y}" ${sd ? 'disabled' : ''}>${y}년${y === config.time.startYear ? '<small>기본</small>' : ''}</button>`).join('')}</div>${yearLock}
       <div class="ns-two"><div><p class="lbl">시작 조건</p><div class="seg ns-cond" role="group" aria-label="시작 조건">${Q.CONDITIONS.map((k) => `<button data-act="nsCond" data-v="${k}" aria-pressed="${nsCond === k}">${esc(C.conditions[k].name)}<small>현금 ×${C.conditions[k].cash}</small></button>`).join('')}</div>
 </div><div><p class="lbl">위기 사건 ${ib('term:위기 사건')}</p><div class="seg ns-crisis" role="group" aria-label="위기 사건">${Q.CRISIS_MODES.map((k) => `<button data-act="nsCrisis" data-v="${k}" aria-pressed="${nsCrisisNow() === k}" ${sd?.crisis ? 'disabled' : ''}>${Q.CRISIS_MODE_NAME[k]}${k === 'normal' ? '<small>기본</small>' : ''}</button>`).join('')}</div>${crisisLock}</div></div>
+      <div><p class="lbl">숙적 구도 ${ib('term:숙적 구도')}</p><div class="seg ns-nem" role="group" aria-label="숙적 구도">${[false, true].map((on) => `<button data-act="nsNem" data-v="${on ? 1 : 0}" aria-pressed="${nsNem === on}">${on ? '켬<small>기본</small>' : '끔'}</button>`).join('')}</div></div>
       <p class="hint ns-line" id="ns-line">${esc(nsLine())}</p>
       <details class="ns-chal"${nsChal.size ? ' open' : ''}><summary>도전 과제 <small>(선택, 여러 개 가능 · 보상 없이 기록에만 남습니다)</small></summary><div class="ns-cg">${Q.CHALLENGES.map((k) => { const c = C.challenges[k], off = !!c.minYear && nsYearNow() < c.minYear;
         return `<label class="chk ns-c${off ? ' off' : ''}"><input type="checkbox" data-ch="${k}" ${nsChal.has(k) && !off ? 'checked' : ''} ${off ? 'disabled' : ''}> <b>${esc(c.name)}</b><small>${esc(c.desc)}</small></label>`; }).join('')}</div></details>
@@ -3971,10 +3998,10 @@ export function startApp(): void {
   const autoLogHtml = () => { const l = Q.autoLog(game!.state); return l.length ? `<ul class="auto-log">${l.map((x) => `<li><small class="nd">${esc(Q.dateLabel(x.week))}</small> ${esc(x.text.replace(/^자동 승인: /, ''))}</li>`).join('')}</ul>` : ''; };
   /** 3.7.0 설정 › 결정: 종류별 자동 승인, 모두 켜기·끄기, 안전선, 최근 기록 */
   function decideSet(): string {
-    const s = game!.state, all = Q.AUTO_KINDS.every((k) => Q.autoOn(s, k.id)), none = !Q.AUTO_KINDS.some((k) => Q.autoOn(s, k.id)), pct = Math.round(config.autoDecide.guardShare * 100);
+    const s = game!.state, KINDS = Q.autoKinds(s), all = KINDS.every((k) => Q.autoOn(s, k.id)), none = !KINDS.some((k) => Q.autoOn(s, k.id)), pct = Math.round(config.autoDecide.guardShare * 100);
     const rule = (k: typeof Q.AUTO_KINDS[number]) => { // 3.7.1 지금 정한 답과 한 줄 효과
       const ans = Q.autoAnswer(s, k.id), init = ans === Q.autoInitial(k) ? '(기본 선택)' : '';
-      if (ans === 'rule') return `임원 위임과 같은 규칙으로 고릅니다${init}${k.id === 'priceWar' ? ': 버틸 때 줄어드는 판매가 인하 폭보다 크면 따라 내림' : k.id.startsWith('crisis') ? `: 비용이 현금의 ${Math.round(config.crisis.delegate.cashShare * 100)}% 안이고 운영비 ${config.crisis.delegate.reserveMonths}개월 치가 남는 가장 적극적인 대응` : k.id === 'poach' ? ': 그 직원 능력이 같은 직무 평균 이상이면 붙잡음' : ''}`;
+      if (ans === 'rule') return `임원 위임과 같은 규칙으로 고릅니다${init}${k.id === 'priceWar' ? ': 버틸 때 줄어드는 판매가 인하 폭보다 크면 따라 내림' : k.id.startsWith('crisis') ? `: 비용이 현금의 ${Math.round(config.crisis.delegate.cashShare * 100)}% 안이고 운영비 ${config.crisis.delegate.reserveMonths}개월 치가 남는 가장 적극적인 대응` : k.id === 'poach' ? ': 그 직원 능력이 같은 직무 평균 이상이면 붙잡음' : k.id.startsWith('nem') ? `: 현금 여유의 ${Math.round(config.nemesis.auto.share * 100)}% 안인 가장 높은 단계, 없으면 건너뛰기` : ''}`;
       const c = k.choices[ans]; return `「${c.label}」${josa(c.label, '을/를')} 고릅니다${init}: ${c.result}`;
     };
     const pick = (k: typeof Q.AUTO_KINDS[number]) => { const ans = Q.autoAnswer(s, k.id), init = Q.autoInitial(k);
@@ -3985,7 +4012,7 @@ export function startApp(): void {
     return `<p class="lbl">위기 사건 ${ib('term:위기 사건')}</p><div class="seg cr-mode" role="group" aria-label="위기 사건">${Q.CRISIS_MODES.map((k) => `<button data-act="crMode" data-v="${k}" aria-pressed="${CI.mode === k}">${Q.CRISIS_MODE_NAME[k]}</button>`).join('')}</div>
       <p class="note">${CI.mode === 'off' ? '내 회사의 위기와 경쟁사 사건이 일어나지 않습니다.' : `창립 뒤 ${config.crisis.quietYears}년이 지나면 가끔 위기가 생깁니다(한 번에 하나). 잠깐 판매·현금이 줄지만 파산까지 가지 않게 비용에 상한이 있고, 효과는 기간이 끝나면 돌아옵니다. 대비 수단은 그룹 › 본사에 있습니다. 지금까지 ${CI.count}건.`}</p>
       <p class="lbl">결정 자동 승인 ${ib('term:결정 자동 승인')}</p><div class="row auto-all"><button class="btn" data-act="autoAll" data-v="1" ${all ? 'disabled' : ''}>모두 켜기</button><button class="btn" data-act="autoAll" data-v="0" ${none ? 'disabled' : ''}>모두 끄기</button></div>
-      <div class="set-list auto-kinds">${Q.AUTO_KINDS.map((k) => `<div class="auto-kind">${onOff('autoKind', k.id, k.name, Q.autoOn(s, k.id), esc(rule(k)))}${pick(k)}</div>`).join('')}</div>
+      <div class="set-list auto-kinds">${KINDS.map((k) => `<div class="auto-kind">${onOff('autoKind', k.id, k.name, Q.autoOn(s, k.id), esc(rule(k)))}${pick(k)}</div>`).join('')}</div>
       <p class="lbl">안전선</p><div class="set-list">${onOff('autoGuard', '', '큰돈이 드는 결정은 묻기', Q.autoGuardOn(s), `고른 선택지의 지출이 지금 현금의 ${pct}% 이상이거나 현금이 모자라면 자동으로 하지 않고 결정 창을 띄웁니다`)}</div>
       <p class="note">켠 종류의 결정은 창을 띄우지 않고 생기자마자 처리하며 시간도 멈추지 않습니다. 결과는 '자동 승인' 알림과 뉴스에 남습니다. 임원이 위임으로 처리하는 결정은 지금처럼 임원이 처리합니다.</p>
       <p class="lbl">최근 자동 승인</p>${log || '<p class="hint">아직 없습니다.</p>'}`;
@@ -4258,6 +4285,7 @@ export function startApp(): void {
       case 'msConfirm': if (game && run(game.command({ type: 'confirmMotor' }))) { toast('올해 모터스포츠 계획을 이대로 둡니다. 2월 결산에 확정됩니다.'); render(); } return;
       case 'msAck': if (game && run(game.command({ type: 'ackMotor' }))) render(); return;
       case 'msGo': mkLast = 'motor'; if (v) msSel = v; go('motor'); return;
+      case 'nemPick': if (game && run(game.command({ type: 'setNemesis', rivalId: v }))) { toast(`${game.state.rivals.find((r) => r.id === v)?.name ?? ''}${josa(game.state.rivals.find((r) => r.id === v)?.name ?? '', '을/를')} 숙적으로 지목했습니다.`); showRivalLineup(v); } return;
       case 'allyRival': if (game && run(game.command({ type: 'allyRival', rivalId: v }))) { toast('기술 제휴를 맺었습니다. 연구 속도가 빨라지고, 이 회사의 앞선 기술을 사 올 수 있습니다.'); showRivalLineup(v); } return;
       case 'endAlly': if (game && await ask('제휴를 끝낼까요? 계약금은 돌아오지 않습니다.', '제휴 끝내기', true) && run(game.command({ type: 'endAlliance', rivalId: v }))) showRivalLineup(v); return;
       case 'buyTech': if (game && run(game.command({ type: 'buyRivalTech', rivalId: v, techId: el.dataset.t ?? '' }))) { toast('기술을 사 와 연구를 마친 것으로 처리했습니다.'); showRivalLineup(v); } return;
@@ -4621,7 +4649,7 @@ export function startApp(): void {
         if (gameOverShown) { gameOverShown = false; title.hidden = true; title.className = 'cover'; screen = 'garage'; lastPanel = ''; lastOv = ''; }
         toast('구제 금융을 받았습니다. 현금이 0이 되었습니다.', 'alert'); render(); return;
       }
-      case 'titleNew': titleMode = 'new'; logoDraft = { ...DEFAULT_LOGO }; diffSel = Q.difficultyInfo().find((d) => d.isDefault)?.id ?? 'easy'; nsYear = config.time.startYear; nsCond = 'normal'; nsChal.clear(); nsCrisis = 'normal'; nsStep = 'co'; nsScen = 'free'; nsTrait = 'none'; nsSeed = ''; void showTitle(); return;
+      case 'titleNew': titleMode = 'new'; logoDraft = { ...DEFAULT_LOGO }; diffSel = Q.difficultyInfo().find((d) => d.isDefault)?.id ?? 'easy'; nsYear = config.time.startYear; nsCond = 'normal'; nsChal.clear(); nsCrisis = 'normal'; nsNem = true; nsStep = 'co'; nsScen = 'free'; nsTrait = 'none'; nsSeed = ''; void showTitle(); return;
       case 'titleHome': titleMode = 'home'; void showTitle(); return;
       case 'newGame': titleMode = 'new'; logoDraft = { ...DEFAULT_LOGO }; nsStep = 'co'; void showTitle(); return;
       case 'nsStep': { nsStep = v as typeof nsStep; for (const b of document.querySelectorAll<HTMLElement>('[data-act="nsStep"]')) { b.setAttribute('aria-pressed', String(b.dataset.v === v)); b.setAttribute('aria-selected', String(b.dataset.v === v)); } for (const x of document.querySelectorAll<HTMLElement>('.ns-panel')) x.hidden = x.dataset.step !== v; title.scrollTop = 0; markMore(title); return; } // 6.2.0
@@ -4630,7 +4658,7 @@ export function startApp(): void {
       case 'startNew': {
         const co = $<HTMLInputElement>('#t-co').value.trim(), sd = ($<HTMLInputElement>('#t-seed').value || '').trim();
         const seed = /^\d+$/.test(sd) ? Number(sd) % 4294967296 : Math.floor(Math.random() * 1e9);
-        adopt(Game.create({ seed, companyName: co, difficulty: diffSel, startYear: nsYear, condition: nsCond, challenges: Q.CHALLENGES.filter((k) => nsChal.has(k) && !(config.newGame.challenges[k].minYear > nsYearNow())), crisis: nsCrisis, scenario: nsScen, trait: nsTrait }), { photos: {}, colors: {}, logo: cleanLogo(logoDraft) }); go('today'); /* 5.0.0 새 판의 첫 화면은 오늘 탭 */ toast(`「${game!.state.companyName}」${josa(game!.state.companyName, '을/를')} 세웠습니다(${nsYearNow()}년${nsScen === 'free' ? '' : ` · 시나리오 「${config.scenario.list[nsScen].name}」`}). 첫 차를 기획할 차례입니다.`); return;
+        adopt(Game.create({ seed, companyName: co, difficulty: diffSel, startYear: nsYear, condition: nsCond, challenges: Q.CHALLENGES.filter((k) => nsChal.has(k) && !(config.newGame.challenges[k].minYear > nsYearNow())), crisis: nsCrisis, scenario: nsScen, trait: nsTrait, nemesis: nsNem }), { photos: {}, colors: {}, logo: cleanLogo(logoDraft) }); go('today'); /* 5.0.0 새 판의 첫 화면은 오늘 탭 */ toast(`「${game!.state.companyName}」${josa(game!.state.companyName, '을/를')} 세웠습니다(${nsYearNow()}년${nsScen === 'free' ? '' : ` · 시나리오 「${config.scenario.list[nsScen].name}」`}). 첫 차를 기획할 차례입니다.`); return;
       }
       case 'continue': case 'loadSlot': {
         if (a === 'loadSlot' && game && title.hidden && dirty && !(await ask('마지막 저장 뒤의 진행은 사라집니다. 불러올까요?', '불러오기'))) return;
@@ -4688,6 +4716,7 @@ export function startApp(): void {
       case 'trPick': { if (!game) return; const nm = v === 'none' ? '성향 없음' : config.trait.list[v as Exclude<TraitId, 'none'>].name; if (!(await ask(`회사 성향을 「${nm}」${josa(nm, '으로/로')} 정할까요? 정한 뒤에는 바꿀 수 없습니다.`, '정하기'))) return; if (run(game.command({ type: 'pickTrait', trait: v as TraitId }))) { toast(`회사 성향: ${nm}`); render(); } return; }
       case 'crPrep': if (game && run(game.command({ type: 'setCrisisPrep', prep: v as 'quality', on: !Q.crisisInfo(game.state).prep.find((x) => x.id === v)?.on }))) render(); return;
       case 'nsCrisis': nsCrisis = v as 'off'; nsChanged(); return;
+      case 'nsNem': nsNem = v === '1'; nsChanged(); return;
       case 'autoGuard': if (game && run(game.command({ type: 'setAutoDecideGuard', on: !Q.autoGuardOn(game.state) }))) showSettings(); return;
       case 'setTab': if (SET_TABS.some(([k]) => k === v)) showSettings(v as SetTab); return;
       case 'menuBack': void showMenu(); return;

@@ -42,7 +42,8 @@ export const DELEGATIONS: Record<ExecRole, { key: string; label: string; note?: 
   product: [{ key: 'autoSpecial', label: '콘셉트카·특별 주문 자동 처리', note: `${config.special.concept.auto.gap}개월마다 콘셉트카를 하나 냅니다. 착수비가 지금 현금의 ${Math.round(config.special.concept.auto.share * 100)}% 안인 가장 큰 예산 단계로, 곧 다음 세대를 낼 본사 차의 차급을 골라 양산 반영을 받게 합니다. 맞춤 제작 부서의 특별 주문은 받습니다. 초고급차 개발과 부서 건설은 위임하지 않습니다.` },
     { key: 'autoMobility', label: '모빌리티 사업 자동 운영', note: `해마다 1월(사업이 새로 열리면 그달) 열린 모빌리티 사업마다 국내부터 판매 법인이 있는 해외 권역까지, 진출비와 첫해 차 구입 어림이 지금 현금(운영비 ${config.mobility.reserveMonths}개월 치를 뺀 몫)의 ${Math.round(config.mobility.auto.share * 100)}% 안인 가장 큰 규모로 진출합니다. 진출한 지 ${config.mobility.auto.upMonths / 12}년이 지난 사업은 같은 기준으로 한 칸 키웁니다. 투입 차는 가장 맞는 판매 중인 차로 둡니다. 직접 정한 사업은 건드리지 않습니다(6.3.0).` },
     { key: 'autoLandmark', label: '랜드마크 자동 건설', note: `해마다 1월, 공사 중인 랜드마크가 없으면 지을 수 있는 것 가운데 건설비가 싼 것부터 하나 착공합니다. 건설비가 지금 현금(쌓인 개발비와 운영비 ${config.landmark.reserveMonths}개월 치를 뺀 몫)의 ${Math.round(config.landmark.auto.share * 100)}% 안일 때만 짓습니다. 해외 플래그십 전시관은 판매 법인이 있는 권역 가운데 지난달 판매가 가장 많은 곳에 짓습니다(6.4.0).` },
-    { key: 'autoUnveil', label: '신차 공개 행사 자동 결정', note: `새 차종·풀체인지·파생 모델을 출시할 때 공개 행사를 정합니다. 행사비가 지금 현금(쌓인 개발비와 운영비 ${config.unveil.reserveMonths}개월 치를 뺀 몫)의 ${Math.round(config.unveil.auto.share * 100)}% 안인 가장 큰 규모로, 장소는 사전 계약이 가장 많이 붙는 곳으로 고릅니다. 연 행사와 사전 계약 대수는 보고함에 남습니다. 페이스리프트는 행사 없이 출시합니다(7.0.0).` }], finance: [{ key: 'autoPriceWar', label: '가격 전쟁 자동 대응', note: '경쟁사가 가격을 내리면, 버틸 때 줄어드는 판매가 인하 폭보다 크면 따라 내리고 아니면 가격을 지킵니다(3.5.0).' },
+    { key: 'autoUnveil', label: '신차 공개 행사 자동 결정', note: `새 차종·풀체인지·파생 모델을 출시할 때 공개 행사를 정합니다. 행사비가 지금 현금(쌓인 개발비와 운영비 ${config.unveil.reserveMonths}개월 치를 뺀 몫)의 ${Math.round(config.unveil.auto.share * 100)}% 안인 가장 큰 규모로, 장소는 사전 계약이 가장 많이 붙는 곳으로 고릅니다. 연 행사와 사전 계약 대수는 보고함에 남습니다. 페이스리프트는 행사 없이 출시합니다(7.0.0).` },
+    { key: 'autoNemesis', label: '숙적 영입·입찰 자동 결정', note: `숙적과 인재 영입 경쟁·인수 다툼이 생기면, 계약금·입찰가가 지금 현금(쌓인 개발비와 운영비 ${config.nemesis.reserveMonths}개월 치를 뺀 여유)의 ${Math.round(config.nemesis.auto.share * 100)}% 안인 가장 높은 단계를 고릅니다. 안 되면 건너뜁니다. 숙적을 바꾸는 일은 위임하지 않습니다.` }], finance: [{ key: 'autoPriceWar', label: '가격 전쟁 자동 대응', note: '경쟁사가 가격을 내리면, 버틸 때 줄어드는 판매가 인하 폭보다 크면 따라 내리고 아니면 가격을 지킵니다(3.5.0).' },
     { key: 'autoCrisis', label: '위기 자동 대응', note: `위기 사건이 생기면, 대응 비용이 지금 현금의 ${Math.round(config.crisis.delegate.cashShare * 100)}% 안이고 운영비 ${config.crisis.delegate.reserveMonths}개월 치가 남는 가장 적극적인 대응을 고릅니다. 현금 여유가 적으면 비용이 적은 대응을 고릅니다. 고른 결과는 보고함과 오늘 탭에 남습니다(6.1.0).` }],
   production: [{ key: 'autoAlloc', label: '생산 배분 자동 조정' }],
   research: [{ key: 'autoResearch', label: '빈 연구 칸에 추천 연구 시작' }, { key: 'autoFuture', label: '미래 기술 투자 자동 조정', note: `열린 미래 기술 과제마다 해마다 1월(과제가 새로 열리면 그달)에 투자 단계를 정합니다. 연 투자 합이 지금 현금의 ${Math.round(config.future.autoShare * 100)}%를 넘지 않게 가장 비싼 과제부터 한 칸씩 낮추되 낮음 아래로는 내리지 않아 과제가 멈추지 않습니다. 현금이 모자라 단계를 낮추거나 일부만 낸 달은 보고합니다. 공동 개발·전담팀 배치·연구소 건설은 하지 않습니다.` }], // 5.8.0
@@ -66,6 +67,7 @@ const KIND_TITLE: Record<string, string> = {
   autoMobility: '모빌리티 사업 자동 운영', // 6.3.0
   autoLandmark: '랜드마크 자동 건설', // 6.4.0
   autoUnveil: '신차 공개 행사 자동 결정', // 7.0.0
+  autoNemesis: '숙적 영입·입찰 자동 결정', // 7.1.0
   replaceDone: '교체 고용 완료', replaceFail: '교체 고용 실패', replaceHold: '교체 고용 보류', replaceCancel: '교체 고용 취소', replaceWait: '교체 고용 대기',
 };
 
@@ -106,7 +108,7 @@ export function execInfo(s: CarState) {
         role, title: EXEC_TITLE[role],
         holder: seat ? { staffId: seat.staff.id, name: seat.staff.name, skill, tier: execTier(skill), hired: seat.hired, pay: execPayOf(s, seat.staff, seat.hired), staffRole: seat.staff.role } : null,
         canFill: !seat && used < seats, // 빈 자리(임명·채용 가능). 자리가 다 찼으면 false(잠김)
-        delegations: DELEGATIONS[role].map((d) => {
+        delegations: DELEGATIONS[role].filter((d) => d.key !== 'autoNemesis' || !!s.nemesis).map((d) => { // 7.1.0 숙적 구도를 끈 판에는 숙적 위임이 없다
           const whyNot = !seat ? '임원이 없습니다.' : skill < X.delegateSkill ? `임원 능력이 ${X.delegateSkill} 이상이어야 위임할 수 있습니다(지금 ${skill}).` : null;
           return { key: d.key, label: d.label, note: d.note ?? null, warn: d.warn ?? null, on: !!s.execs?.delegations[role]?.includes(d.key) && !whyNot, available: !whyNot, whyNot };
         }),

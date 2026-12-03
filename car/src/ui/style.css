@@ -1469,3 +1469,17 @@ label.chk.w-auto input,label.chk.e-train input{width:22px;height:22px;flex:none}
 .sc-goals{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.sc-goals li{display:flex;gap:8px;align-items:baseline}.sc-goals li.got b{color:var(--pos-ink)}
 .tr-pick{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-top:8px}
 .opt.rule-lock,.seg button.rule-lock{opacity:.55}.opt.rule-lock small.why,.seg button.rule-lock small{color:var(--neg-ink);font-weight:700}
+/* 7.1.0 숙적 구도 */
+.rv-tag.nem{background:#0B1F3A;color:#FFC94A}
+.nem-card{border:2px solid #0B1F3A}
+.nem-head{display:flex;align-items:center;gap:10px;margin:4px 0 10px}
+.nem-head>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.nem-head small{color:var(--ink2);font-size:13px;line-height:1.45}
+.nem-head .btn{min-height:44px;flex:none}
+.nem-name{font-size:17px}
+.nem-rec td,.nem-art td{padding:6px 4px}
+.nem-w{font-weight:800;background:#FFF4D6}
+.nem-cur{margin:10px 0 4px;font-size:14px}
+.nem-pend{margin-top:10px;padding:10px 12px;background:#FFF4D6;border-radius:12px}
+.nem-more{margin-top:10px}.nem-more summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+.evc[disabled]{opacity:.6}

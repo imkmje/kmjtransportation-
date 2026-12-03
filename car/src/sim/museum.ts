@@ -139,6 +139,7 @@ export function chronicle(s: CarState): ChronItem[] {
     else if (l.k === 'land') add(l.m, 3, 'land', l.nm); // 6.4.0 랜드마크 완공
     else { const tn = tierName(l.t ?? 0); add(l.m, l.up ? 3 : 2, 'lux', `「${l.nm}」 브랜드 격이 ${tn}${josa(tn, '으로/로')} ${l.up ? '오름' : '내려감'}`); }
   }
+  for (const l of s.nemesis?.log ?? []) add(l.m, l.k === 'pick' || ((l.k === 'year' || l.k === 'bid') && l.text.includes(' 승')) ? 2 : 1, 'nemesis', `숙적 · ${l.k === 'pick' || l.k === 'end' ? l.text.split('. ')[0] + '.' : l.text}`); // 7.1.0 숙적 지목·끝·맞대결
   for (const l of s.archive?.ltd ?? []) add(l.m, 1, 'limited', l.k === 'motor' ? `우승 기념 한정판 「${l.nm}」 ${l.u.toLocaleString('ko-KR')}대` : `「${l.mk}」 특별판 「${l.nm}」 ${l.u.toLocaleString('ko-KR')}대`);
   // 수상: 본사 차는 세대 기록(지우지 않음), 자회사는 시상식 기록. 한 해 같은 차의 상은 한 줄로
   { const aw = new Map<string, { y: number; car: string; names: string[] }>(), put = (y: number, car: string, name: string) => { const k = `${y}|${car}`; const a = aw.get(k) ?? { y, car, names: [] }; a.names.push(name); aw.set(k, a); };

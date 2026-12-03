@@ -31,9 +31,9 @@ const run = (seed: number, mode: 'off' | 'normal' | 'often' | undefined, years: 
 
 describe('6.1.0 저장 형식 20', () => {
   it('형식 19 픽스처(6.0.1 코드): 위기 사건 보통으로 열리고 안내 한 줄은 확인할 때까지 한 번', () => {
-    const r = raw(19); expect(r.saveVersion).toBe(19); expect(r.crisis).toBeUndefined(); expect(SAVE_VERSION).toBe(24);
+    const r = raw(19); expect(r.saveVersion).toBe(19); expect(r.crisis).toBeUndefined(); expect(SAVE_VERSION).toBe(25);
     const g = load(), s = g.state;
-    expect(s.saveVersion).toBe(24); expect(s.crisis).toEqual({ mode: 'normal', notice: true }); expect(crisisInfo(s).notice).toBe(true);
+    expect(s.saveVersion).toBe(25); expect(s.crisis).toEqual({ mode: 'normal', notice: true }); expect(crisisInfo(s).notice).toBe(true);
     months(g, 2); expect(crisisInfo(s).notice).toBe(true); // 확인하기 전에는 남는다
     ok(g.command({ type: 'ackCrisis' })); expect(crisisInfo(s).notice).toBe(false);
     const back = Game.fromJSON(g.toJSON()); expect(back.state.crisis!.notice).toBeUndefined(); // 다시 열어도 안내 없음
@@ -41,7 +41,7 @@ describe('6.1.0 저장 형식 20', () => {
   });
   it('형식 8~19 픽스처가 모두 20으로 열리고 이어서 돌아간다', () => {
     for (const v of [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]) {
-      const g = Game.fromJSON(raw(v)); expect(g.state.saveVersion).toBe(24); expect(g.state.crisis!.mode).toBe('normal');
+      const g = Game.fromJSON(raw(v)); expect(g.state.saveVersion).toBe(25); expect(g.state.crisis!.mode).toBe('normal');
       months(g, 3); expect(g.state.status).toBe('playing'); crisisInfo(g.state);
     }
   });

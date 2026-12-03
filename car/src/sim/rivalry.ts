@@ -57,7 +57,7 @@ export const rivalDiscount = (s: CarState, id: string, m: number): number => evt
 function applyCells(s: CarState, m: number): void {
   const st = rv(s), ghost = R.acquire.absorb ** (1 / config.market.shareExp);
   for (const r of s.rivals) {
-    const base = (1 - (st.weak[r.id] ?? 0)) * (isOut(s, r.id) ? ghost : 1) * (s.crisis ? rivalEvtMult(s, r.id, m) : 1);
+    const base = (1 - (st.weak[r.id] ?? 0)) * (isOut(s, r.id) ? ghost : 1) * (s.crisis ? rivalEvtMult(s, r.id, m) : 1) * (s.nemesis?.grow[r.id] ? 1 + s.nemesis.grow[r.id] : 1); // 7.1.0 숙적이 인재·인수로 커진 몫
     for (const body of Object.keys(r.cells)) {
       const w = st.wars.find((x) => x.rivalId === r.id && x.body === body && m >= x.from && m < x.until);
       const k = base * (w ? 1 + w.cut * R.war.aPer * spread(s, body) : 1);
@@ -86,7 +86,7 @@ rivalHooks.launch = launchCounters;
 rivalHooks.cells = applyCells;
 
 /** 한 칸에서 경쟁사 각각의 점유 어림(rivalModelView와 같은 셈) */
-const rivalShares = (s: CarState, body: string): { id: string; share: number }[] => {
+export const rivalShares = (s: CarState, body: string): { id: string; share: number }[] => {
   const e = config.market.shareExp, act = activeRivals(s), tot = s.rivals.reduce((a, r) => a + (r.cells[body] ?? 0) ** e, 0) + subPull(s, body), mine = myCellShare(s, body);
   return act.filter((r) => r.models[body]).map((r) => ({ id: r.id, share: tot > 0 ? (1 - mine) * (r.cells[body] ?? 0) ** e / tot : 0 }));
 };
@@ -432,22 +432,33 @@ export function rivalryCommand(c: RivalryCtx, cmd: Command): CommandResult | nul
     }
     case 'acquireRival': {
       const err = acquireError(s, cmd.rivalId); if (err) return fail(err);
-      const st = rv(s), ri = riOf(s, cmd.rivalId), r = s.rivals[ri], { price } = rivalValue(s, cmd.rivalId), sub = buildAcquired(s, ri, price);
-      s.nextId++; // buildAcquired가 쓴 ID
-      c.spend(price); s.pendingSubInv = (s.pendingSubInv ?? 0) + price;
-      initAcquiredLux(s, sub); // 5.7.0 고급 성격 경쟁사면 최고급에서 시작
-      (s.subs ??= []).push(sub);
-      st.out.push(r.id);
-      for (const w of st.wars.filter((x) => x.rivalId === r.id)) st.wars = st.wars.filter((x) => x !== w);
-      st.counters = st.counters.filter((x) => x.rivalId !== r.id); st.alliances = st.alliances.filter((x) => x.rivalId !== r.id); st.talent = st.talent.filter((x) => x.rivalId !== r.id);
-      s.events.pending = s.events.pending.filter((p) => p.rv?.rivalId !== r.id);
-      for (const x of s.subs) if (x.rivalId === r.id) x.rivalId = null;
-      const t = `${s.companyName}, ${r.name}${josa(r.name, '을/를')} ${won(price)}에 인수했습니다. ${r.name}${josa(r.name, '은/는')} 경쟁사 목록에서 빠지고 인수 브랜드 「${sub.name}」로 모델 ${sub.models.length}종을 이어 팝니다.`;
-      news(s, ev, t); sub.reports.push({ week: s.week, text: t });
+      acquireAt(c, cmd.rivalId, rivalValue(s, cmd.rivalId).price, ev);
       return { ok: true, events: ev };
     }
     default: return null;
   }
+}
+
+/** 경쟁사를 시장에서 뺀다(인수): 경쟁사 목록에서 빠지고 걸려 있던 가격 전쟁·대응 신차·제휴·인재 후보·결정을 지운다. 7.1.0 숙적이 인수할 때도 쓴다 */
+export function dropRival(s: CarState, id: string): void {
+  const st = rv(s);
+  st.out.push(id);
+  st.wars = st.wars.filter((x) => x.rivalId !== id);
+  st.counters = st.counters.filter((x) => x.rivalId !== id); st.alliances = st.alliances.filter((x) => x.rivalId !== id); st.talent = st.talent.filter((x) => x.rivalId !== id);
+  s.events.pending = s.events.pending.filter((p) => p.rv?.rivalId !== id && p.nm?.rival !== id && p.nm?.target !== id);
+  for (const x of s.subs ?? []) if (x.rivalId === id) x.rivalId = null;
+}
+/** 경쟁사를 price에 인수해 인수 브랜드로(인수 명령·7.1.0 인수 다툼 낙찰). 검사는 부르는 쪽에서 */
+export function acquireAt(c: RivalryCtx, id: string, price: number, ev: GameEvent[]): Subsidiary {
+  const s = c.s, ri = riOf(s, id), r = s.rivals[ri], sub = buildAcquired(s, ri, price);
+  s.nextId++; // buildAcquired가 쓴 ID
+  c.spend(price); s.pendingSubInv = (s.pendingSubInv ?? 0) + price;
+  initAcquiredLux(s, sub); // 5.7.0 고급 성격 경쟁사면 최고급에서 시작
+  (s.subs ??= []).push(sub);
+  dropRival(s, r.id);
+  const t = `${s.companyName}, ${r.name}${josa(r.name, '을/를')} ${won(price)}에 인수했습니다. ${r.name}${josa(r.name, '은/는')} 경쟁사 목록에서 빠지고 인수 브랜드 「${sub.name}」로 모델 ${sub.models.length}종을 이어 팝니다.`;
+  news(s, ev, t); sub.reports.push({ week: s.week, text: t });
+  return sub;
 }
 
 // ---------- 조회(화면용) ----------
