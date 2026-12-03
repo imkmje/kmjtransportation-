@@ -18,9 +18,9 @@ const texts = (s: CarState) => chronicle(s).map((x) => x.text);
 
 describe('6.0.1 저장 형식 19', () => {
   it('형식 18 픽스처(6.0.0 코드, 콘셉트카·초고급차·맞춤 제작 부서): 19로 올라오고 기록은 빈 채로 그달부터, 박물관에 특별한 차', () => {
-    const r = raw(18); expect(r.saveVersion).toBe(18); expect(r.archive).toBeUndefined(); expect(SAVE_VERSION).toBe(19);
+    const r = raw(18); expect(r.saveVersion).toBe(18); expect(r.archive).toBeUndefined(); expect(SAVE_VERSION).toBe(20);
     const g = load(), s = g.state;
-    expect(s.saveVersion).toBe(19); expect(s.archive).toEqual({ since: monthOf(s.week), gens: [], ltd: [], log: [], run: {} }); expect(archiveFrom(s)).toBe(monthOf(s.week));
+    expect(s.saveVersion).toBe(20); expect(s.archive).toEqual({ since: monthOf(s.week), gens: [], ltd: [], log: [], run: {} }); expect(archiveFrom(s)).toBe(monthOf(s.week));
     expect(s.special!.cars.map((c) => c.status)).toEqual(['shown', 'onSale']); expect(s.special!.shop.lv).toBe(1);
     const items = museumItems(s);
     expect(items.filter((x) => x.group === 'special').map((x) => x.kind).sort()).toEqual(['concept', 'halo']);
@@ -30,7 +30,7 @@ describe('6.0.1 저장 형식 19', () => {
   });
   it('형식 8~18 픽스처가 모두 19로 열리고 이어서 돌아간다', () => {
     for (const v of [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]) {
-      const g = load(v); expect(g.state.saveVersion).toBe(19); expect(g.state.archive!.since).toBe(monthOf(g.state.week));
+      const g = load(v); expect(g.state.saveVersion).toBe(20); expect(g.state.archive!.since).toBe(monthOf(g.state.week));
       months(g, 2); expect(g.state.status).toBe('playing'); museumItems(g.state); chronicleYears(g.state);
     }
   });

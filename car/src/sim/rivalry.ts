@@ -50,10 +50,14 @@ export const activeWar = (s: CarState, m = monthOf(s.week)): PriceWar | undefine
 /** 4.0.0 경쟁사가 늘어 한 회사 몫이 줄어든 만큼 한 회사에 걸리는 효과(가격 전쟁 세기·대응 신차 가산)를 키우는 배수: 그 차급에 차를 내는 회사 수(전기차 회사는 몫만큼) ÷ 처음 3곳 */
 const spread = (s: CarState, body: string): number => { const m = monthOf(s.week); return s.rivals.reduce((a, r) => a + (r.models[body] ? (defOf(r.id).ev ? evPresence(s.seed, m) : 1) : 0), 0) / config.rivals.refIds.length; };
 /** 월말 경쟁 차 갱신 뒤: 칸 세기 × (1 − 인재 유출) × 가격 전쟁 × 인수 빈 몫(남은 경쟁사가 absorb만큼 이어받는다). 다음 달 갱신이 다시 셈하므로 쌓이지 않는다 */
+/** 6.1.0 경쟁사 사건(리콜·가동 중단·경영난·합병·신기술)의 칸 세기 배수, 경영난 중의 인수 값 배수. 위기 사건이 꺼져 있으면 1 */
+const evtOn = (s: CarState, m: number) => (config.crisis.on && s.crisis && s.crisis.mode !== 'off' ? (s.crisis.rv ?? []).filter((x) => m >= x.from && m < x.until) : []);
+export const rivalEvtMult = (s: CarState, id: string, m: number): number => evtOn(s, m).filter((x) => x.ids.includes(id)).reduce((a, x) => a * x.mult, 1);
+export const rivalDiscount = (s: CarState, id: string, m: number): number => evtOn(s, m).filter((x) => x.ids.includes(id) && x.disc).reduce((a, x) => a * (1 - x.disc!), 1);
 function applyCells(s: CarState, m: number): void {
   const st = rv(s), ghost = R.acquire.absorb ** (1 / config.market.shareExp);
   for (const r of s.rivals) {
-    const base = (1 - (st.weak[r.id] ?? 0)) * (isOut(s, r.id) ? ghost : 1);
+    const base = (1 - (st.weak[r.id] ?? 0)) * (isOut(s, r.id) ? ghost : 1) * (s.crisis ? rivalEvtMult(s, r.id, m) : 1);
     for (const body of Object.keys(r.cells)) {
       const w = st.wars.find((x) => x.rivalId === r.id && x.body === body && m >= x.from && m < x.until);
       const k = base * (w ? 1 + w.cut * R.war.aPer * spread(s, body) : 1);
@@ -336,7 +340,7 @@ export function rivalValue(s: CarState, id: string): { revenue: number; value: n
     monthly += n; revenue += n * basePriceOf(s, body) * MPY;
   }
   const value = revenue * A.salesMult;
-  return { revenue, value, price: Math.max(A.minPrice, Math.round(value * (1 + A.premium) / 10000) * 10000), monthly };
+  return { revenue, value, price: Math.max(A.minPrice, Math.round(value * (1 + A.premium) * (s.crisis ? rivalDiscount(s, id, monthOf(s.week)) : 1) / 10000) * 10000), monthly }; // 6.1.0 경영난이면 싸다
 }
 export function acquireError(s: CarState, id: string): string | null {
   const A = R.acquire, max = config.subs.maxByHq[s.hqLevel - 1] ?? 0;

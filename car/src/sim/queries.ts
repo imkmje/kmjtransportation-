@@ -510,3 +510,4 @@ export { subSalesMult } from './market';
 export { rivalRelations, rivalValue, acquireInfo, acquireError, awardHistory, rivalryLog, subValue, listError, warPriceMult, activeWar, allianceFee, buyableTechs, pressureFrom, type RivalRelation } from './rivalry'; // 3.5.0 경쟁 2부
 export { activeRivals, isOut } from './rivals';
 export { AUTO_KINDS, autoOn, autoGuardOn, autoPick, autoHold, autoLog, autoAnswer, autoInitial } from './autodecide'; // 3.7.0 결정 자동 승인
+export { crisisInfo, CRISIS_MODES, CRISIS_MODE_NAME, CRISIS_PREPS } from './crisis'; // 6.1.0

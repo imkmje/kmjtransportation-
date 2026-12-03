@@ -395,3 +395,15 @@ body.photo #stage{position:fixed!important;inset:0!important;width:auto!importan
 .ph-row .btn{background:#fff;color:#0B1F3A;border-color:#fff}
 .ph-row .btn.ink{background:#FFC94A;border-color:#FFC94A;color:#0B1F3A}
 .ph-row .btn[aria-pressed="false"]{background:#ffffff1f;color:#fff;border-color:#ffffff59}
+/* ---- 6.1.0 위기 사건 ---- */
+.cr-card{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:inset 4px 0 0 var(--caution)}
+.cr-card.rv{box-shadow:inset 4px 0 0 var(--ink2)}
+.cr-card b{font-size:15px;font-weight:800;color:var(--ink)}
+.cr-card small{font-size:13px;color:var(--ink2);line-height:1.45}
+.cr-note{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);font-size:14px;font-weight:600}
+.cr-note .btn{min-height:44px;flex:none}
+.cr-prep .cr-up{font-size:13px;font-weight:700;color:var(--ink2);margin-left:4px}
+.cr-prep .toggle .btn{min-height:44px}
+.rv-ev{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rv-ev li{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.rv-ev small{color:var(--ink2);font-size:13px}

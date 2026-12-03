@@ -667,6 +667,69 @@ export const config = {
     },
   },
   // 6.0.0 차 박물관·회사 연대기(설계서 9.13). 기록을 읽기만 한다(균형 변화 없음)
+  crisis: { // 6.1.0 위기 사건·경쟁사 사건(설계서 9.14). '벌칙 없음' 원칙의 예외(사용자 승인): 잠깐 판매·현금이 줄지만 파산까지는 가지 않게. 무작위는 시드 해시
+    on: true,
+    quietYears: 8, // 창립 뒤 이 햇수 동안 내 위기 없음
+    gap: { normal: 36, often: 18 } as Record<string, number>, // 위기가 끝난 뒤 다음 위기까지 최소 달 수
+    perMonth: { normal: 0.04, often: 0.08 } as Record<string, number>, // 조건이 되는 달마다 위기가 일어날 확률(종류 가중치 합 1 기준)
+    cashMonths: 6, // 현금이 운영비 이 개월 치보다 적으면 위기를 미룬다
+    smallMonths: 24, smallScale: 0.5, // 현금이 운영비 이 개월 치보다 적으면 규모를 절반으로
+    costCap: 0.2, // 대응 비용 상한: 그때 현금의 20%(그 달 현금이 마이너스가 되지 않게)
+    revMonths: 6, // 비용 기준 '최근 월평균 매출' 기간
+    rep: { hit: 0.03, hitMin: 1, hitMax: 12, bonus: 0.016, bonusMin: 1, bonusMax: 12 }, // 위기 동안 빠지는 평판 = 평판 × hit(1~12) × 선택지 배수, 끝나면 돌려준다. 끝날 때 더하는 평판 = 평판 × bonus(1~12) × 선택지 배수
+    defaultChoice: 1, // 답하지 않으면 가운데 선택지
+    // 종류: weight 기본 가중치, need 일어날 조건, target 대상(gen 차 한 대·pt 같은 동력·all 모든 차·none), prep 줄이는 대비 수단. 선택지: cost(최근 월평균 매출 배수), dom(대상 차 판매), all(모든 차 판매), cap(생산 한도), exp(해외 판매), months, hit·bonus(평판 배수)
+    types: [
+      { id: 'crisisRecall', weight: 1, prep: 'quality', choices: [
+        { cost: 0.35, dom: 0.9, all: 0.99, cap: 1, exp: 1, months: 4, hit: 0.5, bonus: 1 },
+        { cost: 0.15, dom: 0.82, all: 0.97, cap: 1, exp: 1, months: 9, hit: 1, bonus: 0.3 },
+        { cost: 0.03, dom: 0.72, all: 0.94, cap: 1, exp: 1, months: 15, hit: 1.5, bonus: 0 }] },
+      { id: 'crisisSupply', weight: 1, prep: 'supply', choices: [
+        { cost: 0.25, dom: 1, all: 1, cap: 0.95, exp: 1, months: 2, hit: 0.2, bonus: 0.5 },
+        { cost: 0.08, dom: 1, all: 1, cap: 0.8, exp: 1, months: 5, hit: 0.4, bonus: 0.2 },
+        { cost: 0, dom: 1, all: 1, cap: 0.65, exp: 1, months: 8, hit: 0.6, bonus: 0 }] },
+      { id: 'crisisPlant', weight: 0.8, prep: 'supply', choices: [
+        { cost: 0.3, dom: 1, all: 1, cap: 0.85, exp: 1, months: 2, hit: 0.5, bonus: 1 },
+        { cost: 0.12, dom: 1, all: 1, cap: 0.75, exp: 1, months: 6, hit: 1, bonus: 0.3 },
+        { cost: 0.02, dom: 1, all: 1, cap: 0.7, exp: 1, months: 10, hit: 1.3, bonus: 0 }] },
+      { id: 'crisisProbe', weight: 0.8, prep: 'quality', choices: [
+        { cost: 0.3, dom: 0.9, all: 0.99, cap: 1, exp: 1, months: 4, hit: 0.5, bonus: 1.2 },
+        { cost: 0.12, dom: 0.82, all: 0.97, cap: 1, exp: 1, months: 9, hit: 1, bonus: 0.3 },
+        { cost: 0.06, dom: 0.72, all: 0.94, cap: 1, exp: 1, months: 18, hit: 1.6, bonus: 0 }] },
+      { id: 'crisisPress', weight: 1, prep: 'quality', choices: [
+        { cost: 0.25, dom: 1, all: 0.95, cap: 1, exp: 1, months: 3, hit: 0.5, bonus: 1 },
+        { cost: 0.05, dom: 1, all: 0.9, cap: 1, exp: 1, months: 8, hit: 1, bonus: 0.2 },
+        { cost: 0, dom: 1, all: 0.85, cap: 1, exp: 1, months: 14, hit: 1.5, bonus: 0 }] },
+      { id: 'crisisFx', weight: 1, prep: 'team', choices: [
+        { cost: 0.2, dom: 1, all: 1, cap: 1, exp: 0.95, months: 3, hit: 0, bonus: 0.3 },
+        { cost: 0.08, dom: 1, all: 1, cap: 1, exp: 0.85, months: 8, hit: 0, bonus: 0 },
+        { cost: 0, dom: 1, all: 1, cap: 1, exp: 0.75, months: 12, hit: 0, bonus: 0 }] },
+    ],
+    cond: { // 회사 상태에 따른 가중치 배수
+      recall: { badReview: 5, defects: 2, per: 2, min: 0.3 }, // 판매 중인 차 중 평론 5 미만이거나 결함이 2개 넘게 남은 차의 비율 × 2를 더한다. 그런 차가 없으면 × 0.3
+      supply: { full: 0.95, fullMult: 3, busy: 0.8, busyMult: 1, idleMult: 0.3 }, // 지난달 생산 ÷ 생산 한도
+      plant: { minLevel: 2, perLevel: 0.3 }, // 공장 2등급부터, 등급 × 0.3
+      probe: { diesel: 2, base: 0.5 }, // 판매 중 디젤차 비율 × 2 + 0.5
+      press: { low: 6, per: 1.5, min: 0.5 }, // 평론 6 미만 차 비율 × 1.5 + 0.5
+      fx: { minShare: 0.15, per: 2 }, // 해외 매출 비중 15% 이상일 때, 비중 × 2
+    },
+    prep: { // 대비 수단. upkeep: 최근 월평균 매출 배수(월), min: 최소 월 유지비(만원)
+      quality: { upkeep: 0.0006, min: 300, weight: 0.5, impact: 0.7 }, // 품질 관리 강화: 리콜·규제 조사·품질 논란이 덜 자주(×0.5), 덜 아프게(비용·판매·평판 ×0.7)
+      supply: { upkeep: 0.0004, min: 200, weight: 0.5, impact: 0.5 }, // 부품 재고·복수 조달: 공급 차질·공장 사고가 덜 자주, 생산 감소 절반
+      team: { upkeep: 0.0004, min: 200, cost: 0.75, months: 0.7, bonus: 1.5 }, // 위기 대응 조직: 대응 비용 ×0.75, 기간 ×0.7, 끝날 때 평판 ×1.5
+    } as Record<string, { upkeep: number; min: number; weight?: number; impact?: number; cost?: number; months?: number; bonus?: number }>,
+    delegate: { cashShare: 0.1, reserveMonths: 6 }, // 재무 임원 위임 '위기 자동 대응': 비용이 현금의 10% 이하이고 운영비 6개월 치가 남는 가장 적극적인 선택
+    rival: { // 경쟁사 사건(위기 '끔'이면 없음)
+      startYears: 5, perMonth: { normal: 0.03, often: 0.05 } as Record<string, number>, gap: { normal: 12, often: 8 } as Record<string, number>,
+      types: [ // good: 나에게 기회인 사건
+        { id: 'rvRecall', weight: 1, good: true, mult: 0.9, months: 12 },
+        { id: 'rvHalt', weight: 0.8, good: true, mult: 0.85, months: 5 },
+        { id: 'rvDistress', weight: 0.6, good: true, mult: 0.92, months: 24, disc: 0.3 },
+        { id: 'rvMerger', weight: 0.5, good: false, mult: 1.06, months: 36 },
+        { id: 'rvTech', weight: 0.8, good: false, mult: 1.05, months: 24, rep: { per: 0.006, min: 1, max: 5 } },
+      ],
+    },
+  },
   museum: {
     milestones: [100000, 1000000, 10000000, 100000000], // 본사 누적 판매 이정표(대)
     show: 4, // 연대기 한 해에 바로 보이는 사건 수(나머지는 펼치기)
