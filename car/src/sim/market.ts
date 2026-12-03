@@ -137,10 +137,11 @@ function regionDemand(state: CarState, car: SaleCar, others: SaleCar[], year: nu
 }
 /** 고객층 가중치 × 권역 배수, 합 1로 다시 맞춘다 */
 const regionWeights = (w: Stats, k: Stats): Stats => { const x = { ...w }; let t = 0; for (const s of STATS) t += (x[s] *= k[s] ?? 1); for (const s of STATS) x[s] /= t; return x; };
-const pullCache = new Map<string, number>(); // 성능: 같은 달·같은 경쟁사 상태면 같은 값(권역 수요·가격 어림이 차마다 부른다)
+const pullCaches = new WeakMap<RivalState[], Map<string, number>>(); // 성능: 같은 달·같은 경쟁사 상태면 같은 값(권역 수요·가격 어림이 차마다 부른다). 7.1.0: 판(경쟁사 배열)마다 따로 둔다. 전에는 같은 시드의 다른 판이 경쟁 모델이 달라도 값을 나눠 써 불러온 순서에 따라 결과가 달라질 수 있었다
 /** 4.0.0 권역 한 차급의 경쟁 몫 Σ(경쟁 차 A × 난이도 배수)^지수 + 현지 업체 몫 */
 export function regionRivalPull(s: CarState, rid: string, body: string, m: number): number {
-  const key = `${s.seed}:${rid}:${body}:${m}:${s.rivals.length}:${s.rivalry?.out.length ?? 0}:${s.difficulty ?? ''}`, c = pullCache.get(key);
+  let pullCache = pullCaches.get(s.rivals); if (!pullCache) pullCaches.set(s.rivals, (pullCache = new Map()));
+  const key = `${rid}:${body}:${m}:${s.rivals.length}:${s.rivalry?.out.join(',') ?? ''}:${s.difficulty ?? ''}`, c = pullCache.get(key);
   if (c !== undefined) return c;
   const e = config.market.shareExp, rm = diffOf(s).rivalMult, norm = cellNorm(s.rivals, s.seed, body, m);
   let v = regionById(rid).local * (rivalBase(m) * rm) ** e;

@@ -6,6 +6,7 @@ import { startCash, startYearOf } from './start';
 import { todoItems } from './queries';
 import { yearOf, yearOfMonth } from './time';
 import { estimatePnl } from './history';
+import { josa } from './josa';
 import type { CarState } from './types';
 
 export interface YearMoney { revenue: number; profit: number; sold: number; cash: number | null }
@@ -14,6 +15,7 @@ export interface YearReport {
   year: number; money: YearMoney | null; prev: YearMoney | null; prevCash: number | null;
   cars: YearCarRow[]; best: YearCarRow | null;
   repChange: number; repReasons: { reason: string; delta: number }[];
+  nemesis: string | null; // 7.1.0 그해 숙적 판매 대결 한 줄(없으면 null)
   staff: number; execs: string[];
   launches: string[]; discontinued: string[]; research: string[]; events: string[];
   next: string[]; // 내년에 볼 것: 막 끝난 해의 보고서에만(지금 할 일 중 급한 일, 없으면 앞의 3개)
@@ -36,6 +38,12 @@ export function reportYears(s: CarState): number[] {
   return out;
 }
 
+/** 7.1.0 연 보고서의 숙적 판매 대결 한 줄 */
+function nemLine(s: CarState, year: number): string | null {
+  const y = s.nemesis?.yrs.find((x) => x.y === year); if (!y) return null;
+  const nm = s.rivals.find((r) => r.id === y.id)?.name ?? '';
+  return `숙적 ${nm}${josa(nm, '과/와')}의 판매 대결: 국내 ${y.me.toLocaleString('ko-KR')}대 대 약 ${(Math.round(y.them / 100) * 100).toLocaleString('ko-KR')}대, ${y.win > 0 ? `승${y.streak >= 2 ? `(${y.streak}연승)` : ''}. 평판 +${y.rep}, 다음 1년 광고 효과 +${(y.aw * 100).toFixed(1).replace(/\.0$/, '')}%p` : y.win < 0 ? '패. 잃은 것은 없습니다' : '무승부'}.`;
+}
 export function yearReport(s: CarState, year: number): YearReport {
   const log = s.years?.[year], np = (id: number) => s.nameplates.find((n) => n.generations.some((g) => g.id === id))?.name ?? '';
   const cars: YearCarRow[] = [];
@@ -60,6 +68,7 @@ export function yearReport(s: CarState, year: number): YearReport {
     launches, discontinued, research: (log?.research ?? []).filter((id) => TECHS.some((t) => t.id === id)).map((id) => techById(id).name),
     events: s.events.news.filter((n) => yearOf(n.week) === year && (n.category === 'start' || n.category === 'regulation' || n.category === 'result')).map((n) => n.text).slice(-8),
     next: (urgent.length ? urgent : todo.slice(0, 3)).map((t) => t.title),
+    nemesis: nemLine(s, year),
   };
 }
 

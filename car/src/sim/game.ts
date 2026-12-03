@@ -37,17 +37,18 @@ import { acceptOrder, conceptCritic, specialCommand, specialDelegated, specialDe
 import { mobCommand, mobDelegated, mobDemandMult, mobPlan, mobRebuy, mobSettle } from './mobility';
 import { landCommand, landDelegated, landMonth } from './landmark';
 import { applyUnveil, articleMonth, pickError, preDeliver, preDue } from './unveil';
+import { nemApply, nemAuto, nemAw, nemChoiceError, nemDelegated, nemDemand, nemMonthEnd, nemMonthStart, newNemesis, pickError as nemPickError, reportNemAuto, setNemesisCmd } from './nemesis';
 import { applyCrisisChoice, crisisAuto, crisisCommand, crisisDelegated, crisisMonthStart, crisisMults, newCrisis, prepUpkeep, reportCrisisAuto } from './crisis';
-import { AUTO_KINDS, autoAnswerOk, autoHold, autoInitial, autoOn, autoPick } from './autodecide';
+import { AUTO_KINDS, autoAnswerOk, autoKinds, autoHold, autoInitial, autoOn, autoPick } from './autodecide';
 import { EXEC_TITLE, execCommand, execExpire, execMonth, execPay, execWeek, monthlyFixed, type ExecCtx } from './execs';
 import { dateLabel, isMonthEnd, monthLabel, monthOf, monthTime, yearOf } from './time';
 import { STATS, type CarState, type Command, type CommandResult, type Edition, type GameEvent, type Generation, type LedgerCar, type LedgerEntry, type PricePolicy, type PendingChoice, type Project, type YearLog, type ProjectKind, type ProjectSpec, type Staff, type Stats, type Difficulty, type StartCondition, type Challenge, type CrisisMode, type TraitId, type ScenarioId } from './types';
 
 /** 저장 형식 번호. 2: 차종의 일생(페이스리프트·풀체인지·3D 시드·경쟁 차 교체). 3: 직원·본사·공장(9장). 4: 연구·시대 사건·조합 노트·차체 10종(10·11장, 5.5).
  *  형식 1·2·3은 fromJSON이 올린다 */
-export const SAVE_VERSION = 24; // 24(7.0.0): 신차 공개 행사(unveil, 세대의 show, 장부의 unveil·차 줄의 pre). 23(6.4.0): 본사 8등급, 랜드마크(land, 장부의 land, 연 기록의 land, 연대기 기록 k 'land'). 22(6.3.0): 모빌리티 신사업(mob, 장부의 mob·mobRev·mobUnits·mobInv, 차 줄의 fleet, 연 기록의 mob, 연대기 기록 k 'mob'). 21(6.2.0): 회사 성향(trait, 옛 판은 traitPick으로 한 번 고름)·시나리오(start.scen). 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
+export const SAVE_VERSION = 25; // 25(7.1.0): 숙적 구도(nemesis, 결정의 nm, 연대기 기록은 nemesis.log). 옛 저장은 켠 채로 연다. 24(7.0.0): 신차 공개 행사(unveil, 세대의 show, 장부의 unveil·차 줄의 pre). 23(6.4.0): 본사 8등급, 랜드마크(land, 장부의 land, 연 기록의 land, 연대기 기록 k 'land'). 22(6.3.0): 모빌리티 신사업(mob, 장부의 mob·mobRev·mobUnits·mobInv, 차 줄의 fleet, 연 기록의 mob, 연대기 기록 k 'mob'). 21(6.2.0): 회사 성향(trait, 옛 판은 traitPick으로 한 번 고름)·시나리오(start.scen). 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
 /** difficulty: 생략하면 'easy'(0.4.1 새 게임 기본) */
-export interface GameOptions { seed: number; companyName?: string; difficulty?: Difficulty; startYear?: number; condition?: StartCondition; challenges?: Challenge[]; crisis?: CrisisMode; trait?: TraitId; scenario?: ScenarioId } // 6.2.0 회사 성향(생략·none = 성향 없음)·시나리오(생략·free = 자유 판, 시작 연도·위기는 시나리오가 정한다). 6.1.0 위기 사건(생략하면 끔: 6.0.1과 같은 판. 새 게임 화면은 보통을 넘긴다). 1.5.0 시작 연도(기본 1970)·조건(기본 보통)·도전 과제(기본 없음)
+export interface GameOptions { seed: number; companyName?: string; difficulty?: Difficulty; startYear?: number; condition?: StartCondition; challenges?: Challenge[]; crisis?: CrisisMode; trait?: TraitId; scenario?: ScenarioId; nemesis?: boolean } // 7.1.0 숙적 구도(생략하면 끔: 7.0.0과 같은 판. 새 게임 화면은 켬을 넘긴다). 6.2.0 회사 성향(생략·none = 성향 없음)·시나리오(생략·free = 자유 판, 시작 연도·위기는 시나리오가 정한다). 6.1.0 위기 사건(생략하면 끔: 6.0.1과 같은 판. 새 게임 화면은 보통을 넘긴다). 1.5.0 시작 연도(기본 1970)·조건(기본 보통)·도전 과제(기본 없음)
 
 const fail = (reason: string): CommandResult => ({ ok: false, reason });
 const OK: CommandResult = { ok: true };
@@ -150,6 +151,7 @@ export class Game {
       research: { done: [], active: [], early: [] }, events: { pending: [], mods: [], news: [] }, knownCombos: [], history: [], rivalry: emptyRivalry(),
       ...(startYear !== config.time.startYear || condition !== 'normal' || challenges.length || scen ? { start: { year: startYear, condition, challenges, ...(scen ? { scen: newScenRun(scen) } : {}) } } : {}),
       ...(crisis && crisis !== 'off' ? { crisis: newCrisis(crisis) } : {}),
+      ...(opts.nemesis ? { nemesis: newNemesis() } : {}),
     };
     state.cash = startCash(state); // 1.5.0 난이도 × 시작 연도 × 시작 조건
     applyScenarioStart(state); // 6.2.0 시나리오의 현금 배수·평판·빚·본사
@@ -189,7 +191,7 @@ export class Game {
       if (gone.length) { s.candidates = s.candidates.filter((c) => s.week < c.expiresWeek); ev.push({ kind: 'company', text: `채용 후보 ${gone.length}명이 다른 회사로 갔습니다.` }); }
       for (const pc of s.events.pending.filter((x) => s.week >= x.deadline).sort((a, b) => a.id - b.id)) // 답하지 않은 사건은 기본 선택
         this.applyChoice(pc, RANDOM_EVENTS.find((d) => d.id === pc.eventId)!.defaultChoice, ev, true);
-      if (s.week % config.time.weeksPerMonth === 0) { monthStart(s, ev); if (s.crisis) for (const r of crisisMonthStart(s, ev)) this.addRep(r.value, r.reason, false); rivalryMonthStart(s, ev); if (s.world) worldMonthStart(s, ev, monthOf(s.week)); this.autoRivalry(ev); this.autoDecide(ev); } // 5.5.0 무역 사건(진출한 판만) // 11장: 시대 사건 뉴스·무작위 사건. 3.5.0 경쟁 2부(가격 전쟁·이직 제안·인재 후보)
+      if (s.week % config.time.weeksPerMonth === 0) { monthStart(s, ev); if (s.crisis) for (const r of crisisMonthStart(s, ev)) this.addRep(r.value, r.reason, false); rivalryMonthStart(s, ev); if (s.nemesis) nemMonthStart(s, ev); if (s.world) worldMonthStart(s, ev, monthOf(s.week)); this.autoRivalry(ev); this.autoDecide(ev); } // 5.5.0 무역 사건(진출한 판만) // 11장: 시대 사건 뉴스·무작위 사건. 3.5.0 경쟁 2부(가격 전쟁·이직 제안·인재 후보)
     }
     ev.push(...this.repEvents); this.repEvents = [];
     s.rng = this.rng.getState();
@@ -251,6 +253,7 @@ export class Game {
       if (s.future) d *= futureDemandMult(s, { body: g.body, powertrain: g.powertrain, options: currentEdition(g).options }, m); // 5.8.0 미래 기술 과제의 끝낸 단계
       if (s.special) d *= specialDemandMult(s, m); // 5.9.0 콘셉트카·초고급차 후광
       if (s.crisis) d *= crisisMults(s, g, m).dom; // 6.1.0 위기 사건
+      if (s.nemesis) d *= nemDemand(s, g, m); // 7.1.0 비교 기사 승리
       if (s.mob) d = d * mobDemandMult(s, g) + mobRebuy(s, g); // 6.3.0 차량 공유·무인 택시 수요, 이용자의 재구매
       if (s.land) d *= 1 + traitAdd(s, 'visit') + (g.segment === 'family' || g.segment === 'youth' ? traitAdd(s, 'family') : 0); // 6.4.0 브랜드 체험관·자동차 테마파크
       return d + due[i];
@@ -267,7 +270,7 @@ export class Game {
     const gotT = mobGot.reduce((a, x) => a + x, 0), otShare = gotT > 0 ? Math.max(0, gotT - spare) / gotT : 0;
     const fleet = gens.map((g) => mobOrd.reduce((a, o, k) => a + (o.gen === g.id ? mobGot[k] : 0), 0)), fleetRev = gens.map((g) => mobOrd.reduce((a, o, k) => a + (o.gen === g.id ? mobGot[k] * o.price : 0), 0));
     const byRegion: Record<string, RegionSum> = {};
-    let revenue = 0, cogs = 0, marketing = 0, recall = 0, sold = 0;
+    let revenue = 0, cogs = 0, marketing = 0, recall = 0, sold = 0, dom = 0;
     const carRows: LedgerCar[] = [];
     const ylog = this.yearLog(year);
     gens.forEach((g, i) => {
@@ -277,7 +280,7 @@ export class Game {
       const wr = wrows?.[i] ?? [], n = wr.length ? splitMade(made[i], demand[i], unitRev - uc, wr, !!g.domFirst) : made[i]; // 4.0.0 국내 몫
       g.lastDemand = totals[i]; g.lostSales = Math.max(0, totals[i] - made[i]);
       const f = fleet[i], fr = fleetRev[i], fc = f * uc * (1 + otShare * MO.cost); // 6.3.0 사업부가 사 간 차(판매 대수에 더한다). shortcut: 해외 사업부 차도 국내 판매로 센다(관세·운송비 없음), 해외 사업 몫이 커지면 권역 판매로 옮긴다
-      g.sales.push(n + f); g.totalSold += n + f; sold += n + f;
+      g.sales.push(n + f); g.totalSold += n + f; sold += n + f; dom += n + f;
       revenue += n * unitRev + fr; cogs += n * uc + fc; marketing += mk;
       g.profit += n * (unitRev - uc) - mk + fr - fc;
       const pre = due[i] ? preDeliver(g, due[i], totals[i] > 0 ? made[i] / totals[i] : 0, m) : 0; // 7.0.0 생산에 막힌 사전 계약은 다음 달로
@@ -289,7 +292,7 @@ export class Game {
         row.revenue += x.revenue; row.cogs += x.cogs; if (x.sold) row.exp = { sold: x.sold, revenue: x.revenue, landed: x.landed };
         for (const [rid, v] of Object.entries(x.by)) { const b = (byRegion[rid] ??= { sold: 0, revenue: 0, cogs: 0, landed: 0, tariff: 0, ship: 0 }); b.sold += v.sold; b.revenue += v.revenue; b.cogs += v.cogs; b.landed += v.landed; b.tariff += v.tariff; b.ship += v.ship; if (v.loc) { b.loc = (b.loc ?? 0) + v.loc; b.saved = (b.saved ?? 0) + (v.saved ?? 0); } } // 5.5.0 현지 공장 몫
       }
-      const target = Math.min(1, awarenessTarget(s.reputation, g.marketing, grade(ed.stats.Q, year)) + (s.land ? traitAdd(s, 'awDom') : 0)); // 6.4.0 브랜드 체험관
+      const target = Math.min(1, awarenessTarget(s.reputation, g.marketing, grade(ed.stats.Q, year)) + (s.land ? traitAdd(s, 'awDom') : 0) + (s.nemesis ? nemAw(s, m) : 0)); // 6.4.0 브랜드 체험관. 7.1.0 숙적 판매 대결 승리
       g.awareness += (target - g.awareness) * (config.awareness.rate + salesAwarenessBonus(s)); // 영업 직원이 수렴을 빠르게(9.1)
       if (ed.defects > 0) { // 6.3 리콜: 연 확률 min(40%, 결함 × 2%)을 달로 나눠 굴린다
         const pYear = Math.min(config.recall.maxYear, ed.defects * config.recall.perDefect);
@@ -315,6 +318,7 @@ export class Game {
     });
     const art = config.unveil.on ? articleMonth(s, ev, gens, m, (g) => this.nameOf(g), (g) => genBasePrice(s, g)) : []; // 7.0.0 첫 시승 기사
     for (const r of art) this.addRep(r.value, r.reason);
+    if (s.nemesis) for (const r of nemMonthEnd(s, ev, gens, m, dom, (g) => this.nameOf(g), (g) => genBasePrice(s, g))) this.addRep(r.value, r.reason); // 7.1.0 비교 기사·판매 대결
     const xPay = execPay(s), salaries = s.staff.reduce((a, x) => a + payOf(x), 0) + xPay; // 0.7.0 임원 월급 포함. 3.5.0 월급 가산 포함
     const upkeep = upkeepOf(s), upkeepHq = hqUpkeep(s, s.hqLevel), dev = s.pendingDev, interest = s.loan.balance * loanRate(s), oneOff = s.pendingOneOff;
     const sub = s.subs?.length || s.pendingSubInv ? subsSettle(s, ev, m, { revenue, cogs }) : null; // 3.0.0 자회사 판매·이익·배당(배당은 본사 이익에 더한다)
@@ -749,12 +753,13 @@ export class Game {
         if (!pc) return fail('답할 사건이 없습니다.');
         const def = RANDOM_EVENTS.find((d) => d.id === pc.eventId)!;
         if (!Number.isInteger(cmd.choice) || cmd.choice < 0 || cmd.choice >= def.choices.length) return fail(`선택지는 0~${def.choices.length - 1} 중에서 고르세요.`);
+        if (pc.nm) { const e = nemChoiceError(s, pc, cmd.choice); if (e) return fail(e); } // 7.1.0
         const events: GameEvent[] = [];
         this.applyChoice(pc, cmd.choice, events, false);
         return { ok: true, events };
       }
       case 'setAutoDecide': { // 3.7.0 결정 자동 승인(앞으로 생기는 결정부터)
-        const kinds = cmd.kind === 'all' ? AUTO_KINDS.map((k) => k.id) : AUTO_KINDS.some((k) => k.id === cmd.kind) ? [cmd.kind] : null;
+        const kinds = cmd.kind === 'all' ? autoKinds(s).map((k) => k.id) : AUTO_KINDS.some((k) => k.id === cmd.kind) ? [cmd.kind] : null;
         if (!kinds) return fail('없는 결정 종류입니다.');
         const kd = AUTO_KINDS.find((k) => k.id === cmd.kind);
         if (cmd.choice !== undefined && !(kd && autoAnswerOk(kd, cmd.choice))) return fail('그 종류에서 고를 수 없는 답입니다.');
@@ -775,6 +780,7 @@ export class Game {
         setTrait(s, cmd.trait); delete s.traitPick; return OK;
       }
       case 'ackTrait': if (s.traitPick) delete s.traitPick.notice; return OK;
+      case 'setNemesis': { const e = nemPickError(s, cmd.rivalId); if (e) return fail(e); return { ok: true, events: setNemesisCmd(s, cmd.rivalId) }; } // 7.1.0
       case 'setCrisisMode': case 'setCrisisPrep': case 'ackCrisis': { const x = crisisCommand(s, cmd)!; for (const r of x.rep) this.addRep(r.value, r.reason, false); return x.r; } // 6.1.0
       case 'setAutoDecideGuard': {
         const a = (s.autoDecide ??= { on: [] });
@@ -817,11 +823,12 @@ export class Game {
   }
 
   /** 무작위 사건의 선택 결과(11.2). auto: 4주 동안 답이 없어 기본 선택 */
-  private applyChoice(pc: PendingChoice, idx: number, ev: GameEvent[], auto: boolean, approved = false): void {
+  private applyChoice(pc: PendingChoice, idx: number, ev: GameEvent[], auto: boolean, approved = false): string {
     const s = this.state, def = RANDOM_EVENTS.find((d) => d.id === pc.eventId)!, choice = def.choices[idx], m = monthOf(s.week);
     const g = pc.genId === null ? undefined : allGens(s).find((x) => x.id === pc.genId && x.status !== 'discontinued');
     this.spend(-choiceMoney(s, pc, idx)); // 현금·결함 수리비(화면 pendingChoices의 cost와 같은 계산)
     s.events.pending = s.events.pending.filter((x) => x !== pc);
+    let nemOut: string | undefined;
     for (const e of choice.effects) switch (e.type) {
       case 'cash': break;
       case 'rep': this.addRep(e.value, def.name); break;
@@ -839,12 +846,14 @@ export class Game {
       case 'motorLimited': { const r = applyLimited(s, pc); if (r) this.addRep(r, `우승 기념 한정판 「${pc.ms!.name}」`); break; } // 5.6.0 비용은 choiceMoney
       case 'specialOrder': { if (!pc.so) break; const r = acceptOrder(s, pc.so); if (r) this.addRep(r.value, r.reason); break; } // 5.9.0 대금은 그달 결산
       case 'crisis': for (const r of applyCrisisChoice(s, pc, idx, ev)) this.addRep(r.value, r.reason, false); break; // 6.1.0 비용은 choiceMoney
+      case 'nemesis': nemOut = nemApply(s, pc, idx, ev, (c) => this.spend(c)).text; break; // 7.1.0 비용은 이겼을 때만
     }
     if (pc.rv && !choice.effects.length) applyRivalChoice(s, pc, 'none');
     if (pc.tr) applyTradeChoice(s, pc, choice.effects.some((e) => e.type === 'tradeLobby'));
-    const result = pc.rv?.results[idx] ?? pc.tr?.results[idx] ?? pc.ms?.results[idx] ?? pc.so?.results[idx] ?? pc.cr?.results[idx] ?? choice.result;
+    const result = pc.rv?.results[idx] ?? pc.tr?.results[idx] ?? pc.ms?.results[idx] ?? pc.so?.results[idx] ?? pc.cr?.results[idx] ?? nemOut ?? choice.result;
     if (approved) addNews(s, ev, `자동 승인: ${choiceName(pc)} → ${choice.label} 선택 — ${result}`, 'result', 'news', undefined, 'auto'); // 3.7.0
-    else addNews(s, ev, `[${choiceName(pc)}] ${choice.label}${auto ? '(답하지 않아 기본 선택)' : ''} — ${result}`, 'result', 'news', undefined, pc.rv ? 'rival' : pc.tr ? 'world' : pc.ms || pc.so ? 'market' : pc.cr ? 'warning' : undefined);
+    else addNews(s, ev, `[${choiceName(pc)}] ${choice.label}${auto ? '(답하지 않아 기본 선택)' : ''} — ${result}`, 'result', 'news', undefined, pc.rv || pc.nm ? 'rival' : pc.tr ? 'world' : pc.ms || pc.so ? 'market' : pc.cr ? 'warning' : undefined);
+    return result;
   }
   /** 3.5.0 위임: 재무 임원 '가격 전쟁 대응'·인사 임원 '이직 제안 대응'이 켜져 있으면 결정 창을 바로 처리하고 보고함에 남긴다 */
   private autoRivalry(ev: GameEvent[]): void {
@@ -852,6 +861,11 @@ export class Game {
     if (crisisDelegated(s)) for (const pc of s.events.pending.filter((p) => p.cr).sort((a, b) => a.id - b.id)) { // 6.1.0 재무 임원 '위기 자동 대응'
       const a = crisisAuto(s, pc); if (!a) continue;
       this.applyChoice(pc, a.choice, ev, false); reportCrisisAuto(s, pc, a.choice, a.why);
+    }
+    if (nemDelegated(s)) for (const pc of s.events.pending.filter((p) => p.nm).sort((a, b) => a.id - b.id)) { // 7.1.0 기획 임원 '숙적 영입·입찰 자동 결정'
+      const a = nemAuto(s, pc); if (!a) continue;
+      const label = RANDOM_EVENTS.find((d) => d.id === pc.eventId)!.choices[a.choice].label;
+      reportNemAuto(s, pc, label, a.why, this.applyChoice(pc, a.choice, ev, false));
     }
     for (const pc of s.events.pending.filter((p) => p.rv || p.tr || p.ms).sort((a, b) => a.id - b.id)) {
       const role = pc.ms ? 'market' : pc.tr ? 'world' : pc.eventId === 'priceWar' ? 'finance' : 'hr', key = pc.ms ? 'autoMotor' : pc.tr ? 'autoWorld' : pc.eventId === 'priceWar' ? 'autoPriceWar' : 'autoPoach'; // 5.5.0 무역 협정은 해외 담당 위임, 5.6.0 한정판은 시장 조사 임원
@@ -1096,6 +1110,7 @@ export class Game {
     if ((st.saveVersion as number) === 21) (st as { saveVersion: number }).saveVersion = 22; // 형식 21 → 22(6.3.0): 모빌리티 사업 없음(mob 없음과 같다)
     if ((st.saveVersion as number) === 22) (st as { saveVersion: number }).saveVersion = 23; // 형식 22 → 23(6.4.0): 본사 8등급 미달, 랜드마크 없음(land 없음과 같다)
     if ((st.saveVersion as number) === 23) (st as { saveVersion: number }).saveVersion = 24; // 형식 23 → 24(7.0.0): 공개 행사 없음(unveil·show 없음과 같다)
+    if ((st.saveVersion as number) === 24) { st.nemesis = newNemesis(); (st as { saveVersion: number }).saveVersion = 25; } // 형식 24 → 25(7.1.0): 숙적 구도를 켠 채로 연다(숙적은 연말에 정해진다)
     fillRivalCells(st); // 0.6.0 소형·대형 SUV처럼 나중에 더한 칸(저장 형식은 그대로 4)
     return new Game(st);
   }

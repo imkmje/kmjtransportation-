@@ -515,5 +515,6 @@ export { partsCut } from './company';
 export { subSalesMult } from './market';
 export { rivalRelations, rivalValue, acquireInfo, acquireError, awardHistory, rivalryLog, subValue, listError, warPriceMult, activeWar, allianceFee, buyableTechs, pressureFrom, type RivalRelation } from './rivalry'; // 3.5.0 경쟁 2부
 export { activeRivals, isOut } from './rivals';
-export { AUTO_KINDS, autoOn, autoGuardOn, autoPick, autoHold, autoLog, autoAnswer, autoInitial } from './autodecide'; // 3.7.0 결정 자동 승인
+export { AUTO_KINDS, autoKinds, autoOn, autoGuardOn, autoPick, autoHold, autoLog, autoAnswer, autoInitial } from './autodecide'; // 3.7.0 결정 자동 승인
+export { nemesisInfo, pickError as nemPickError, nemChoiceError, nemYear, nemTakenBy, nemDelegated, startTalent as nemStartTalent, startBid as nemStartBid, bidTargets as nemBidTargets } from './nemesis'; // 7.1.0 숙적 구도(start·bidTargets는 점검용)
 export { crisisInfo, CRISIS_MODES, CRISIS_MODE_NAME, CRISIS_PREPS } from './crisis'; // 6.1.0
