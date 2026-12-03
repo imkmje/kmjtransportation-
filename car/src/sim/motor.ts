@@ -17,6 +17,7 @@ import { monthOf, yearOf, yearOfMonth } from './time';
 import { won } from './won';
 import { luxMotorWin } from './lux';
 import type { CarState, CommandResult, GameEvent, Generation, MotorBoost, MotorEntry, MotorPlan, MotorState, PendingChoice } from './types';
+import { traitAdd } from './trait'; // 6.2.0 모터스포츠 혈통: 예산 전력
 
 const M = config.motorsport, MPY = config.time.monthsPerYear;
 export type Series = typeof M.series[number];
@@ -66,7 +67,7 @@ const elitePart = (s: CarState): number => M.elite.pts * Math.min(1, eliteMember
 /** 계획(또는 가정한 계획)의 전력 부분 */
 export function powerParts(s: CarState, id: string, p: MotorPlan): MotorEntry['parts'] {
   const x = seriesById(id)!;
-  return { budget: M.stepPts[p.step], research: x.researchPts * researchShare(s, x), car: carPart(x, carGen(s, x, p.car)), elite: p.elite && eliteMembers(s).length ? elitePart(s) : 0, exp: s.motor?.exp[id] ?? 0 };
+  return { budget: M.stepPts[p.step] * (1 + traitAdd(s, 'motor')), research: x.researchPts * researchShare(s, x), car: carPart(x, carGen(s, x, p.car)), elite: p.elite && eliteMembers(s).length ? elitePart(s) : 0, exp: s.motor?.exp[id] ?? 0 };
 }
 const sum = (p: MotorEntry['parts']): number => p.budget + p.research + p.car + p.elite + p.exp;
 /** 경기 때 전력: 예산 부분은 낸 비율만큼 */

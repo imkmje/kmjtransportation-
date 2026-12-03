@@ -10,6 +10,7 @@ import { payOf } from './cars';
 import { hash01 } from './rng';
 import { monthOf, monthTime, yearOfMonth } from './time';
 import type { CarState, CommandResult, GameEvent, LuxBrand, LuxHeritage, LuxIdent, LuxLook, SubModel, Subsidiary } from './types';
+import { traitAdd } from './trait';
 
 const L = config.lux;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -34,6 +35,7 @@ export const lux575 = (): Pick<LuxBrand, 'look' | 'rung' | 'naming' | 'mkt' | 'o
   ({ look: null, rung: {}, naming: null, mkt: [null, null, null, null], org: { studio: 0, center: 0 }, chief: null, prod: null, sp: null, spAt: -9999, spent: { mkt: 0, org: 0, my: 0 } });
 export function addHeritage(s: CarState, sub: Subsidiary, kind: LuxHeritage['kind'], text: string, pts: number): void {
   const x = sub.lux; if (!x) return;
+  pts *= 1 + traitAdd(s, 'heritage'); // 6.2.0 고급 지향
   x.her += pts; x.hist.push({ m: monthOf(s.week), kind, text, pts });
   if (x.hist.length > L.histMax) x.hist.splice(0, x.hist.length - L.histMax);
 }
@@ -144,6 +146,7 @@ export function luxParts(s: CarState, sub: Subsidiary, m: number): { key: string
   ];
   const halo = (s.special?.cars ?? []).reduce((a, c) => a + (c.brand === sub.id && (c.ptsUntil ?? -1) > m ? c.pts ?? 0 : 0), 0); // 5.9.0 이 브랜드 이름으로 낸 초고급차(있을 때만 줄)
   if (halo) rows.push({ key: 'halo', label: '초고급차', value: halo });
+  if (traitAdd(s, 'luxPts')) rows.push({ key: 'trait', label: '회사 성향(고급 지향)', value: traitAdd(s, 'luxPts') }); // 6.2.0
   return rows.map((r) => ({ ...r, value: r1(r.value) + 0 })); // + 0: −0을 0으로
 }
 const conds = (sub: Subsidiary, k: number) => ({ pts: sub.lux!.pts >= L.pts[k], her: sub.lux!.her >= L.her[k], cap: k <= platCap(sub) });

@@ -25,6 +25,7 @@ import { SERIES, budgetOf, carChoices, motorState, seriesError } from './motor';
 import { FUTURE, eta, futureOpenError, labError } from './future';
 import { conceptCost, conceptError, eliteHaloError, haloCost, haloError, shopError } from './special';
 import { autoIdent as Q_autoIdent, luxCritic as Q_luxCritic } from './lux';
+import { lockReason } from './start';
 import type { Battery, Budget, CarState, Equip, Difficulty, ExecRole, Generation, Role, Staff } from './types';
 
 export interface Bot { name: string; step(g: Game): void }
@@ -394,7 +395,7 @@ function monthly(g: Game, o: SteadyOptions): void {
     const room = Math.max(0, loanLimit(s) * B.expandLoan - s.loan.balance);
     if (want && s.cash < nf.cost + reserve && s.cash + room >= nf.cost + reserve) g.command({ type: 'borrow', amount: Math.ceil(nf.cost + reserve - s.cash) });
     if (want && s.cash >= nf.cost + reserve) g.command({ type: 'expandFactory' });
-    else if (s.loan.balance > 0 && o.borrowShare === 0 && s.cash > reserve * 2) g.command({ type: 'repay', amount: Math.floor(Math.min(s.loan.balance, s.cash - reserve * 2)) });
+    else if (s.loan.balance > 0 && o.borrowShare === 0 && s.cash > reserve * 2 + debtKeep(s)) g.command({ type: 'repay', amount: Math.floor(Math.min(s.loan.balance, s.cash - reserve * 2 - debtKeep(s))) });
     const nh = config.hq.levels[s.hqLevel];
     if (nh && !backlogged && !hqUpgradeError(s) && s.cash >= nh.cost * B.hqCashMult + reserve) g.command({ type: 'upgradeHQ' }); // 0.4.2: 주문이 밀리면 공장 증설이 먼저(평판이 올라 본사 승급이 가능해지자 증설 자금을 본사에 썼다)
   }
@@ -532,13 +533,15 @@ function start(g: Game, o: SteadyOptions, nameplateId: number | null, prev: Gene
   else g.command({ type: 'startProject', name: '', ...pick.t, team: pick.team });
 }
 
+/** 6.2.0 시나리오 '재건'(빚을 안고 시작): 갚기 전에 최근 12개월 지출(첫해는 12개월 어림 = 첫 달 지출 × 12)만큼 남긴다. 다른 판은 0(기존 봇 그대로) */
+const debtKeep = (s: CarState): number => { if (s.start?.scen?.id !== 'rebuild') return 0; const L = s.ledger.slice(-config.time.monthsPerYear); return L.length ? L.reduce((a, e) => a + e.revenue - e.profit, 0) / L.length * config.time.monthsPerYear : Infinity; };
 /** 1.0.0 동력 고르기: 쓸 수 있는 동력마다 이 팀이 만들 차(미리보기 능력치)를 시장 기준가에 팔 때 출시 약 2년 뒤의 월 이익(수요 × 대당 이익, 생산 한도 ÷ 차종 수까지)을 어림해 가장 큰 것.
  *  같으면 자료 순서(가솔린 먼저). 전에는 늘 가솔린이라 2020년 무렵부터 이익이 줄었다 */
 function bestPowertrain(s: CarState, body: string, segment: string, options: string[], others: Generation[], team: number[]): string {
   const m = monthOf(s.week), t = monthTime(m) + B.ptLookYears, staff = s.staff.filter((x) => team.includes(x.id)), cap = capacityOf(s) / Math.max(1, others.length + 1);
   const cars = others.map((x) => toSaleCar(x, m));
-  let best = 'gasoline', bestV = -Infinity;
-  for (const pt of powertrainsAt(s)) {
+  let best = powertrainsAt(s).find((x) => !lockReason(s, 'powertrain', x.id))?.id ?? 'gasoline', bestV = -Infinity; // 6.2.0 판 조건(전기차만)
+  for (const pt of powertrainsAt(s).filter((x) => !lockReason(s, 'powertrain', x.id))) {
     const spec = { name: '', body, segment, powertrain: pt.id, tier: 2, options, direction: { P: 2, E: 2, U: 2, D: 2, Q: 2 }, budget: 'normal' as Budget, designWeeks: config.dev.designWeeks[1] };
     if (specError(s, spec)) continue;
     const price = carBasePrice(s, { body, segment, powertrain: pt.id, options: withRequired(s, options) }), stats = planPreview(s, spec, staff).stats;
@@ -561,7 +564,7 @@ const SLOPPY_DIRS = [{ P: 2, E: 2, U: 2, D: 2, Q: 2 }, { P: 4, E: 1, U: 1, D: 4,
 
 /** 쓸 수 있는 차체 중 (칸 규모 × 기준가 대당 이익)이 가장 큰 것. 이미 파는 차체는 (1 + 그 차 수)^bodySpread로 나눠 본다(새 차체 활용) */
 const bestBody = (s: CarState, year: number, selling: Generation[]): string =>
-  bodiesAt(s).map((b) => ({ id: b.id, v: (cellMonthly(b.id, year) * (b.basePrice - unitCost(b.id, 'gasoline', 2, []))) / (1 + selling.filter((x) => x.body === b.id).length) ** B.bodySpread }))
+  bodiesAt(s).filter((b) => !lockReason(s, 'body', b.id)).map((b) => ({ id: b.id, v: (cellMonthly(b.id, year) * (b.basePrice - unitCost(b.id, 'gasoline', 2, []))) / (1 + selling.filter((x) => x.body === b.id).length) ** B.bodySpread }))
     .sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1))[0].id;
 
 export interface RunResult {

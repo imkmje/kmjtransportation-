@@ -17,6 +17,7 @@ import { delegationOn, execSkill } from './execs';
 import { hash01 } from './rng';
 import { motorAw } from './motor';
 import type { CarState, Command, CommandResult, GameEvent, GenWorld, Generation, LedgerWorld, LocalPlant, PendingChoice, TradeMod, WorldRegion } from './types';
+import { traitAdd } from './trait';
 
 const W = config.world;
 const fail = (reason: string): CommandResult => ({ ok: false, reason });
@@ -89,7 +90,7 @@ function easeMult(seed: number, m: number): number {
   for (const sp of eraTimeline(seed)) if (m >= sp.start && (sp.end === null || m < sp.end)) for (const e of sp.def.effects) if (e.type === 'exportEase') k *= e.mult;
   return k;
 }
-export const entryCost = (s: CarState, rid: string): number => Math.round(regionById(rid).entry * easeMult(s.seed, monthOf(s.week)));
+export const entryCost = (s: CarState, rid: string): number => Math.round(regionById(rid).entry * easeMult(s.seed, monthOf(s.week)) * (1 - traitAdd(s, 'entry'))); // 6.2.0 수출 지향
 /** 판매 법인 다음 등급(1~3)의 투자비·월 유지비 */
 export const officeCost = (rid: string, level: number): number => Math.round(W.office.cost[level - 1] * regionById(rid).officeMult);
 export const officeUpkeep = (rid: string, level: number): number => (level > 0 ? Math.round(W.office.upkeep[level - 1] * regionById(rid).officeMult) : 0);
@@ -98,6 +99,7 @@ export function openError(s: CarState, rid: string): string | null {
   const R = REGIONS.find((x) => x.id === rid);
   if (!R) return '없는 권역입니다.';
   if (regionOf(s, rid)) return `이미 ${R.name}에 진출했습니다.`;
+  if (s.start?.scen && config.scenario.list[s.start.scen.id].rules.includes('noExport')) return `${config.scenario.ruleText.noExport}. (시나리오 조건)`; // 6.2.0 화면에 이유를 보이려고
   if (s.hqLevel < W.hqLevel) return `본사 ${W.hqLevel}등급이 되어야 해외에 진출할 수 있습니다(지금 ${s.hqLevel}등급).`;
   if (s.reputation < R.rep) return `${R.name} 진출에는 평판 ${R.rep} 이상이 필요합니다(지금 ${Math.floor(s.reputation)}).`;
   const c = entryCost(s, rid);
@@ -181,7 +183,7 @@ export function worldDemand(s: CarState, gens: Generation[], m: number, year: nu
     list.forEach((g, k) => {
       const i = gens.indexOf(g); if (i < 0) return;
       const { uc, opRev } = genUnit(s, g, year), tr = uc * tariffNow(s, r.id, g.body, m), land = tr + regionById(r.id).ship, price = cars[k].price;
-      out.push({ i, row: { rid: r.id, d: regionDemandOf(s, cars[k], cars.filter((_, j) => j !== k), m, r.id) * mult[i], price, unit: price * fx + opRev - uc - land, land, tr, n: 0, loc: 0, lx: uc * (P.costMult - 1) } }); // lx: 현지 생산 대당 원가 가산
+      out.push({ i, row: { rid: r.id, d: regionDemandOf(s, cars[k], cars.filter((_, j) => j !== k), m, r.id) * mult[i] * (1 + traitAdd(s, 'abroad')), price, unit: price * fx + opRev - uc - land, land, tr, n: 0, loc: 0, lx: uc * (P.costMult - 1) } }); // lx: 현지 생산 대당 원가 가산
     });
     const tot = out.reduce((a, x) => a + x.row.d, 0), cap = regionCap(s, r, m), k = tot > cap ? cap / tot : 1;
     for (const x of out) { x.row.d *= k; rows[x.i].push(x.row); }
@@ -231,7 +233,7 @@ export function worldSettle(s: CarState, ev: GameEvent[], gens: Generation[], m:
     if (pl) { pl.made = b.loc ?? 0; pl.total += pl.made; if (lv) pl.saved += (b.saved ?? 0) - pu; } // 5.5.0 현지 공장 누적 손익 = 현지 생산 차의 이익 − 공장 유지비(건설비는 착공 때 뺐다)
     r.rep += Math.min(W.repYearMax, (b.sold * config.time.monthsPerYear) / W.repSoldDiv) / config.time.monthsPerYear * (1 + P.rep * lv);
     const target = Math.min(1, Math.max(0, W.awBase + repEffect(r.rep) / W.awRepDiv + W.office.aw[r.office] + P.aw * lv + (s.motor ? motorAw(s, m) : 0))); // 5.6.0 세계 랠리·내구 보상
-    r.aw += (target - r.aw) * (W.awRate + W.office.rate[r.office] + P.rate * lv + xr);
+    r.aw += (target - r.aw) * (W.awRate + W.office.rate[r.office] + P.rate * lv + xr) * (1 + traitAdd(s, 'aw')); // 6.2.0 수출 지향
     if (pl?.build && m + 1 >= pl.build.doneMonth) { // 5.5.0 현지 공장 공사가 끝나면 다음 달부터 새 등급
       pl.level = pl.build.level; pl.build = null; pl.since ??= m + 1;
       addNews(s, ev, `${regionById(r.id).name} 현지 공장 ${pl.level}등급 완공. 한 달 ${plantCapOf(pl.level).toLocaleString()}대를 현지에서 만들고, 그 차는 관세·운송비가 없습니다. 월 유지비 ${won(plantUpkeep(r.id, pl.level))}.`, 'world', 'news', undefined, 'world');

@@ -12,6 +12,7 @@ import { hash01 } from './rng';
 import { monthOf, yearOf, yearOfMonth } from './time';
 import { won } from './won';
 import type { CarState, CommandResult, FutureProj, FutureState, GameEvent } from './types';
+import { traitAdd } from './trait';
 
 const F = config.future, MPY = config.time.monthsPerYear;
 export type FutureDef = typeof F.projects[number];
@@ -57,7 +58,7 @@ export function speedParts(s: CarState, id: string): { lab: number; elite: numbe
     battery: id === 'solid' ? F.battery * s.batteryPlant.level : 0,
   };
 }
-export const speedOf = (s: CarState, id: string): number => { const x = speedParts(s, id); return 1 + x.lab + x.elite + x.motor + x.battery; };
+export const speedOf = (s: CarState, id: string): number => { const x = speedParts(s, id); return 1 + x.lab + x.elite + x.motor + x.battery + traitAdd(s, 'future'); }; // 6.2.0 기술 중심
 /** 직속 전담팀이 과제에 배치되어 있는가(그동안 차를 개발하지 못한다) */
 export const futureEliteBusy = (s: CarState): boolean => { const e = s.future?.elite; return !!e && !finished(futureById(e)!, s.future!.p[e]); };
 

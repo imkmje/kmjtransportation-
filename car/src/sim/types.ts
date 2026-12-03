@@ -296,6 +296,12 @@ export interface GenAuto { launch: boolean; waitSince: number | null; told: bool
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type StartCondition = 'normal' | 'rich' | 'lean'; // 1.5.0 시작 조건
 export type Challenge = 'evOnly' | 'names3' | 'noLoan' | 'noExec'; // 1.5.0 도전 과제
+/** 6.2.0 회사 성향(none = 성향 없음)·시나리오 판 조건·시나리오 */
+export type TraitId = 'none' | 'tech' | 'design' | 'mass' | 'quality' | 'motor' | 'lux' | 'export' | 'talent';
+export type ScenarioRule = 'evOnly' | 'names3' | 'bigOnly' | 'hqMax' | 'noExport' | 'crisisFixed';
+export type ScenarioId = 'free' | 'late' | 'rebuild' | 'evOnly' | 'bigOnly' | 'small' | 'domestic' | 'motor' | 'crisis';
+/** 6.2.0 시나리오 진행: tier = 달성한 가장 높은 단계(0 = 아직), at = 단계별 달성 주, over = 기한을 넘겨 결과가 정해짐 */
+export interface ScenarioRun { id: Exclude<ScenarioId, 'free'>; tier: number; at: number[]; over?: true }
 // ---------- 자회사(3.0.0, 설계서 9.9) ----------
 /** 브랜드 자회사(고급·보급형)와 사업 자회사(부품·금융) */
 export type SubKind = 'premium' | 'value' | 'parts' | 'finance' | 'acquired'; // acquired(3.5.0): 인수한 경쟁사(인수 브랜드, 종류마다 한 곳 제한의 예외)
@@ -437,7 +443,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 20;
+  saveVersion: 21;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -466,7 +472,7 @@ export interface CarState {
   history: { week: number; cmd: Command }[]; // 성공한 명령 기록
   execs?: ExecState; // 0.7.0 임원(처음 임원 명령을 쓸 때 생긴다. 없으면 임원 없음, 저장 형식은 그대로 4)
   devUsed?: true; // 개발자 메뉴를 한 번이라도 쓴 게임(업적 제외용). 없으면 안 씀
-  start?: { year: number; condition: StartCondition; challenges: Challenge[]; failed?: { id: Challenge; week: number; why: string }[] }; // 4.1.0 failed: 실패한 도전 과제(되돌릴 수 없다). 1.5.0 새 게임 선택지(형식 8). 없으면 1970년·보통·도전 없음
+  start?: { year: number; condition: StartCondition; challenges: Challenge[]; failed?: { id: Challenge; week: number; why: string }[]; scen?: ScenarioRun }; // 6.2.0 scen: 시나리오(없으면 자유 판) // 4.1.0 failed: 실패한 도전 과제(되돌릴 수 없다). 1.5.0 새 게임 선택지(형식 8). 없으면 1970년·보통·도전 없음
   subs?: Subsidiary[]; // 3.0.0 자회사(형식 9). 없으면 자회사 없음
   rivalry?: RivalryState; // 3.5.0 경쟁 2부(형식 10). 없으면 다음 월 결산에 빈 상태로 시작한다
   autoDecide?: { on: string[]; guard?: false; pick?: Record<string, AutoAnswer> }; // 3.7.0 결정 자동 승인(형식 10의 생략 가능한 칸): 켠 결정 종류(사건 ID), guard false = 안전선 끔. 없으면 모두 끔. 3.7.1 pick: 종류별 자동 답(없으면 처음 값)
@@ -475,6 +481,8 @@ export interface CarState {
   former?: FormerStaff[]; // 4.1.0 전 직원(형식 12). 없으면 없음
   special?: SpecialState; // 5.9.0 특별한 차(형식 18). 없으면 아직 쓰지 않음(결과가 5.8.1과 같다)
   future?: FutureState; // 5.8.0 미래 기술 대형 과제(형식 17). 없으면 아직 쓰지 않음(결과가 5.7.5와 같다)
+  trait?: { id: Exclude<TraitId, 'none'>; since: number; got: string[] }; // 6.2.0 회사 성향(형식 21). since: 적용 시작 주, got: 이룬 성향 이정표. 없으면 성향 없음
+  traitPick?: { notice?: true }; // 6.2.0 옛 판(형식 20 이하): 성향을 한 번 고를 수 있음(notice: 오늘 탭 안내 한 줄)
   crisis?: CrisisState; // 6.1.0 위기 사건·경쟁사 사건(형식 20). 없으면 꺼짐(6.0.1과 같다). 새 게임 화면의 기본은 보통
   archive?: ArchiveState; // 6.0.1 박물관·연대기용 짧은 기록(형식 19). 없으면 아직 남길 일이 없었음. 판매·현금·평판 계산은 읽지 않는다
   motor?: MotorState; // 5.6.0 모터스포츠(형식 14). 없으면 아직 쓰지 않음(결과가 5.5.1과 같다)
@@ -527,6 +535,7 @@ export type Command =
   | { type: 'setAutoDecide'; kind: string; on: boolean; choice?: AutoAnswer } // 3.7.0 결정 자동 승인(kind 'all'이면 모든 종류). 3.7.1 choice: 자동 답(한 종류만)
   | { type: 'setAutoDecideGuard'; on: boolean } // 3.7.0 큰돈이 드는 결정은 묻기
   | { type: 'setCrisisMode'; mode: CrisisMode } | { type: 'setCrisisPrep'; prep: CrisisPrep; on: boolean } | { type: 'ackCrisis' } // 6.1.0 위기 사건 설정·대비 수단·옛 저장 안내 확인
+  | { type: 'pickTrait'; trait: TraitId } | { type: 'ackTrait' } // 6.2.0 옛 판에서 성향 한 번 고르기, 안내 확인
   // ---------- 임원(0.7.0) ----------
   | { type: 'appointExec'; role: ExecRole; staffId: number }
   | { type: 'dismissExec'; role: ExecRole }

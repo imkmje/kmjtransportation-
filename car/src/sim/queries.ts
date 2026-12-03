@@ -14,7 +14,8 @@ import { diffOf } from './difficulty';
 import { regulationBlock, requiredOptions } from './events';
 export { difficultyInfo } from './difficulty';
 export { myCellShare, rivalHistory, rivalLineup, rivalModelsIn, type RivalGen, type RivalModelView } from './rivals';
-export { startYearOf, startOf, challengeInfo, startOptionsError, START_YEARS, CONDITIONS, CHALLENGES } from './start';
+export { startYearOf, startOf, challengeInfo, startOptionsError, START_YEARS, CONDITIONS, CHALLENGES, SCENARIOS, scenarioList, scenInfo, lockReason, scenRules, scenHqMax } from './start';
+export { TRAITS, traitInfo, traitLines, traitDef } from './trait'; // 6.2.0
 import { defectCut, devSpeed, levelForTier, ptCostAdd } from './research';
 import { monthLabel, monthOf, monthTime, yearOf, yearOfMonth } from './time';
 import { platformUMult, projectPlatform } from './ev';
