@@ -28,6 +28,7 @@ import { autoIdent as Q_autoIdent, luxCritic as Q_luxCritic } from './lux';
 import { lockReason } from './start';
 import { MOB, carsFor, entryOf, mobRegions, regionError, targetOf } from './mobility';
 import { LAND, landBuilding, landOpenError, landRegions } from './landmark';
+import { bestPick, unveilFor } from './unveil';
 const genPrice = (s: CarState, id: number): number => currentEdition(allGens(s).find((g) => g.id === id)!).price;
 import type { Battery, Budget, CarState, Equip, Difficulty, ExecRole, Generation, Role, Staff } from './types';
 
@@ -66,6 +67,7 @@ export interface SteadyOptions {
   special?: 'concept' | 'all' | 'delegate'; // 5.9.0 측정용: concept = 콘셉트카만(24개월마다, 현금의 10% 안 가장 큰 단계), all = + 초고급차(8년마다, 현금의 15% 안, 고급 브랜드 이름·전담팀)·맞춤 제작 부서(현금의 20% 안이면 다음 등급), delegate = 기획 임원 '콘셉트카·특별 주문 자동 처리' 위임 + 부서는 all처럼(steadyExec)
   mobility?: 'big' | 'small' | 'delegate'; // 6.3.0 측정용: big = 열린 사업마다 국내·판매 법인 권역에 '크게'로 진출(진출비 + 운영비 24개월 치가 남을 때, 투입 차 자동), small = 국내만 '작게', delegate = 기획 임원 '모빌리티 사업 자동 운영' 위임(steadyExec)
   hq8?: boolean; // 6.4.0 측정용: 본사를 8등급까지 키운다(현금이 승급비 × bots.hq8CashMult + 여유분 이상일 때). 빼면 7등급에서 멈춘다(6.3.1과 같은 결과)
+  unveil?: 'max' | 'delegate' | 'seat'; // 7.0.0 측정용: max = 새 차종·풀체인지·파생 모델을 낼 때마다 열 수 있는 가장 큰 공개 행사(장소는 사전 계약이 가장 많이 붙는 곳), delegate = 기획 임원 '신차 공개 행사 자동 결정' 위임(steadyExec), seat = 기획 임원 자리만 채우고 위임은 끔(위임 봇의 비교 기준). 빼면 조용히 출시(6.4.0과 같은 결과)
   land?: 'build' | 'delegate'; // 6.4.0 측정용: build = 공사 중인 곳이 없으면 지을 수 있는 랜드마크 가운데 싼 것부터(건설비 + 운영비 24개월 치가 남을 때, 플래그십은 지난달 판매가 가장 많은 권역), delegate = 기획 임원 '랜드마크 자동 건설' 위임(steadyExec)
   motorElite?: boolean; // 5.6.1: motor와 함께. 직속 전담팀을 나가는 급 중 가장 비싼 급에 배치(elite와 함께 써야 전담팀이 있다)
   motor?: 'touring' | 'all' | 'allWarn' | 'delegate'; // 5.6.1 delegate: 시장 조사 임원을 두고 '모터스포츠 예산 자동 조정' 위임(steadyExec) // 5.6.0: 해마다 1월에 모터스포츠 계획(투어링만 / 나갈 수 있는 모든 급 / 모든 급이되 연 예산 합이 경고선(현금의 warnShare) 안)을 전력 단계로(allWarn은 넘으면 비싼 급부터 낮춤), 출전 차는 평론이 가장 높은 차. 우승 기념 한정판은 자동 승인(규칙대로)
@@ -138,11 +140,11 @@ export const noResearch = (opts: Partial<SteadyOptions> = {}): Bot => ({ ...stea
 /** 임원을 쓰는 신중(0.7.0 균형 점검): 신중과 같고, 달 첫 주마다 위임이 있는 빈 임원 자리(인사·생산·연구소장)를 채운다(위임을 켤 수 있는 직원이 있으면 임명, 없으면 공고를 내 가장 나은 후보를 채용),
  *  켤 수 있는 위임을 모두 켜고, 교체 고용 제안은 승인한다. 그 밖의 제안(보고)은 읽기만 한다 */
 export const steadyExec = (opts: Partial<SteadyOptions> = {}): Bot => {
-  const base = steady(opts), order: ExecRole[] = [...EXEC_ORDER, ...(opts.world2 ? ['world' as const] : []), ...(opts.motor === 'delegate' ? ['market' as const] : []), ...(opts.special === 'delegate' || opts.mobility === 'delegate' || opts.land === 'delegate' ? ['product' as const] : []), ...(opts.crisis === 'delegate' ? ['finance' as const] : [])]; // 6.1.0 위기 자동 대응 // 5.5.0 2부 봇은 해외 담당도 채운다
-  return { name: 'steadyExec', step(g) { base.step(g); if (g.state.week % config.time.weeksPerMonth === 0) manageExecs(g, order, opts.future === 'delegate', opts.special === 'delegate', opts.mobility === 'delegate', opts.land === 'delegate'); } }; // 5.8.0 미래 기술 위임은 future: 'delegate'일 때만 켠다(기존 봇 결과 그대로)
+  const base = steady(opts), order: ExecRole[] = [...EXEC_ORDER, ...(opts.world2 ? ['world' as const] : []), ...(opts.motor === 'delegate' ? ['market' as const] : []), ...(opts.special === 'delegate' || opts.mobility === 'delegate' || opts.land === 'delegate' || opts.unveil === 'delegate' || opts.unveil === 'seat' ? ['product' as const] : []), ...(opts.crisis === 'delegate' ? ['finance' as const] : [])]; // 6.1.0 위기 자동 대응 // 5.5.0 2부 봇은 해외 담당도 채운다
+  return { name: 'steadyExec', step(g) { base.step(g); if (g.state.week % config.time.weeksPerMonth === 0) manageExecs(g, order, opts.future === 'delegate', opts.special === 'delegate', opts.mobility === 'delegate', opts.land === 'delegate', opts.unveil === 'delegate'); } }; // 5.8.0 미래 기술 위임은 future: 'delegate'일 때만 켠다(기존 봇 결과 그대로)
 };
 const EXEC_ORDER: ExecRole[] = ['hr', 'production', 'research']; // 봇은 제안을 읽지 않으므로 위임이 있는 자리만 채운다
-function manageExecs(g: Game, order = EXEC_ORDER, future = false, special = true, mobility = false, land = false): void {
+function manageExecs(g: Game, order = EXEC_ORDER, future = false, special = true, mobility = false, land = false, unveil = false): void {
   const s = g.state, X = config.exec;
   for (const role of order) {
     const yearProfit = s.ledger.slice(-config.time.monthsPerYear).reduce((a, e) => a + e.profit, 0);
@@ -154,7 +156,7 @@ function manageExecs(g: Game, order = EXEC_ORDER, future = false, special = true
     const best = (s.execs?.candidates ?? []).filter((c) => c.role === role).sort((a, b) => b.skill - a.skill || a.id - b.id)[0];
     if (best) g.command({ type: 'hireExec', role, candidateId: best.id });
   }
-  for (const role of order) if (s.execs?.seats[role]) for (const d of DELEGATIONS[role]) if ((future || d.key !== 'autoFuture') && (special || d.key !== 'autoSpecial') && (mobility || d.key !== 'autoMobility') && (land || d.key !== 'autoLandmark') && (role !== 'finance' || d.key === 'autoCrisis') && !s.execs.delegations[role]?.includes(d.key)) g.command({ type: 'setDelegation', role, key: d.key, on: true });
+  for (const role of order) if (s.execs?.seats[role]) for (const d of DELEGATIONS[role]) if ((future || d.key !== 'autoFuture') && (special || d.key !== 'autoSpecial') && (mobility || d.key !== 'autoMobility') && (land || d.key !== 'autoLandmark') && (unveil || d.key !== 'autoUnveil') && (role !== 'finance' || d.key === 'autoCrisis') && !s.execs.delegations[role]?.includes(d.key)) g.command({ type: 'setDelegation', role, key: d.key, on: true });
   for (const r of s.execs?.replacements ?? []) if (r.status === 'proposed') g.command({ type: 'approveReplacement', id: r.id });
 }
 
@@ -475,7 +477,7 @@ function launchReady(g: Game, o: SteadyOptions): void {
   for (const p of [...s.projects].sort((a, b) => a.id - b.id)) {
     if (p.kind === 'fix') continue; // 긴급 개선은 저절로 끝난다
     if (!(p.phase === 'test' && p.testWeeks >= config.dev.minTestWeeks && (p.defectEst <= o.launchDefects || p.testWeeks >= o.maxTestWeeks))) continue;
-    const launch = (price: number) => g.command({ type: 'launch', projectId: p.id, price, marketing: o.marketing, color: '#c8102e', wheels: 0 });
+    const launch = (price: number) => g.command({ type: 'launch', projectId: p.id, price, marketing: o.marketing, color: '#c8102e', wheels: 0, ...(o.unveil === 'max' && unveilFor(p) ? { show: bestPick(s, price) } : {}) }); // 7.0.0
     if (p.kind === 'facelift') { // 가격은 그대로(기준가보다 비싸면 가격 매력이 빠르게 떨어진다). 의무 장비로 시장 기준가가 올랐으면 거기까지 올린다(0.4.2)
       const gen = allGens(s).find((x) => x.id === p.targetId);
       if (!gen || gen.status !== 'onSale') { g.command({ type: 'cancelProject', projectId: p.id }); continue; }

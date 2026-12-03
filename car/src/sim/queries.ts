@@ -105,15 +105,17 @@ export function salesForecast(s: CarState, projectId: number, price: number, mar
   const mid = launchDemand(s, projectId, price, marketing), F = config.forecast, cap = (d: number) => Math.round(Math.min(capacityOf(s), d));
   return mid === null ? null : { min: cap(mid * (1 - F.spread)), max: cap(mid * (1 + F.spread)) };
 }
+/** 7.0.0 사전 계약 어림의 바탕: 출시 때 인지도로 본 한 달 수요(sim은 실제 평론·차종 자산으로 다시 계산한다) */
+export const preorderBase = (s: CarState, projectId: number, price: number, marketing: number): number => launchDemand(s, projectId, price, marketing, true) ?? 0;
 /** 출시 3개월째 월 수요(생산 한도 전). salesForecast·bestLaunchPrice가 함께 쓴다 */
-function launchDemand(s: CarState, projectId: number, price: number, marketing: number): number | null {
+function launchDemand(s: CarState, projectId: number, price: number, marketing: number, atStart = false): number | null {
   const p = projectById(s, projectId), pv = projectPreview(s, projectId), ex = expectedReviews(s, projectId, price);
   if (!p || !pv || !ex) return null;
   const y = yearOf(s.week), m = monthOf(s.week);
   const others = sellingGens(s).filter((g) => g.status === 'onSale').map((g) => toSaleCar(g, m));
   const start = awarenessStart(s.reputation, ex.avg), target = Math.max(start, awarenessTarget(s.reputation, marketing, grade(pv.stats.Q, y)));
   const car = { body: p.body, segment: p.segment, stats: pv.stats, price, powertrain: p.powertrain, options: withRequired(s, p.options), equip: equipOf(p, s), level: p.level, battery: p.battery, evPlatform: projectPlatform(s, p), variant: p.variant };
-  const aw = target + (start - target) * (1 - config.awareness.rate) ** config.forecast.months;
+  const aw = atStart ? start : target + (start - target) * (1 - config.awareness.rate) ** config.forecast.months; // atStart(7.0.0): 출시 때 인지도(사전 계약 어림)
   return monthlyDemand(s, { ...car, awareness: aw, life: 1 }, others, monthTime(m));
 }
 
@@ -482,6 +484,7 @@ export { hallOfFame, type HallOfFame, type HallCar, type HallRow } from './hall'
 export { futureInfo, futureEliteBusy, FUTURE } from './future'; // 5.8.0
 export { mobInfo } from './mobility'; // 6.3.0
 export { landInfo } from './landmark'; // 6.4.0
+export { unveilInfo, unveilSlogan, preLine, venueText, starText, keyName, UNVEIL_SIZES, UNVEIL_VENUES } from './unveil'; // 7.0.0
 export { museumItems, museumRecords, chronicle, chronicleYears, archiveFrom, type Exhibit, type MuseumGroup, type MuseumRecord, type ChronItem, type ChronYear } from './museum'; // 6.0.0
 export { specialInfo, conceptFx, haloPlan, conceptError, haloError, haloOpenError } from './special'; // 5.9.0
 export { motorInfo, motorEliteBusy, forecast as motorForecast, seriesError as motorSeriesError, SERIES as MOTOR_SERIES, rewardShare as motorRewardShare, teamName as motorTeamName } from './motor'; // 5.6.0

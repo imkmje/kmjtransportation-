@@ -18,6 +18,7 @@ import { FUTURE, futureDelegated, futureOpenError } from './future';
 import { haloOpenError } from './special';
 import { MOB, mobDelegated, mobOpenError, mobRegionName, unitGen } from './mobility';
 import { won } from './won';
+import { unveilDelegated, unveilFor } from './unveil';
 import type { CarState } from './types';
 
 export type TodoKind = 'choice' | 'ready' | 'cands' | 'cash' | 'regulation' | 'reports' | 'exec' | 'retrofit' | 'capacity' | 'equip' | 'facelift' | 'fullchange' | 'team' | 'research' | 'tired' | 'hire' | 'motor' | 'motorResult' | 'motorRace' | 'future' | 'futureDone' | 'special' | 'specialHalo' | 'mob' | 'mobCar'; // mob·mobCar(6.3.0): 모빌리티 사업이 새로 열림(위임이면 없음, 본 뒤 사라짐), 투입할 맞는 차가 없는 사업 // special·specialHalo(5.9.0): 콘셉트카 공개·초고급차 완성(본 뒤 사라짐), 초고급차를 만들 수 있다는 제안 // motor·motorResult·motorRace(5.6.0): 올해 모터스포츠 계획·지난 시즌 결과·지난 경기 결과(참고)
@@ -38,7 +39,7 @@ export function todoItems(s: CarState, exec: TodoExec = NO_EXEC): TodoItem[] {
 
   const def = (c: ReturnType<typeof pendingChoices>[number]) => c.choices[c.defaultChoice]?.label ?? '';
   for (const c of pendingChoices(s)) add(`choice:${c.id}`, 'choice', `결정할 사건: ${c.name}`, `${c.weeksLeft}주 안에 고르지 않으면 「${def(c)}」${josa(def(c), '으로/로')} 정해집니다.`, { tab: 'choice', id: c.id }, true);
-  for (const p of s.projects) if (p.waiting && !autoLaunching(s, p)) add(`ready:${p.id}`, 'ready', `「${p.name}」 출시 준비가 끝났습니다`, '결함을 다 잡았습니다. 가격을 정해 출시할 수 있습니다.', { tab: 'dev', sub: 'launch', id: p.id }, true);
+  for (const p of s.projects) if (p.waiting && !autoLaunching(s, p)) add(`ready:${p.id}`, 'ready', `「${p.name}」 출시 준비가 끝났습니다`, unveilFor(p) && !unveilDelegated(s) ? '결함을 다 잡았습니다. 가격과 공개 행사(규모·장소)를 정해 출시할 수 있습니다.' : '결함을 다 잡았습니다. 가격을 정해 출시할 수 있습니다.', { tab: 'dev', sub: 'launch', id: p.id }, true);
   if (s.candidates.length) {
     const wk = Math.max(0, Math.min(...s.candidates.map((c) => c.expiresWeek)) - s.week);
     add(`cands:${Math.min(...s.candidates.map((c) => c.id))}`, 'cands', `채용 후보 ${s.candidates.length}명이 기다립니다`, `${wk}주 안에 채용하지 않으면 다른 회사로 갑니다.`, { tab: 'company', sub: 'staff' }, wk <= T.candUrgentWeeks);

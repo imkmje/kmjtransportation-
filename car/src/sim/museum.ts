@@ -10,6 +10,7 @@ import { tierName } from './lux';
 import { themeOf } from './special';
 import { subModelView } from './subs';
 import { monthOf, yearOfMonth } from './time';
+import { venueText } from './unveil';
 import type { ArchLook, CarState, Generation } from './types';
 
 const MPY = config.time.monthsPerYear, WPM = config.time.weeksPerMonth;
@@ -21,6 +22,7 @@ export interface Exhibit {
   from: number; to: number | null; months: number | null; sold: number | null; review: number | null; awards: string[]; best: { v: number; m: number } | null; quote: string | null; tags: string[];
   genId?: number; nameplateId?: number; subId?: number; specialId?: number;
   look?: ArchLook; baseGenId?: number; // 6.0.1 기록으로 남은 차의 모습(자회사 지난 세대·특별판), 우승 기념 한정판의 바탕 세대
+  unveil?: { size: string; where: string; pre: number; star: number | null; out: string | null; art: string | null }; // 7.0.0 공개 행사·첫 시승 기사
 }
 export interface MuseumRecord { key: string; label: string; exhibit: string; value: string }
 
@@ -34,9 +36,11 @@ function genExhibit(s: CarState, g: Generation): Exhibit {
   const crit = [...(g.critiques ?? [])].sort((a, b) => b.score - a.score)[0];
   const raced = (s.motor?.history ?? []).filter((h) => h.car === np.name && h.year >= from && (to === null || h.year <= to)), wins = raced.filter((h) => h.rank === 1);
   const tags = [g.masterpiece ? '명차' : '', g.opus ? '수작' : '', np.baseOf !== undefined ? '파생 모델' : '',
-    raced.length ? `모터스포츠 ${raced.length}시즌${wins.length ? ` · 우승 ${wins.length}회(${[...new Set(wins.map((h) => motorName(h.series)))].join('·')})` : ''}` : ''].filter(Boolean);
+    raced.length ? `모터스포츠 ${raced.length}시즌${wins.length ? ` · 우승 ${wins.length}회(${[...new Set(wins.map((h) => motorName(h.series)))].join('·')})` : ''}` : '',
+    g.show ? `${config.unveil.sizes[g.show.lv].name} · 사전 계약 ${g.show.pre.toLocaleString('ko-KR')}대` : '', g.show?.star !== undefined ? `시승 별점 ${g.show.star.toFixed(1)}` : ''].filter(Boolean);
+  const sh = g.show, unveil = sh ? { size: config.unveil.sizes[sh.lv].name, where: venueText(sh.venue, sh.region), pre: sh.pre, star: sh.star ?? null, out: sh.out ?? null, art: sh.art ?? null } : undefined;
   return { key: `g${g.id}`, group: 'hq', kind: 'gen', name: np.name, label: `${g.number}세대`, maker: s.companyName, body: g.body, bodyName: bodyById(g.body).name, status: STATUS[g.status],
-    from, to, months: g.sales.length, sold: g.totalSold, review: g.reviewAvg, awards: [...(g.awards ?? [])], best, quote: g.editions[0]?.headline ?? crit?.text ?? null, tags, genId: g.id, nameplateId: np.id };
+    from, to, months: g.sales.length, sold: g.totalSold, review: g.reviewAvg, awards: [...(g.awards ?? [])], best, quote: g.editions[0]?.headline ?? crit?.text ?? null, tags, genId: g.id, nameplateId: np.id, ...(unveil ? { unveil } : {}) };
 }
 
 /** 지금까지 만든 모든 차(연대순). 콘셉트카·초고급차는 공개·완성한 것만. 6.0.1부터 자회사 모델의 지난 세대와 한정판·특별판도(그 전 저장은 기록이 없다) */
@@ -99,6 +103,8 @@ export function chronicle(s: CarState): ChronItem[] {
     if (i === 0) add(g.launchMonth, 3, 'first', `첫 차 「${np.name}」 출시`);
     else add(g.launchMonth, 1, 'car', g.number === 1 ? `새 차 「${np.name}」 출시(${bodyById(g.body).name})` : `「${dupName(np)}」 ${g.number}세대 출시`);
     if (g.opus) add(g.launchMonth, 2, 'opus', `「${dupName(np)}」 ${g.number}세대, 직속 전담팀의 수작`);
+    if (g.show) { const sh = g.show; add(g.launchMonth, sh.lv >= 3 ? 2 : 1, 'unveil', `「${dupName(np)}」 ${g.number}세대 ${config.unveil.sizes[sh.lv].name}(${venueText(sh.venue, sh.region)}), 사전 계약 ${sh.pre.toLocaleString('ko-KR')}대`); // 7.0.0 공개 행사·첫 시승 기사
+      if (sh.star !== undefined && sh.am !== undefined) add(sh.am, 1, 'unveil', `「${dupName(np)}」 ${g.number}세대 첫 시승 기사 별점 ${sh.star.toFixed(1)}(${sh.out})`); }
   });
   // 첫 흑자(연 기록, 없으면 장부)
   { const ys = new Map<number, number>();
