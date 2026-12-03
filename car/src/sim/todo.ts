@@ -102,7 +102,8 @@ function specialTodos(s: CarState, add: (key: string, kind: TodoKind, title: str
 function mobTodos(s: CarState, add: (key: string, kind: TodoKind, title: string, detail: string, goto: TodoGoto, urgent?: boolean) => void): void {
   const goto = { tab: 'company', sub: 'mob' };
   for (const d of MOB) {
-    for (const [r, x] of Object.entries(s.mob?.u[d.id] ?? {})) if (x.want >= 0 && !unitGen(s, d, x)) add(`mobCar:${d.id}:${r}`, 'mobCar', `${mobRegionName(r)} ${d.name}에 투입할 차가 없습니다`, `맞는 차: ${d.fitText}. 차가 없으면 새 차를 사지 못하고 있는 차만 굴립니다.`, goto);
+    const none = Object.entries(s.mob?.u[d.id] ?? {}).filter(([, x]) => x.want >= 0 && !unitGen(s, d, x)).map(([r]) => mobRegionName(r)); // 6.3.1 권역마다 같은 줄이 되풀이되던 것을 사업마다 한 줄로
+    if (none.length) add(`mobCar:${d.id}`, 'mobCar', `${d.name}에 투입할 차가 없습니다(${none.join('·')})`, `맞는 차: ${d.fitText}. 차가 없으면 새 차를 사지 못하고 있는 차만 굴립니다.`, goto);
     if (!mobDelegated(s) && !mobOpenError(s, d.id) && !s.mob?.u[d.id] && !s.mob?.seen.includes(d.id)) add(`mob:${d.id}`, 'mob', `모빌리티 사업 「${d.name}」${josa(d.name, '을/를')} 시작할 수 있습니다`, `${d.desc}. 권역·규모·투입 차를 고르면 다음 월 결산부터 차를 사서 굴립니다.`, goto);
   }
 }

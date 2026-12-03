@@ -1587,6 +1587,9 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   { await GG(() => { const s = window.__car.game.state; s.cash = 340120000; s.reputation = 432; s.ledger.at(-1).profit = 12340000; window.__car.render(); }); // 1.0.0 조 단위 현금·천억대 손익·세 자리 평판
     const tw2 = {}; for (const [w, h] of [[1024, 768], [1180, 820], [1280, 800], [1366, 1024]]) { await gp.setViewportSize({ width: w, height: h }); await gp.waitForTimeout(150); tw2[w] = { ...(await topWorst()), cash: await gp.locator('#cash').innerText(), pl: await gp.locator('#pl').innerText(), rep: await gp.locator('#rep').innerText() }; if (w === 1024 && G2) await gp.screenshot({ path: `${G2}/topbar-jo-1024x768.png` }); }
     check('1.0.0 상단 바 최악 조건 + 조 단위 현금(3조 4,012억)·손익 ▲1,234억·평판 432(1024~1366): 겹침·잘림 없음, 좁으면 "3.4조"', Object.values(tw2).every((x) => !x.bad.length && x.h < 80 && x.rep === '432') && tw2[1024].cash === '3.4조', JSON.stringify(tw2));
+    { await GG(() => { const s = window.__car.game.state; s.cash = 1.07e9; s.ledger.at(-1).profit = 22267000; window.__car.render(); }); await gp.setViewportSize({ width: 834, height: 1194 }); await gp.waitForTimeout(150); await topWorst(); // 6.3.1 세로 834: 10.7조·▲2,226.7억·정할 일이 함께 뜨면 메뉴가 화면 밖으로 잘리던 것
+      const t8 = await GG(() => { const t = document.getElementById('top'); return { over: t.scrollWidth - t.clientWidth, out: ['#decbtn', '#speeds', '#skipbtn', '#menubtn'].map((q) => document.querySelector(q)).filter((e) => e && e.getBoundingClientRect().width).filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth - 8 || r.height < 44; }) /* 옛 CSS는 메뉴가 오른쪽 여백(14px)을 먹고 화면 끝(834)에 붙어 잘렸다 */.map((e) => e.id) }; });
+      check('6.3.1 세로 834 상단 바 최악 조건(10.7조·▲2,226.7억·정할 일): 메뉴·다음 일까지가 화면 안, 44px(넘치면 둘째 줄)', t8.over <= 1 && !t8.out.length, JSON.stringify(t8)); }
     await GG(() => { const s = window.__car.game.state; s.cash = 1e6; s.reputation = 50; window.__car.render(); }); }
   await gp.setViewportSize({ width: 1024, height: 768 }); await GG(() => window.__car.render());
   check('0.9.0 1024×768: 본문·패널 가로 넘침 없음(표·상세·재무·연구)', await (async () => { const r = []; for (const t of ['car', 'fin', 'research']) { await gp.click(`#tabs button[data-tab="${t}"]`); await gp.waitForTimeout(100); r.push(await GG(() => { const p = document.getElementById('panel'); return Math.max(document.documentElement.scrollWidth - innerWidth, p.scrollWidth - p.clientWidth); })); } return r.every((x) => x <= 0); })());
@@ -3681,12 +3684,14 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await shot('trait');
   await zp.locator('[data-act="nsStep"][data-v="more"]').tap(); await zp.waitForTimeout(120);
   check(`6.2.0 세부 설정: 시나리오가 정한 시작 연도는 잠기고 이유 한 줄(${tag})`, (await zp.locator('[data-act="nsYear"][data-v="1970"]').isDisabled()) && (await zp.locator('#ns-box .ns-lock').first().innerText()).includes('2015년'));
+  check(`6.3.1 세부 설정: 접힌 도전 과제·시드 칸에 '펼치기' 표시, 펼치면 '접기'(${tag})`, await ZG(async () => { const sm = [...document.querySelectorAll('#ns-box details > summary')], txt = (e) => getComputedStyle(e, '::after').content; const a = sm.length === 2 && sm.every((e) => txt(e) === '"펼치기"'); sm[1].click(); await new Promise((r) => setTimeout(r, 50)); const b = txt(sm[1]) === '"접기"'; sm[1].click(); return a && b; }));
   await zp.locator('[data-act="startNew"]').tap(); await zp.waitForFunction(() => !!window.__car?.game); await ZG(() => window.__car.setSpeed(0));
   const st = await ZG(() => { const s = window.__car.game.state; return [s.start?.scen?.id, s.trait?.id, window.__car.Q.dateOf(s.week).year].join(); });
   check(`6.2.0 시나리오·성향으로 시작(전기차만·기술 중심·2015년)(${tag})`, st === 'evOnly,tech,2015', st);
   await zp.locator('#tabs button[data-tab="today"]').tap(); await zp.waitForSelector('#panel .sc-line');
   const sl = await zp.locator('#panel .sc-line').innerText();
   check(`6.2.0 오늘 탭 목표 진행 한 줄(다음 목표·지금·기한)(${tag})`, sl.includes('시나리오 「전기차만」') && sl.includes('다음 목표') && sl.includes('기한'), sl.replace(/\s+/g, ' '));
+  check(`6.3.1 시작한 달의 누적 판매는 '0만 대'가 아니라 '0대'(${tag})`, sl.includes('지금 누적 판매 0대') && !sl.includes('판매 0만 대'), sl.replace(/\s+/g, ' '));
   await shot('today', '#panel .sc-line');
   await devHome(zp, true); await zp.locator('[data-act="plan"]').first().tap(); await zp.waitForTimeout(150);
   if ((await ZG(() => window.__car.screen)) === 'start') await zp.locator('[data-act="pickNew"]').first().tap();
@@ -3736,6 +3741,8 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await bp.locator('#panel .mob-biz[data-biz="lease"] [data-act="mobOpen"][data-k="lease:domestic"]').tap(); await bp.waitForTimeout(200);
   const u = await BG(() => { const x = window.__car.game.state.mob?.u.lease?.domestic; return x ? [x.lv, x.by].join() : ''; });
   check(`6.3.0 국내 리스 '크게' 진출: 진출비가 나가고 카드에 규모·투입 차·이용률·손익(${tag})`, u === '2,user' && (await BG(() => window.__car.game.state.cash)) < c0 && (await bp.locator('#panel .mob-biz[data-biz="lease"] .mob-unit:not(.mob-new)').count()) === 1 && /이용률/.test(await bp.locator('#panel .mob-biz[data-biz="lease"] .mob-unit').first().innerText()), u);
+  const fresh = await bp.locator('#panel .mob-biz[data-biz="lease"] .mob-unit').first().innerText();
+  check(`6.3.1 진출 직후(차 0대): '예상 이용률', 지난달 손익 '첫 결산 전'(${tag})`, fresh.includes('예상 이용률') && fresh.includes('첫 결산 전'), fresh.replace(/\s+/g, ' ').slice(0, 120));
   const pick = bp.locator('#panel .mob-biz[data-biz="lease"] [data-act="mobCar"][data-k="lease:domestic"]').nth(2);
   const np = await pick.getAttribute('data-v'); await pick.tap(); await bp.waitForTimeout(150);
   check(`6.3.0 투입 차 고르기(맞음·이용률 표시), 44px·가로 넘침 없음(${tag})`, (await BG(() => String(window.__car.game.state.mob.u.lease.domestic.np))) === np && /맞음 \d+% · 이용률 \d+%/.test(await bp.locator('#panel .mob-biz[data-biz="lease"] [data-act="mobCar"]').nth(1).innerText()) && await fits('#panel .mob-biz button'));
@@ -3750,11 +3757,13 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await BG(() => { window.__car.tick(4); window.__car.game.state.events.pending.length = 0; window.__car.render(); });
   await bp.locator('#tabs button[data-tab="fin"]').tap(); await BG(() => window.__car.showMonth(999)); await bp.waitForSelector('#sheet .mon');
   const mon = await bp.locator('#sheet .mon').innerText();
+  check(`6.3.1 월 결산: '판매 수입 중 사업부가 산 내 차' 줄은 판매 수입 바로 아래(${tag})`, await BG(() => (document.querySelector('#sheet .mon-mobunits')?.previousElementSibling?.textContent ?? '').startsWith('판매 수입')));
   check(`6.3.0 월 결산: 모빌리티 사업 지출·이용료 줄, 판매 수입 중 사업부가 산 차(${tag})`, mon.includes('모빌리티 사업(차 구입') && mon.includes('모빌리티 이용료') && /모빌리티 사업부가 산 내 차 [\d,]+대/.test(mon) && (await BG(() => document.documentElement.scrollWidth <= innerWidth)));
   await shot('month', '#sheet .mon-costs');
   await bp.locator('#sheet [data-act="closeSheet"]').first().tap().catch(() => {});
   await BG(() => window.__car.goCo('mob')); await bp.waitForSelector('#panel .mob-head');
   await shot('after', '#panel .mob-biz[data-biz="lease"]');
+  check(`6.3.1 사업 카드 '차 n / 목표대' 목표 대수는 한 덩어리(줄바꿈 없음), 이용률·지난달 손익(${tag})`, await BG(() => { const k = document.querySelector('#panel .mob-biz[data-biz="lease"] .mob-unit .kpi b span'); return !!k && getComputedStyle(k).whiteSpace === 'nowrap' && k.getClientRects().length === 1; }) && !(await bp.locator('#panel .mob-biz[data-biz="lease"] .mob-unit').first().innerText()).includes('첫 결산 전'));
   await bctx.close();
 }
 
