@@ -5,6 +5,7 @@ import { costCut, isDone, upkeepCut } from './research';
 import { diffOf } from './difficulty';
 import type { CarState, Role, Staff } from './types';
 import { traitAdd } from './trait';
+import { mobFleetAdd } from './mobility';
 
 const C = config.staff;
 /** 1.0.0 평판 효과: 평판 soft(100)까지는 평판 그대로, 넘으면 로그로 완만하게(200이면 133, 400이면 167). 인지도·채용 후보 능력 가산에 쓴다 */
@@ -108,7 +109,7 @@ export const salesPower = (s: CarState): number =>
 /** 영업 효과: 인지도 수렴 속도 가산(최대 +0.15) */
 export const salesAwarenessBonus = (s: CarState): number => Math.min(C.sales.awarenessMax, salesPower(s) / C.sales.awarenessDiv);
 /** 영업 효과: 법인·택시 고객층 매력 배수(최대 1.3) */
-export const salesFleetMult = (s: CarState): number => Math.min(C.sales.fleetMax, 1 + salesPower(s) / C.sales.fleetDiv);
+export const salesFleetMult = (s: CarState): number => Math.min(C.sales.fleetMax, 1 + salesPower(s) / C.sales.fleetDiv) * (s.mob ? 1 + mobFleetAdd(s) : 1); // 6.3.0 리스·무인 택시
 
 /** 본사 승급 조건: 다음 등급, 비용·평판, 이유 */
 export function hqUpgradeError(s: CarState): string | null {

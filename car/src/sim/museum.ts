@@ -129,6 +129,7 @@ export function chronicle(s: CarState): ChronItem[] {
   for (const l of s.archive?.log ?? []) { // 6.0.1 지워지지 않는 기록
     if (l.k === 'sell') add(l.m, 2, 'sub', `자회사 「${l.nm}」 매각`);
     else if (l.k === 'crisis' || l.k === 'rival') add(l.m, l.k === 'crisis' ? 2 : 1, l.k, l.nm); // 6.1.0 위기 사건(고른 대응)·경쟁사 사건
+    else if (l.k === 'mob') add(l.m, 2, 'mob', l.nm); // 6.3.0 모빌리티 진출·철수
     else { const tn = tierName(l.t ?? 0); add(l.m, l.up ? 3 : 2, 'lux', `「${l.nm}」 브랜드 격이 ${tn}${josa(tn, '으로/로')} ${l.up ? '오름' : '내려감'}`); }
   }
   for (const l of s.archive?.ltd ?? []) add(l.m, 1, 'limited', l.k === 'motor' ? `우승 기념 한정판 「${l.nm}」 ${l.u.toLocaleString('ko-KR')}대` : `「${l.mk}」 특별판 「${l.nm}」 ${l.u.toLocaleString('ko-KR')}대`);

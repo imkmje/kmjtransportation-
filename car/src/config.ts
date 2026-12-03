@@ -737,6 +737,46 @@ export const config = {
       order: { chance: [0.04, 0.06, 0.09], gain: [150, 250, 400], her: [4, 6, 8], rep: [3, 4, 6] },
     },
   },
+  // 6.3.0 모빌리티 신사업(sim/mobility.ts, 설계서 9.16). 금액 만원. 사업 4갈래를 권역마다(국내, 해외는 판매 법인이 있는 권역) 진출비 + 규모(작게·보통·크게) + 월 운영으로 한다.
+  // 차대수 목표 = fleet[규모] × 권역 배수. 목표까지 rampMonths개월에 걸쳐 내 차(투입 차)를 사고, 수명(life개월)이 다한 차는 장부 값 × residual에 팔고 새로 산다.
+  // 사업부가 사는 차는 본사 공장이 만들어 판다(내 차 판매 대수에 더함, 대당 값 = 국내 가격 × fleetDisc). 일반 주문을 밀어내지 않는다: 남는 생산 한도를 먼저 쓰고,
+  // 한도가 차 있으면 특근으로 공장 한도의 overtime.share까지 더 만든다(그 몫의 대당 원가 × (1 + overtime.cost)). 그래도 모자라면 다음 달로 미룬다.
+  // 이용료(달마다 차 한 대) = 산 값 × rev × 이용률, 운영비 = 산 값 × op × 운영비 배수, 사업장 유지비 = upkeep[규모] × 권역 배수.
+  // 투입 차 맞음(0~1) = Σ 능력치 등급/10 × w + 동력·장비 가산. 이용률 = util.base + util.fit × (맞음 − 0.5), 운영비 배수 = 1 + opFit × (0.5 − 맞음).
+  // 본업 이득(국내 차대수 ÷ 그 사업 국내 '크게' 목표, 최대 1 = 규모 몫): 법인 판매 매력(lease), 소형·전기·청년 차 수요(share), 전자·친환경 연구와 자율 주행·전고체 과제 속도(hail, 모든 권역),
+  // 모든 차 수요 + 법인 매력(robo, 자율주행 택시 보급 시대를 메움), 이용자의 재구매(투입 차 주문 = 차대수 × rebuy), 평판(달마다 rep × 규모 몫, 진출 때 enterRep)
+  // 현금 보호: 이번 달 낼 돈(차 구입 + 운영비 + 유지비 + 진출비 − 이용료)이 (현금 − 운영비 reserveMonths개월 치)를 넘으면 가장 비싼 사업부터 규모를 한 칸씩 낮추고, 작게로도 넘으면 이번 달 차를 사지 않는다. 현금이 회복되면 고른 규모로 돌아간다
+  mobility: {
+    on: true,
+    sizes: ['작게', '보통', '크게'],
+    reserveMonths: 6, rampMonths: 24, fleetDisc: 0.95,
+    overtime: { share: 0.06, cost: 0.06 },
+    regionMult: { domestic: 1, na: 0.8, eu: 0.7, em: 0.5 } as Record<string, number>,
+    util: { base: 0.75, fit: 0.4 }, opFit: 0.4,
+    auto: { share: 0.04, upMonths: 36 }, // 위임(기획 임원 '모빌리티 사업 자동 운영'): 해마다 1월(사업이 새로 열리면 그달), 진출비 + 첫해 차 구입 어림이 현금의 share 안인 가장 큰 규모로. 진출한 지 upMonths개월이 지난 사업은 같은 기준으로 한 칸 키운다
+    biz: [
+      { id: 'lease', name: '장기 대여·리스', short: '리스', desc: '내 차를 법인과 개인에게 몇 해씩 빌려준다', open: { year: 1992, hq: 3, tech: null as string | null, auto: false },
+        fleet: [3000, 8000, 16000], entry: 300000, upkeep: [5000, 12000, 25000], life: 36, rev: 0.03, op: 0.004, residual: 0.4,
+        bodies: ['sedanS', 'sedanM', 'sedanL', 'hatch', 'suvS', 'suv', 'suvL', 'minivan', 'pickup'] as string[], w: { P: 0, E: 0.3, U: 0.3, D: 0, Q: 0.4 }, pt: { hybrid: 0.08, diesel: 0.04, ev: 0.04 } as Record<string, number>, opts: {} as Record<string, number>,
+        fitText: '세단·SUV·미니밴·픽업 가운데 품질(내구)·연비·실용이 좋은 차',
+        rebuy: 0.004, rep: 0.02, enterRep: 1, gain: { fleet: 0.1 } },
+      { id: 'share', name: '차량 공유', short: '공유', desc: '도시에서 시간 단위로 빌려준다', open: { year: 2010, hq: 4, tech: null as string | null, auto: false },
+        fleet: [1500, 4000, 8000], entry: 1000000, upkeep: [8000, 20000, 40000], life: 48, rev: 0.06, op: 0.025, residual: 0.25,
+        bodies: ['kei', 'hatch', 'sedanS', 'suvS'] as string[], w: { P: 0, E: 0.5, U: 0.3, D: 0, Q: 0.2 }, pt: { ev: 0.15, hybrid: 0.05 } as Record<string, number>, opts: {} as Record<string, number>,
+        fitText: '경차·해치백·소형 세단·소형 SUV 가운데 연비·실용이 좋은 차(전기차면 더 좋음)',
+        rebuy: 0.003, rep: 0.03, enterRep: 2, gain: { demand: 0.05, bodies: ['kei', 'hatch', 'sedanS', 'suvS'] as string[], segment: 'youth' } },
+      { id: 'hail', name: '호출 서비스', short: '호출', desc: '운전기사가 있는 차를 앱으로 부른다', open: { year: 2015, hq: 4, tech: 'el_nav' as string | null, auto: false },
+        fleet: [2000, 5000, 10000], entry: 3000000, upkeep: [20000, 50000, 100000], life: 48, rev: 0.098, op: 0.06, residual: 0.2,
+        bodies: ['sedanS', 'sedanM', 'sedanL', 'suv', 'minivan'] as string[], w: { P: 0, E: 0.25, U: 0.4, D: 0, Q: 0.35 }, pt: { hybrid: 0.1, ev: 0.1 } as Record<string, number>, opts: { adas: 0.05, autonomy2: 0.05, autonomy3: 0.05, autonomy4: 0.05 } as Record<string, number>,
+        fitText: '세단·중형 SUV·미니밴 가운데 실용·품질이 좋은 차(하이브리드·전기차, 주행 보조 장비면 더 좋음)',
+        rebuy: 0.001, rep: 0.03, enterRep: 2, gain: { research: 0.15, fields: ['electronics', 'eco'] as string[], future: 0.1, projects: ['auto', 'solid'] as string[] } },
+      { id: 'robo', name: '무인 택시', short: '무인', desc: '운전석 없이 달리는 택시. 차를 사지 않는 사람이 늘어나는 시대의 본업 감소를 메운다', open: { year: 0, hq: 5, tech: null as string | null, auto: true },
+        fleet: [5000, 15000, 40000], entry: 20000000, upkeep: [100000, 250000, 600000], life: 60, rev: 0.07, op: 0.035, residual: 0.15,
+        bodies: ['hatch', 'sedanM', 'suvS', 'suv', 'minivan'] as string[], w: { P: 0, E: 0.3, U: 0.4, D: 0, Q: 0.3 }, pt: { ev: 0.15 } as Record<string, number>, opts: { autonomy4: 0.15 } as Record<string, number>, need: ['autonomy3', 'autonomy4'] as string[],
+        fitText: '해치백·중형 세단·SUV·미니밴 가운데 자율주행 3·4단계 장비를 넣은 차(전기차·4단계면 더 좋음)',
+        rebuy: 0.002, rep: 0.08, enterRep: 5, gain: { demand: 0.06, fleet: 0.1 } },
+    ],
+  },
   // 6.0.0 차 박물관·회사 연대기(설계서 9.13). 기록을 읽기만 한다(균형 변화 없음)
   crisis: { // 6.1.0 위기 사건·경쟁사 사건(설계서 9.14). '벌칙 없음' 원칙의 예외(사용자 승인): 잠깐 판매·현금이 줄지만 파산까지는 가지 않게. 무작위는 시드 해시
     on: true,

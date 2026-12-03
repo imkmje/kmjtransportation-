@@ -232,12 +232,13 @@ export interface LedgerEntry {
   world?: Record<string, LedgerWorld>; tariff?: number; ship?: number; worldUpkeep?: number; worldInv?: number; // 4.0.0 권역별 몫(revenue·cogs에 들어 있음), 관세·운송비·판매 법인 유지비(profit에서 뺌), 진출비·법인 투자(oneOff에 들어 있음). 해외가 없던 달에는 없다
   subDiv?: number; subInv?: number; // 3.0.0 자회사 배당(profit에 더한다)·자회사 설립·투자(oneOff에 들어 있음). 자회사가 없던 달에는 없다
   future?: number; // 5.8.0 미래 기술 과제 투자 + 연구소 유지비(profit에서 뺌). 쓰지 않은 달에는 없다
+  mob?: number; mobRev?: number; mobUnits?: number; mobInv?: number; // 6.3.0 모빌리티 사업 지출(운영비·사업장 유지비·차 구입, profit에서 뺌)·수입(이용료·중고차 매각, profit에 더함)·사업부가 사 간 내 차 대수(sold에 들어 있음, 차 값은 revenue에)·진출비(oneOff에 들어 있음). 쓰지 않은 달에는 없다
   special?: number; specialRev?: number; // 5.9.0 특별한 차 지출(착수비·부서 공사비·유지비·초고급차 생산 원가, profit에서 뺌)·수입(초고급차 판매·맞춤 제작 웃돈·특별 주문, profit에 더함). 쓰지 않은 달에는 없다
   motor?: number; motorRev?: number; // 5.6.0 모터스포츠 예산(profit에서 뺌)·우승 기념 한정판 판매(profit에 더함). 모터스포츠를 쓰지 않은 달에는 없다
   cars?: LedgerCar[]; execPay?: number; research?: number; // 0.9.0 월 결산 창용(예전 장부에는 없다): 차종별 한 줄, salaries 중 임원 몫, oneOff 중 연구 시작 비용
 }
 /** 0.9.0 장부의 차종별 한 줄(세대 ID). 이익 = 매출 − 원가 − 광고 − 리콜 */
-export interface LedgerCar { id: number; sold: number; revenue: number; cogs: number; marketing: number; recall: number; exp?: { sold: number; revenue: number; landed: number } } // exp(4.0.0): 수출 몫(sold·revenue·원가는 위 칸에 들어 있음), landed 관세 + 운송비(이익에서 뺀다)
+export interface LedgerCar { id: number; sold: number; revenue: number; cogs: number; marketing: number; recall: number; fleet?: number; exp?: { sold: number; revenue: number; landed: number } } // exp(4.0.0): 수출 몫(sold·revenue·원가는 위 칸에 들어 있음), landed 관세 + 운송비(이익에서 뺀다)
 
 /** 연구 상태(10장). done: 완료한 기술 ID(반복 기술은 여러 번), active: 진행 중(시작 순), early: 등장 연도보다 먼저 완료해 "세계 최초"를 아직 쓰지 않은 기술 */
 export interface ResearchState {
@@ -443,7 +444,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 21;
+  saveVersion: 22;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -483,6 +484,7 @@ export interface CarState {
   future?: FutureState; // 5.8.0 미래 기술 대형 과제(형식 17). 없으면 아직 쓰지 않음(결과가 5.7.5와 같다)
   trait?: { id: Exclude<TraitId, 'none'>; since: number; got: string[] }; // 6.2.0 회사 성향(형식 21). since: 적용 시작 주, got: 이룬 성향 이정표. 없으면 성향 없음
   traitPick?: { notice?: true }; // 6.2.0 옛 판(형식 20 이하): 성향을 한 번 고를 수 있음(notice: 오늘 탭 안내 한 줄)
+  mob?: MobState; // 6.3.0 모빌리티 신사업(형식 22). 없으면 아직 쓰지 않음(결과가 6.2.0과 같다)
   crisis?: CrisisState; // 6.1.0 위기 사건·경쟁사 사건(형식 20). 없으면 꺼짐(6.0.1과 같다). 새 게임 화면의 기본은 보통
   archive?: ArchiveState; // 6.0.1 박물관·연대기용 짧은 기록(형식 19). 없으면 아직 남길 일이 없었음. 판매·현금·평판 계산은 읽지 않는다
   motor?: MotorState; // 5.6.0 모터스포츠(형식 14). 없으면 아직 쓰지 않음(결과가 5.5.1과 같다)
@@ -491,7 +493,7 @@ export interface CarState {
   years?: Record<string, YearLog>; // 0.8.0 연 보고서용 해마다의 기록(연도 → 기록). 없으면(예전 저장) 장부·차 기록으로 계산할 수 있는 것만 보인다. 저장 형식은 그대로 4
 }
 /** 한 해의 기록(0.8.0): 평판 이유별 합, 세대 ID별 이익, 연구 완료, 월 결산 합계(months개월), 연말(12월 결산) 현금·직원 수·임원 */
-export interface YearLog { rep: Record<string, number>; cars: Record<string, number>; research: string[]; revenue: number; profit: number; sold: number; months: number; cash?: number; staff?: number; execs?: string[]; repEnd?: number; world?: Record<string, { sold: number; revenue: number; profit: number }>; future?: number; special?: { spent: number; rev: number } } // special(5.9.0): 특별한 차 지출·수입 합 // future(5.8.0): 미래 기술 지출 합(과제 투자 + 연구소 유지비) // world(4.0.0): 권역별 합 // repEnd(1.5.0): 12월 결산 뒤 평판
+export interface YearLog { rep: Record<string, number>; cars: Record<string, number>; research: string[]; revenue: number; profit: number; sold: number; months: number; cash?: number; staff?: number; execs?: string[]; repEnd?: number; world?: Record<string, { sold: number; revenue: number; profit: number }>; future?: number; special?: { spent: number; rev: number }; mob?: { spent: number; rev: number; units: number } } // mob(6.3.0): 모빌리티 지출·수입·사업부가 사 간 대수 // special(5.9.0): 특별한 차 지출·수입 합 // future(5.8.0): 미래 기술 지출 합(과제 투자 + 연구소 유지비) // world(4.0.0): 권역별 합 // repEnd(1.5.0): 12월 결산 뒤 평판
 
 // ---------- 명령 ----------
 export type Command =
@@ -607,6 +609,9 @@ export type Command =
   | { type: 'setFutureElite'; project: string | null } // 직속 전담팀 배치(null = 빼기)
   | { type: 'buildFutureLab' } // 전용 연구소 다음 등급
   | { type: 'ackFuture'; project: string } // 열림·단계 완료를 봤다
+  // ---------- 6.3.0 모빌리티 신사업 ----------
+  | { type: 'mobSet'; biz: string; region: string; size?: number | null; car?: number | null } // 진출·규모(0~2, null = 철수)·투입 차(차종 ID, null = 자동). size·car를 빼면 그대로
+  | { type: 'ackMob' } // 새로 열린 사업을 봤다
   // ---------- 5.9.0 특별한 차 ----------
   | { type: 'startConcept'; body: string; theme: SpecialTheme; step: number; brand?: number | null; name?: string } // brand: 고급 브랜드 자회사 ID(생략·null = 본사)
   | { type: 'startHalo'; body: string; step: number; brand?: number | null; elite?: boolean; name?: string }
@@ -641,9 +646,18 @@ export interface ArchGen { sid: number; mk: string; nm: string; bd: string; no: 
 /** 한정판(motor 우승 기념 · lux 고급 브랜드 특별판): 이름, 낸 달, 대수, 바탕 차 이름, 만든 곳, 차급, 바탕 본사 세대 ID(motor) 또는 모습(lux) */
 export interface ArchLimited { k: 'motor' | 'lux'; nm: string; m: number; u: number; base: string; mk: string; bd: string; gid?: number; lk?: ArchLook }
 /** 연대기 한 줄: 고급 브랜드 격 변화(t 새 격, up 올랐나), 자회사 매각 */
-export interface ArchLog { m: number; k: 'lux' | 'sell' | 'crisis' | 'rival'; nm: string; t?: number; up?: boolean } // crisis·rival(6.1.0): nm에 연대기 문장
+export interface ArchLog { m: number; k: 'lux' | 'sell' | 'crisis' | 'rival' | 'mob'; nm: string; t?: number; up?: boolean } // crisis·rival(6.1.0): nm에 연대기 문장
 /** since: 이 달부터 기록이 남는다(6.0.1 전 저장을 변환한 판만), run: 자회사 모델(자회사 ID:차급)의 이번 세대 누적 판매 */
 export interface ArchiveState { since?: number; gens: ArchGen[]; ltd: ArchLimited[]; log: ArchLog[]; run: Record<string, number> }
+
+// ---------- 6.3.0 모빌리티 신사업(설계서 9.16) ----------
+/** 권역 하나의 사업: lv 규모(0~2), want 고른 규모(현금 보호로 낮춘 동안), np 투입 차종(null = 자동), n 운영 중인 차 대수, val 그 차들의 장부 값(만원), since 진출 달,
+ *  by 'auto' 위임이 정함(사용자가 손대면 'user'), cut 현금 보호로 낮춘 마지막 달, rev·cost 누적 수입·지출, units 누적 구입 대수 */
+export interface MobUnit { lv: number; want: number; np: number | null; n: number; val: number; since: number; by: 'user' | 'auto'; cut?: number; rev: number; cost: number; units: number; last?: MobMonth }
+/** 지난달 한 줄(화면용): 구입 대수, 이용률, 수입, 지출, 투입 차 세대 ID */
+export interface MobMonth { buy: number; util: number; rev: number; cost: number; gen: number | null }
+/** biz → 권역 → 사업. seen: 오늘 탭에서 본 열린 사업, spent·earned 누적, units 누적 구입 대수 */
+export interface MobState { u: Record<string, Record<string, MobUnit>>; seen: string[]; spent: number; earned: number; units: number; inv?: number; rep?: number } // inv: 이번 달 진출비(oneOff에 들어 있음, 장부의 mobInv 칸용), rep: 이번 달 진출 평판(결산에서 더함)
 
 // ---------- 6.1.0 위기 사건·경쟁사 사건(설계서 9.14) ----------
 export type CrisisMode = 'off' | 'normal' | 'often';
