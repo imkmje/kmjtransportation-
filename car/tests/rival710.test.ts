@@ -21,7 +21,7 @@ const N = config.nemesis;
 const FIX = 'car/tests/fixtures/save-v24.json'; // 7.0.0 코드로 형식 23 픽스처를 위임 봇(랜드마크·공개 행사 위임)으로 3년여 이어 돌린 2034년 1월 판: 본사 7등급, 자회사 4곳(최대), 직원 40명
 const raw = (f = FIX) => JSON.parse(readFileSync(f, 'utf8')) as CarState;
 const load = () => Game.fromJSON(raw());
-const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j)).digest('hex'); };
+const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j).replace(/원을 (\d+)개월에 나눠/g, '원를 $1개월에 나눠')).digest('hex'); }; // 7.1.1 랜드마크 위임 보고 글의 조사('원를' → '원을')만 바꾼 것은 옛 기준값과 비교할 때 되돌린다
 const clone = (g: Game) => Game.fromJSON(JSON.parse(JSON.stringify(g.toJSON())));
 const nameOf = (g: Generation) => `차${g.id}`;
 /** 숙적을 직접 정한 판(자동으로 바뀌지 않게 user) */

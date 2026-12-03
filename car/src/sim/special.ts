@@ -61,7 +61,7 @@ export function conceptError(s: CarState, o: { body: string; theme: string; step
   if (!C.themes.some((t) => t.id === o.theme)) return '없는 주제입니다.';
   const se = stepError(o.step, C.cost.length); if (se) return se;
   if (o.brand != null && !brandOf(s, o.brand)) return '고급 브랜드를 찾을 수 없습니다.';
-  if (freeCash(s) < conceptCost(s, o.step)) return `현금이 모자랍니다. 착수비 ${won(conceptCost(s, o.step))}를 내고도 운영비 ${SP.reserveMonths}개월 치가 남아야 합니다.`;
+  if (freeCash(s) < conceptCost(s, o.step)) return `현금이 모자랍니다. 착수비 ${won(conceptCost(s, o.step))}${josa(won(conceptCost(s, o.step)), '을/를')} 내고도 운영비 ${SP.reserveMonths}개월 치가 남아야 합니다.`;
   return null;
 }
 export function haloOpenError(s: CarState): string | null {
@@ -80,7 +80,7 @@ export function haloError(s: CarState, o: { body: string; step: number; brand?: 
   const se = stepError(o.step, H.cost.length); if (se) return se;
   if (o.brand != null && !brandOf(s, o.brand)) return '고급 브랜드를 찾을 수 없습니다.';
   if (o.elite) { const ee = eliteHaloError(s); if (ee) return ee; }
-  if (freeCash(s) < haloCost(s, o.step)) return `현금이 모자랍니다. 개발비 ${won(haloCost(s, o.step))}를 내고도 운영비 ${SP.reserveMonths}개월 치가 남아야 합니다.`;
+  if (freeCash(s) < haloCost(s, o.step)) return `현금이 모자랍니다. 개발비 ${won(haloCost(s, o.step))}${josa(won(haloCost(s, o.step)), '을/를')} 내고도 운영비 ${SP.reserveMonths}개월 치가 남아야 합니다.`;
   return null;
 }
 export function shopError(s: CarState): string | null {
@@ -89,7 +89,7 @@ export function shopError(s: CarState): string | null {
   if (sh?.build) return '맞춤 제작 부서 공사 중입니다.';
   if (lv > SH.levels.length) return '맞춤 제작 부서가 최고 등급입니다.';
   if (s.hqLevel < SH.hq) return `본사 ${SH.hq}등급(${config.hq.levels[SH.hq - 1].name})부터 세울 수 있습니다.`;
-  if (freeCash(s) < SH.levels[lv - 1].cost) return `현금이 모자랍니다. 공사비 ${won(SH.levels[lv - 1].cost)}를 내고도 운영비 ${SP.reserveMonths}개월 치가 남아야 합니다.`;
+  if (freeCash(s) < SH.levels[lv - 1].cost) return `현금이 모자랍니다. 공사비 ${won(SH.levels[lv - 1].cost)}${josa(won(SH.levels[lv - 1].cost), '을/를')} 내고도 운영비 ${SP.reserveMonths}개월 치가 남아야 합니다.`;
   return null;
 }
 

@@ -18,7 +18,7 @@ const U = config.unveil;
 const FIX = 'car/tests/fixtures/save-v23.json'; // 6.4.0 코드로 형식 22 픽스처를 위임 봇(랜드마크·모빌리티 위임, 8등급 봇)으로 6년 이어 돌린 2030년 판: 본사 7등급, 해외 3권역 판매 법인, 기획 임원, 브랜드 체험관 완공
 const raw = (f = FIX) => JSON.parse(readFileSync(f, 'utf8')) as CarState;
 const load = () => Game.fromJSON(raw());
-const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j)).digest('hex'); };
+const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j).replace(/원을 (\d+)개월에 나눠/g, '원를 $1개월에 나눠')).digest('hex'); }; // 7.1.1 랜드마크 위임 보고 글의 조사('원를' → '원을')만 바꾼 것은 옛 기준값과 비교할 때 되돌린다
 const launchCmd = (pid: number, show?: { lv: number; venue?: string }) => ({ type: 'launch' as const, projectId: pid, price: 1200, marketing: 1, color: 'red', wheels: 0 as const, ...(show ? { show } : {}) });
 /** 첫 차를 출시한 판(같은 시드면 개발까지 같다) */
 const first = (show?: { lv: number; venue?: string }) => { const { g, pid } = devReady(1, 2); const c0 = g.state.cash, r0 = g.state.reputation; ok(g.command(launchCmd(pid, show))); return { g, gen: allGens(g.state)[0], c0, r0 }; };

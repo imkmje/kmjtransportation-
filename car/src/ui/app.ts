@@ -133,6 +133,7 @@ export function startApp(): void {
   /** 저장용 화면 정보: 기획 초안·출시 준비 값까지(탭을 옮기거나 다시 불러와도 이어서 하도록) */
   const uiSnap = (): S.UiExtra => ({ ...ui, plan: draft || lift || launch ? JSON.parse(JSON.stringify({ draft, planTab, lift, launch })) as S.PlanSave : undefined });
   let screen: Screen = 'garage';
+  let runSpeed = 1; // 7.1.1 마지막으로 고른 진행 빠르기(멈춤·[다음 일까지] 제외). 출시 대기 자동 멈춤으로 speed가 0이 된 뒤에도 '아주 빠름'을 알아보려고
   let speed = 1, acc = 0, garageId = -1, garageSum = true, planTab: PlanTab = 'body'; // garageId: 차고 상세에서 보는 세대, garageSum: 0.9.0 차고 첫 화면(전 차종 표)
   let draft: Draft | null = null, launch: LaunchSet | null = null, lift: LiftSet | null = null, derive: DeriveSet | null = null;
   let startSel: 'full' | 'lift' | null = null; // 기획 첫 화면에서 고른 갈래(목록의 해당 버튼을 강조)
@@ -548,7 +549,7 @@ export function startApp(): void {
   let unv: { id: number; rep: number; phase: 'cover' | 'lit' | 'done'; timers: number[] } | null = null;
   const UNV_T = { lift: 1.3, done: 3.9 }; // 덮개를 벗기는 때, 장면이 끝나는 때(초)
   function unveilScene(g: Generation, rep: number): void {
-    if (!stage || !revealWanted(stage) || speed >= 4) { showReview(g, rep); return; }
+    if (!stage || !revealWanted(stage) || runSpeed >= 4) { showReview(g, rep); return; } // 7.1.1 지금 빠르기(출시 대기에서 자동으로 멈춰 0)가 아니라 고른 빠르기로 본다
     endUnveil();
     unv = { id: g.id, rep, phase: 'cover', timers: [] };
     stage.setBackdrop('dark'); $('#stage').classList.add('bg-dark'); stage.setRevealLight('dark'); stage.setYaw(-1.25); stage.setAutoRotate(true);
@@ -804,7 +805,7 @@ export function startApp(): void {
       devLog.set(p.id, list.slice(0, 14)); devPrev.set(p.id, val);
     }
   }
-  function setSpeed(v: number): void { if (v !== SKIP_SPEED) skip = null; speed = v; acc = 0; sound.setTempo(v >= 4 ? 3 : v >= 2 ? 2 : v >= 1 ? 1 : 0); renderTop(); }
+  function setSpeed(v: number): void { if (v !== SKIP_SPEED) skip = null; if (v > 0 && v !== SKIP_SPEED) runSpeed = v; speed = v; acc = 0; sound.setTempo(v >= 4 ? 3 : v >= 2 ? 2 : v >= 1 ? 1 : 0); renderTop(); }
   /** 자동 멈춤(설정에서 항목별로 끔): 알림은 늘 띄우고, 켜져 있으면 시간을 멈춘다 */
   function autoPause(k: PauseKey, text: string, head: string, open?: { label: string; fn: () => void }): void {
     const stop = pauseOn[k] && speed > 0 && !skipPause;
@@ -2621,7 +2622,7 @@ export function startApp(): void {
     const venues = lv ? `<p class="lbl" style="margin-top:12px">공개 장소</p><div class="seg show-seg ven" role="group" aria-label="공개 장소">${I.venues.map((x) => `<button data-act="lset" data-k="venue" data-v="${x.id}" aria-pressed="${ven === x.id}" ${x.why ? 'disabled' : ''} title="${esc(x.why ?? '')}">${esc(x.name)}<small>${x.why ? '잠김' : [x.pre ? `계약 +${Math.round(x.pre * 100)}%` : '', x.aw ? `인지도 +${Math.round(x.aw * 100)}%p` : '', x.rep ? `평판 +${x.rep}` : '', x.regionAw ? '권역 인지도' : ''].filter(Boolean).join(' · ') || '기본'}</small></button>`).join('')}</div>` : '';
     const pre = lv ? I.preOf(lv, ven) : 0;
     const eff = lv ? `<div class="kpis" style="margin-top:12px">${kpi('행사비', money(sz.cost))}${kpi('사전 계약 어림', `약 ${num(pre)}<span>대</span>`)}${kpi('인지도', `+${Math.round((sz.aw + v.aw) * 100)}<span>%p</span>`)}${kpi('평판', `+${sz.rep + v.rep}`)}</div>
-      <p class="hint">사전 계약 어림은 예상 평점 기준이라 실제 평론에 따라 달라집니다. 사전 계약은 출시 첫 ${config.unveil.spread}개월에 나눠 인도하고, 생산이 모자라면 다음 달로 넘깁니다. 다음 달 결산에 첫 시승 기사가 나옵니다${ib('term:시승 기사')}.${I.teased ? ` 콘셉트카 「${esc(I.teased)}」로 예고된 차라 사전 계약이 더 붙습니다.` : ''}</p>` : `<p class="hint">행사 없이 뉴스 한 줄로 출시합니다. 사전 계약·시승 기사는 없습니다.</p>`;
+      <p class="hint">사전 계약 어림은 예상 평점으로 본 값이라 실제 평론에 따라 조금 달라집니다. 사전 계약은 출시 첫 ${config.unveil.spread}개월에 나눠 인도하고, 생산이 모자라면 다음 달로 넘깁니다. 다음 달 결산에 첫 시승 기사가 나옵니다.${ib('term:시승 기사')}${I.teased ? ` 콘셉트카 「${esc(I.teased)}」로 예고된 차라 사전 계약이 더 붙습니다.` : ''}</p>` : `<p class="hint">행사 없이 뉴스 한 줄로 출시합니다. 사전 계약·시승 기사는 없습니다.</p>`;
     const last = I.last ? `<button class="btn" data-act="showLast" ${I.lastPick.lv === lv && (I.lastPick.venue ?? 'hq') === ven ? 'disabled' : ''}>지난번과 같게 · ${esc(Q.UNVEIL_SIZES[I.lastPick.lv].name)}${I.lastPick.lv ? `(${esc(Q.venueText(I.lastPick.venue ?? 'hq'))})` : ''}</button>` : '';
     return `<div class="card show-card">${head}${sizes}${why.length ? `<p class="hint">${esc(why.join(' '))}</p>` : ''}${venues}${eff}${last ? `<div class="row" style="margin-top:10px">${last}</div>` : ''}</div>`;
   }
@@ -3448,14 +3449,15 @@ export function startApp(): void {
       <p class="note">한 번에 한 곳을 짓습니다. 건설비는 공사 기간에 나눠 월 결산에서 냅니다. 그달 공사비를 내면 운영비 ${I.reserveMonths}개월 치가 남지 않을 때는 공사를 한 달 쉽니다${ib('term:랜드마크 현금 보호')}. 완공한 건물은 계속 남고, 이득도 계속됩니다.</p>${del}</div>`;
     return `<div class="cols land-wrap">${head}${I.rows.map((r) => landCard(r)).join('')}</div>`;
   }
-  /** 랜드마크 작은 그림(로우폴리 한 덩이, 쿼터뷰). st: 완공 = 색, 공사 중 = 비계, 그 밖 = 흐린 윤곽 */
+  /** 랜드마크 작은 그림(로우폴리 한 덩이, 쿼터뷰). st: 완공 = 색, 공사 중 = 비계, 지을 수 있음 = 흐린 색, 잠김 = 회색 윤곽 */
   const LAND_COL: Record<string, string> = { track: '#7f9c8a', hall: '#d98f5f', tower: '#6f86a6', design: '#b98bb0', park: '#e0b84f', flagship: '#5aa0a8' };
   const LAND_BOX: Record<string, [number, number, number][]> = { // 상자들(폭, 깊이, 높이), 차례로 쌓지 않고 옆으로 놓는다
     track: [[3.2, 2.0, 0.25], [0.8, 0.8, 0.9]], hall: [[2.2, 1.6, 1.1], [1.0, 1.6, 0.6]], tower: [[1.1, 1.1, 3.2], [1.8, 1.4, 0.5]],
     design: [[1.6, 1.6, 1.4], [1.2, 1.0, 0.8]], park: [[2.6, 2.0, 0.3], [0.6, 0.6, 1.6], [0.9, 0.9, 0.7]], flagship: [[1.8, 1.8, 1.8], [0.8, 0.8, 0.5]],
   };
   function landSvg(id: string, st: string, size = 64): string {
-    const U = 9, cx = 32, by = 46, col = st === 'done' ? LAND_COL[id] ?? '#8a96a3' : st === 'building' ? '#c9ced4' : '#e3e7ec', line = st === 'done' ? '#0B1F3A' : '#9aa5b1';
+    const pale = (hex: string) => '#' + [16, 8, 0].map((b) => Math.round(((parseInt(hex.slice(1), 16) >> b) & 255) * 0.5 + 127.5).toString(16).padStart(2, '0')).join(''); // 7.1.1 지을 수 있는 곳은 제 색을 흐리게(잠긴 곳 회색과 구별)
+    const U = 9, cx = 32, by = 46, col = st === 'done' ? LAND_COL[id] ?? '#8a96a3' : st === 'building' ? '#c9ced4' : st === 'open' ? pale(LAND_COL[id] ?? '#8a96a3') : '#e3e7ec', line = st === 'done' || st === 'open' ? '#0B1F3A' : '#9aa5b1';
     const shade = (hex: string, k: number) => { const n = parseInt(hex.slice(1), 16), c = (v: number) => Math.round(Math.min(255, Math.max(0, v * k))); return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`; };
     let x0 = 0, out = '';
     for (const [w, d, h] of LAND_BOX[id] ?? [[1.5, 1.5, 1.5]]) {

@@ -72,7 +72,7 @@ function setNem(s: CarState, ev: GameEvent[], id: string, by: 'auto' | 'user', m
 function autoPick(s: CarState, ev: GameEvent[], m: number): void {
   const st = s.nemesis!, top = closeness(s)[0];
   if (!top || m < startMonth(s) + N.startYears * MPY - 1) return;
-  if (busy(s, top.id, m)) { st.again = m + 1; return; } // 6.1.0 경쟁사 사건이 난 달은 다음 달로
+  if (busy(s, top.id, m) || (st.id && pendingNem(s))) { st.again = m + 1; return; } // 6.1.0 경쟁사 사건이 난 달은 다음 달로. 7.1.1 영입 경쟁·인수 다툼 결정이 걸려 있어도 다음 달로(바꾸면 놓친 인재·매물이 지난 숙적에게 갔다)
   const bn = top.bodies.slice(0, 2).map((b) => bodyById(b).name).join('·');
   if (st.again !== m) st.lead = st.lead?.id === top.id ? { id: top.id, n: st.lead.n + 1 } : { id: top.id, n: 1 };
   delete st.again;

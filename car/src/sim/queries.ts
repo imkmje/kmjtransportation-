@@ -112,10 +112,15 @@ function launchDemand(s: CarState, projectId: number, price: number, marketing: 
   const p = projectById(s, projectId), pv = projectPreview(s, projectId), ex = expectedReviews(s, projectId, price);
   if (!p || !pv || !ex) return null;
   const y = yearOf(s.week), m = monthOf(s.week);
-  const others = sellingGens(s).filter((g) => g.status === 'onSale').map((g) => toSaleCar(g, m));
+  const others = sellingGens(s).filter((g) => atStart || g.status === 'onSale').map((g) => toSaleCar(g, m));
   const start = awarenessStart(s.reputation, ex.avg), target = Math.max(start, awarenessTarget(s.reputation, marketing, grade(pv.stats.Q, y)));
   const car = { body: p.body, segment: p.segment, stats: pv.stats, price, powertrain: p.powertrain, options: withRequired(s, p.options), equip: equipOf(p, s), level: p.level, battery: p.battery, evPlatform: projectPlatform(s, p), variant: p.variant };
-  const aw = atStart ? start : target + (start - target) * (1 - config.awareness.rate) ** config.forecast.months; // atStart(7.0.0): 출시 때 인지도(사전 계약 어림)
+  if (atStart) { // 7.0.0 사전 계약 어림. 7.1.1 출시 때 실제 계산(game.launch)과 같은 입력: 출시 달 수명, 전작의 이름값·직원 성과 인지도. 남는 차이는 평론 난수뿐
+    const np = p.kind === 'fullchange' ? nameplateById(s, p.targetId!) : p.into !== undefined ? nameplateById(s, p.into) : undefined;
+    const eq = np?.generations.length ? carriedEquity(s, np.id, p.body).equity : 0, win = (p.wins ?? []).reduce((a, w) => a + (w.kind === 'acclaim' ? w.value : 0), 0);
+    return monthlyDemand(s, { ...car, awareness: Math.min(1, Math.min(1, start + eq) + win), life: lifeFactor(0) }, others, monthTime(m));
+  }
+  const aw = target + (start - target) * (1 - config.awareness.rate) ** config.forecast.months;
   return monthlyDemand(s, { ...car, awareness: aw, life: 1 }, others, monthTime(m));
 }
 
