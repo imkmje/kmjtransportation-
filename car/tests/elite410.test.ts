@@ -47,13 +47,13 @@ function finish(g: Game) {
 const spec = (s: CarState, body: string, segment: string, tier = 3): ProjectSpec => { const equip = recommendedEquip(s, body, segment, 'gasoline'); return { ...SPEC, name: `${body}-${segment}-${tier}`, body, segment, tier, options: stdOf(equip), equip }; };
 
 describe('4.1.0 직속 전담팀: 자리와 고용', () => {
-  it('본사 3등급 전에는 잠겨 있고(후보 없음, 영입·옮기기 불가), 3등급부터 4명 → 7등급 10명', () => {
+  it('본사 3등급 전에는 잠겨 있고(후보 없음, 영입·옮기기 불가), 3등급부터 4명 → 7등급 10명 → 8등급 12명', () => {
     const g = Game.create({ seed: 1, difficulty: 'normal' }), s = g.state;
     expect(eliteInfo(s).open).toBe(false); expect(eliteCands(s)).toEqual([]);
     const r = g.command({ type: 'setElite', staffId: s.staff[0].id, on: true });
     expect(r.ok).toBe(false); if (!r.ok) expect(r.reason).toContain('본사 3등급');
     expect(g.command({ type: 'hireElite', key: '0:0' }).ok).toBe(false);
-    expect(E.seats.slice(2)).toEqual([4, 5, 7, 8, 10]);
+    expect(E.seats.slice(2)).toEqual([4, 5, 7, 8, 10, 12]); // 6.4.0 8등급 12명
   });
   it('자리 상한: 3등급 4명까지 영입되고 5번째는 거절. 전담팀원은 정원 밖이라 일반 채용 정원은 그대로', () => {
     const g = at(1985, 3), s = g.state, cap = staffCap(s), n0 = staffCount(s);
@@ -270,14 +270,14 @@ describe('4.1.0 저장 형식 12', () => {
     const h = Game.fromJSON(g.toJSON());
     for (let i = 0; i < 60; i++) { g.tick(); h.tick(); }
     expect(JSON.stringify(h.state)).toBe(JSON.stringify(g.state));
-    expect(h.state.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(22);
+    expect(h.state.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(23);
   });
   it('형식 11 fixture(4.0.0으로 만든 2003년 판): 12로 올라오고 전담팀·전 직원은 없음, 인수 브랜드의 옛 모델 이름(F-160)은 새 이름으로, 이어서 돌린 결과와 저장 왕복이 같다', () => {
     const raw = JSON.parse(readFileSync('car/tests/fixtures/save-v11.json', 'utf8')) as CarState;
     expect(raw.saveVersion).toBe(11);
     const old = raw.subs!.find((x) => x.from === 'porty')!.models.find((m) => m.body === 'pickup');
     const a = Game.fromJSON(raw), s = a.state;
-    expect(s.saveVersion).toBe(22); expect(s.elite).toBeUndefined(); expect(s.former).toBeUndefined();
+    expect(s.saveVersion).toBe(23); expect(s.elite).toBeUndefined(); expect(s.former).toBeUndefined();
     if (old) { expect(old.name).toBe('F-160'); expect(s.subs!.find((x) => x.from === 'porty')!.models.find((m) => m.body === 'pickup')!.name).toBe('P-170'); }
     for (let i = 0; i < 12; i++) toMonthEnd(a);
     const b = Game.fromJSON(JSON.parse(JSON.stringify(a.toJSON())));

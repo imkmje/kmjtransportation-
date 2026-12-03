@@ -232,6 +232,7 @@ export interface LedgerEntry {
   world?: Record<string, LedgerWorld>; tariff?: number; ship?: number; worldUpkeep?: number; worldInv?: number; // 4.0.0 권역별 몫(revenue·cogs에 들어 있음), 관세·운송비·판매 법인 유지비(profit에서 뺌), 진출비·법인 투자(oneOff에 들어 있음). 해외가 없던 달에는 없다
   subDiv?: number; subInv?: number; // 3.0.0 자회사 배당(profit에 더한다)·자회사 설립·투자(oneOff에 들어 있음). 자회사가 없던 달에는 없다
   future?: number; // 5.8.0 미래 기술 과제 투자 + 연구소 유지비(profit에서 뺌). 쓰지 않은 달에는 없다
+  land?: number; // 6.4.0 랜드마크 공사비(달마다 나눠 냄) + 유지비(profit에서 뺌). 쓰지 않은 달에는 없다
   mob?: number; mobRev?: number; mobUnits?: number; mobInv?: number; // 6.3.0 모빌리티 사업 지출(운영비·사업장 유지비·차 구입, profit에서 뺌)·수입(이용료·중고차 매각, profit에 더함)·사업부가 사 간 내 차 대수(sold에 들어 있음, 차 값은 revenue에)·진출비(oneOff에 들어 있음). 쓰지 않은 달에는 없다
   special?: number; specialRev?: number; // 5.9.0 특별한 차 지출(착수비·부서 공사비·유지비·초고급차 생산 원가, profit에서 뺌)·수입(초고급차 판매·맞춤 제작 웃돈·특별 주문, profit에 더함). 쓰지 않은 달에는 없다
   motor?: number; motorRev?: number; // 5.6.0 모터스포츠 예산(profit에서 뺌)·우승 기념 한정판 판매(profit에 더함). 모터스포츠를 쓰지 않은 달에는 없다
@@ -444,7 +445,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 22;
+  saveVersion: 23;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -456,7 +457,7 @@ export interface CarState {
   status: 'playing' | 'gameOver';
   staff: Staff[];
   candidates: Candidate[]; // 채용 후보(공고를 내면 3명)
-  hqLevel: number; // 본사 등급 1~7(9.2, 3.0.0에 6·7등급)
+  hqLevel: number; // 본사 등급 1~8(9.2, 3.0.0에 6·7등급, 6.4.0에 8등급)
   factory: { level: number; build: { level: number; doneMonth: number } | null }; // 공장 등급 1~5, 증설 공사(doneMonth 달 초부터 새 등급)
   batteryPlant: { level: number; build: { level: number; doneMonth: number } | null }; // 1.2.0 배터리 자체 생산 등급(0 = 없음), 건설 공사(공장과 같은 방식)
   projects: Project[];
@@ -484,6 +485,7 @@ export interface CarState {
   future?: FutureState; // 5.8.0 미래 기술 대형 과제(형식 17). 없으면 아직 쓰지 않음(결과가 5.7.5와 같다)
   trait?: { id: Exclude<TraitId, 'none'>; since: number; got: string[] }; // 6.2.0 회사 성향(형식 21). since: 적용 시작 주, got: 이룬 성향 이정표. 없으면 성향 없음
   traitPick?: { notice?: true }; // 6.2.0 옛 판(형식 20 이하): 성향을 한 번 고를 수 있음(notice: 오늘 탭 안내 한 줄)
+  land?: LandState; // 6.4.0 랜드마크(형식 23). 없으면 아직 짓지 않음(결과가 6.3.1과 같다)
   mob?: MobState; // 6.3.0 모빌리티 신사업(형식 22). 없으면 아직 쓰지 않음(결과가 6.2.0과 같다)
   crisis?: CrisisState; // 6.1.0 위기 사건·경쟁사 사건(형식 20). 없으면 꺼짐(6.0.1과 같다). 새 게임 화면의 기본은 보통
   archive?: ArchiveState; // 6.0.1 박물관·연대기용 짧은 기록(형식 19). 없으면 아직 남길 일이 없었음. 판매·현금·평판 계산은 읽지 않는다
@@ -493,7 +495,7 @@ export interface CarState {
   years?: Record<string, YearLog>; // 0.8.0 연 보고서용 해마다의 기록(연도 → 기록). 없으면(예전 저장) 장부·차 기록으로 계산할 수 있는 것만 보인다. 저장 형식은 그대로 4
 }
 /** 한 해의 기록(0.8.0): 평판 이유별 합, 세대 ID별 이익, 연구 완료, 월 결산 합계(months개월), 연말(12월 결산) 현금·직원 수·임원 */
-export interface YearLog { rep: Record<string, number>; cars: Record<string, number>; research: string[]; revenue: number; profit: number; sold: number; months: number; cash?: number; staff?: number; execs?: string[]; repEnd?: number; world?: Record<string, { sold: number; revenue: number; profit: number }>; future?: number; special?: { spent: number; rev: number }; mob?: { spent: number; rev: number; units: number } } // mob(6.3.0): 모빌리티 지출·수입·사업부가 사 간 대수 // special(5.9.0): 특별한 차 지출·수입 합 // future(5.8.0): 미래 기술 지출 합(과제 투자 + 연구소 유지비) // world(4.0.0): 권역별 합 // repEnd(1.5.0): 12월 결산 뒤 평판
+export interface YearLog { rep: Record<string, number>; cars: Record<string, number>; research: string[]; revenue: number; profit: number; sold: number; months: number; cash?: number; staff?: number; execs?: string[]; repEnd?: number; world?: Record<string, { sold: number; revenue: number; profit: number }>; future?: number; special?: { spent: number; rev: number }; mob?: { spent: number; rev: number; units: number }; land?: number } // land(6.4.0): 랜드마크 공사비·유지비 합 // mob(6.3.0): 모빌리티 지출·수입·사업부가 사 간 대수 // special(5.9.0): 특별한 차 지출·수입 합 // future(5.8.0): 미래 기술 지출 합(과제 투자 + 연구소 유지비) // world(4.0.0): 권역별 합 // repEnd(1.5.0): 12월 결산 뒤 평판
 
 // ---------- 명령 ----------
 export type Command =
@@ -612,6 +614,8 @@ export type Command =
   // ---------- 6.3.0 모빌리티 신사업 ----------
   | { type: 'mobSet'; biz: string; region: string; size?: number | null; car?: number | null } // 진출·규모(0~2, null = 철수)·투입 차(차종 ID, null = 자동). size·car를 빼면 그대로
   | { type: 'ackMob' } // 새로 열린 사업을 봤다
+  // ---------- 6.4.0 랜드마크 ----------
+  | { type: 'landBuild'; id: string; region?: string } // 착공(region: 해외 플래그십 전시관의 권역)
   // ---------- 5.9.0 특별한 차 ----------
   | { type: 'startConcept'; body: string; theme: SpecialTheme; step: number; brand?: number | null; name?: string } // brand: 고급 브랜드 자회사 ID(생략·null = 본사)
   | { type: 'startHalo'; body: string; step: number; brand?: number | null; elite?: boolean; name?: string }
@@ -646,7 +650,7 @@ export interface ArchGen { sid: number; mk: string; nm: string; bd: string; no: 
 /** 한정판(motor 우승 기념 · lux 고급 브랜드 특별판): 이름, 낸 달, 대수, 바탕 차 이름, 만든 곳, 차급, 바탕 본사 세대 ID(motor) 또는 모습(lux) */
 export interface ArchLimited { k: 'motor' | 'lux'; nm: string; m: number; u: number; base: string; mk: string; bd: string; gid?: number; lk?: ArchLook }
 /** 연대기 한 줄: 고급 브랜드 격 변화(t 새 격, up 올랐나), 자회사 매각 */
-export interface ArchLog { m: number; k: 'lux' | 'sell' | 'crisis' | 'rival' | 'mob'; nm: string; t?: number; up?: boolean } // crisis·rival(6.1.0): nm에 연대기 문장
+export interface ArchLog { m: number; k: 'lux' | 'sell' | 'crisis' | 'rival' | 'mob' | 'land'; nm: string; t?: number; up?: boolean } // crisis·rival(6.1.0): nm에 연대기 문장
 /** since: 이 달부터 기록이 남는다(6.0.1 전 저장을 변환한 판만), run: 자회사 모델(자회사 ID:차급)의 이번 세대 누적 판매 */
 export interface ArchiveState { since?: number; gens: ArchGen[]; ltd: ArchLimited[]; log: ArchLog[]; run: Record<string, number> }
 
@@ -658,6 +662,12 @@ export interface MobUnit { lv: number; want: number; np: number | null; n: numbe
 export interface MobMonth { buy: number; util: number; rev: number; cost: number; gen: number | null }
 /** biz → 권역 → 사업. seen: 오늘 탭에서 본 열린 사업, spent·earned 누적, units 누적 구입 대수 */
 export interface MobState { u: Record<string, Record<string, MobUnit>>; seen: string[]; spent: number; earned: number; units: number; inv?: number; rep?: number } // inv: 이번 달 진출비(oneOff에 들어 있음, 장부의 mobInv 칸용), rep: 이번 달 진출 평판(결산에서 더함)
+
+// ---------- 6.4.0 랜드마크(설계서 9.17) ----------
+/** 랜드마크 하나: since 착공 달, left 남은 공사 달(0 = 완공), paid 낸 공사비, done 완공 달, region 해외 권역(flagship), by 'auto' 위임이 지음, hold 현금 보호로 공사를 쉬는 중 */
+export interface Landmark { since: number; left: number; paid: number; done?: number; region?: string; by: 'user' | 'auto'; hold?: true }
+/** b: 지은(짓는) 랜드마크, spent: 누적 공사비·유지비 */
+export interface LandState { b: Record<string, Landmark>; spent: number }
 
 // ---------- 6.1.0 위기 사건·경쟁사 사건(설계서 9.14) ----------
 export type CrisisMode = 'off' | 'normal' | 'often';

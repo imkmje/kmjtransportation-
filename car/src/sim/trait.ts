@@ -11,12 +11,17 @@ export const TRAITS = Object.keys(T.list) as Exclude<TraitId, 'none'>[];
 export const traitDef = (id: Exclude<TraitId, 'none'>): Def => T.list[id];
 
 /** 성향 가산(없으면 0). 예: 연구 속도 +10%면 0.1 */
-export const traitAdd = (s: Pick<CarState, 'trait'>, k: TraitKey): number => (s.trait ? ((T.list[s.trait.id].add as Partial<Record<TraitKey, number>>)[k] ?? 0) : 0);
+/** 6.4.0 완공한 랜드마크의 같은 칸 가산(성향 가산에 더한다). 랜드마크가 없으면 0 */
+export const landAdd = (s: Pick<CarState, 'land'>, k: TraitKey): number => { let v = 0; if (s.land) for (const d of config.landmark.list) if (s.land.b[d.id]?.left === 0) v += d.add[k] ?? 0; return v; };
+/** 6.4.0 해외 플래그십 전시관: 그 권역 인지도 목표 가산 */
+export const landRegionAw = (s: Pick<CarState, 'land'>, rid: string): number => { let v = 0; if (s.land) for (const d of config.landmark.list) { const b = s.land.b[d.id]; if (d.region && b?.left === 0 && b.region === rid) v += d.region.aw; } return v; };
+/** 성향 가산 + 랜드마크 가산(6.4.0). 둘 다 없으면 0(결과가 6.1.0과 같다) */
+export const traitAdd = (s: Pick<CarState, 'trait' | 'land'>, k: TraitKey): number => (s.trait ? ((T.list[s.trait.id].add as Partial<Record<TraitKey, number>>)[k] ?? 0) : 0) + (s.land ? landAdd(s, k) : 0);
 
 /** 화면용 가산 한 줄: "+10%", "−3%", "+0.15점", "+4" */
 export function addText(k: TraitKey, v: number): string {
   const u = T.keys[k].unit;
-  return u === 'pct' ? `+${Math.round(v * 100)}%` : u === 'cut' ? `−${Math.round(v * 100)}%` : u === 'pt' ? `+${v}점` : `+${v}`;
+  return u === 'pct' ? `+${Math.round(v * 100)}%` : u === 'cut' ? `−${Math.round(v * 100)}%` : u === 'pp' ? `+${Math.round(v * 100)}%p` : u === 'pt' ? `+${v}점` : `+${v}`;
 }
 export const traitLines = (id: Exclude<TraitId, 'none'>): { label: string; text: string }[] =>
   (Object.entries(T.list[id].add) as [TraitKey, number][]).map(([k, v]) => ({ label: T.keys[k].label, text: addText(k, v) }));
