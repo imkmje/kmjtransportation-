@@ -457,3 +457,38 @@ body.photo #stage{position:fixed!important;inset:0!important;width:auto!importan
 @media (max-width:899px){body #main.flow:has(.unv-card)>.stage{flex:1 1 auto;min-height:clamp(210px,34dvh,360px)}body #main.flow:has(.unv-card)>#panel{flex:none}} /* 7.1.1 세로: 카드 아래가 비지 않게 무대가 남는 높이를 쓴다 */
 .mus-unv{margin-top:10px;padding-top:10px;border-top:1px solid #e3e7ec}
 .stars{color:#0B1F3A;letter-spacing:.05em;font-weight:700}
+
+/* ---- 7.2.1 화면 움직임. 길이·곡선은 --m-* 변수(값은 config.motion, motion.ts가 넣는다). transform·opacity 위주, 누르기는 막지 않는다 ----
+   진입(.m-in)은 탭·구역이 실제로 바뀐 때만 app.ts가 붙인다(시간 흐름으로 다시 그릴 때는 붙지 않는다) */
+@keyframes m-in{from{opacity:0;transform:translateY(var(--m-shift,8px))}}
+@keyframes m-fade{from{opacity:0}}
+@keyframes m-grow{from{transform:scaleX(0)}}
+@keyframes m-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes m-pop{from{opacity:0;transform:translateY(-6px) scale(.98)}}
+#main.m-in>#panel{animation:m-in var(--m-enter) var(--m-ease)}
+#main.m-in>.stage,#main.m-in>#side,#main.m-in>#keys{animation:m-fade var(--m-enter) var(--m-ease)}
+/* 막대·진척 바·그래프·연표 막대: 화면에 들어올 때만 자란다(다시 그릴 때는 그대로) */
+#main.m-in :is(.prog,.life,.track,.pbar,.chem,.abil,.abil2)>:is(u,i){transform-origin:left center;animation:m-grow var(--m-grow) var(--m-ease)}
+#main.m-in :is(.fin-chart,.rm-bar){animation:m-wipe var(--m-grow) var(--m-ease)}
+/* 오늘 탭: 고른 일이 바뀌면 상세(가로) / 펼친 칸(세로)이 살짝 올라오며 나타난다 */
+#panel.m-sel .td-r>*,#panel.m-sel .td-wrap.on .td-in{animation:m-in var(--m-enter) var(--m-ease)}
+/* 아래 탭 선택 표시: 한 칸이 옮겨 간다(자리는 app.ts가 --ti-* 로) */
+body #tabs{position:relative}
+body #tabs.ind::before{content:"";position:absolute;left:0;top:var(--ti-y);width:var(--ti-w);height:var(--ti-h);transform:translateX(var(--ti-x));border-radius:14px;background:var(--accent);pointer-events:none}
+body #tabs.ind-go::before{transition:transform var(--m-enter) var(--m-ease),width var(--m-enter) var(--m-ease)}
+body #tabs.ind button.on{background:transparent}
+body #tabs button{transition:color var(--m-enter) var(--m-ease)}
+/* 펼치기(details): 높이와 투명도. 새로 그려진 펼친 칸은 처음부터 펼친 상태라 움직이지 않는다(지원하지 않는 브라우저는 바로) */
+details{interpolate-size:allow-keywords}
+details::details-content{block-size:0;overflow:clip;overflow-clip-margin:8px;opacity:0;transition:block-size var(--m-fold) var(--m-ease),opacity var(--m-fold) var(--m-ease),content-visibility var(--m-fold) allow-discrete}
+details[open]::details-content{block-size:auto;opacity:1}
+/* 단추 눌림: 살짝 작아짐 */
+:is(.btn,.seg button,#tabs button,.cl-it,.td-item,.td-a,.decbtn,.skipbtn,.speeds button,#menubtn,.opt,.show-a button,.cl-new){transition:transform var(--m-press) ease-out,background-color var(--m-enter) var(--m-ease),color var(--m-enter) var(--m-ease)}
+:is(.btn,.seg button,#tabs button,.cl-it,.td-a,.decbtn,.skipbtn,.speeds button,#menubtn,.show-a button,.cl-new):active:not(:disabled){transform:scale(.97)}
+:is(.td-item,.opt):active:not(:disabled){transform:scale(.99)}
+/* 메뉴 펼침·설정 등 탭 안 전체 구역: 열릴 때 */
+.topmenu:not([hidden]){animation:m-pop var(--m-enter) var(--m-ease)}
+#main>.sheet.page:not([hidden])>.report{animation:m-in var(--m-enter) var(--m-ease)}
+/* 움직임 줄이기(설정 또는 기기 동작 줄이기): 모든 전환·움직임을 바로. 길이 0이라 끝 이벤트는 그대로 온다 */
+:root.m-off *,:root.m-off *::before,:root.m-off *::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}
+:root.m-off ::details-content{transition-duration:0s!important} /* 따로 둔다: ::details-content를 모르는 브라우저가 위 규칙까지 버리지 않게 */

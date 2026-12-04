@@ -371,6 +371,10 @@ export const config = {
   // 7.2.0 재무 화면 대출 단추(화면 전용, 한도·이자는 loan): 빌리기 = 남은 한도 × borrowShares(1·2·5 × 10^n 만원으로 내림, minBorrow의 같은 자리 값이 하한) + 한도까지,
   // 갚기 = 잔액 × repayShares(내림, 하한 minRepay) + 모두 갚기(현금이 모자라면 갚을 수 있는 만큼)
   loanUi: { borrowShares: [0.1, 0.25, 0.5], minBorrow: [10000, 50000, 100000], repayShares: [0.25, 0.5], minRepay: 10000 },
+  // 7.2.1 화면 움직임(화면 전용, sim과 무관). ms 단위. CSS 변수(--m-enter 등)도 여기 값으로 정한다(motion.ts의 applyMotionVars)
+  // enter: 탭·구역 진입 페이드+밀림, roll: 숫자 굴리기, flip: 오늘 목록 항목이 제자리로 미끄러짐, flash: 지난달 손익(▲/▼) 바뀔 때 강조, grow: 막대·그래프 자라기
+  // rollMaxSpeed: 이 빠르기(아주 빠름 4배) 이상이면 숫자를 굴리지 않고 바로 바꾼다
+  motion: { enter: 220, roll: 400, flip: 220, flash: 700, grow: 450, fold: 200, press: 90, shift: 8, ease: 'cubic-bezier(.2,.8,.2,1)', rollMaxSpeed: 4 },
   nameMax: 16, // 1.5.0 차종 이름 최대 글자 수(이름 바꾸기 검증, 화면 입력칸 maxlength와 같다)
   derivative: { defectRate: 0.5 }, // 1.3.0 파생 모델 설계 중 결함은 보통의 절반 속도(차대를 그대로 쓴다). 종류별 수치는 data/variants.json
   // 1.3.0 개발 중 직원 성과: 배치된 직원마다 주당 확률 = chance × 능력, 크기는 능력에 비례(size [능력 0, 능력 100]). 프로젝트당 최대 maxPerProject건, 종류별 합계 상한 caps

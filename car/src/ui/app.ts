@@ -17,6 +17,7 @@ import { createOffice, type Office, type OfficeEvent, type OfficeView } from './
 import * as LP from './lookpick';
 import { applyEra } from './era';
 import { REVEAL_KEY, playReveal, revealWanted } from './reveal';
+import { MOTION_KEY, applyMotionVars, createRoller, keyWatch, motionOff } from './motion';
 import { CAR_VERSION } from '../version';
 import * as S from '../io/saves';
 import * as PN from '../io/pastnames';
@@ -185,6 +186,30 @@ export function startApp(): void {
     sheet.hidden = false; if (page) sheet.scrollTop = 0;
   };
   const myLogo = (z = 26) => logoSvg(ui.logo, z);
+  // ---------- 7.2.1 화면 움직임: 화면(탭·구역)이 바뀐 때만 진입, 바뀐 숫자만 굴리기. 끄면 <html class="m-off">로 모든 전환이 바로 ----------
+  const reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
+  let motionPref = (() => { try { return localStorage.getItem(MOTION_KEY); } catch { return null; } })();
+  const still = () => motionOff(motionPref, reduceMq.matches);
+  const applyMotion = () => document.documentElement.classList.toggle('m-off', still());
+  applyMotionVars(document.documentElement); applyMotion(); reduceMq.addEventListener('change', applyMotion);
+  const roller = createRoller(() => performance.now()), watchScreen = keyWatch(), watchSel = keyWatch();
+  const rollOn = () => !still() && !skip && speed < config.motion.rollMaxSpeed; // 아주 빠름·다음 일까지에서는 바로 값
+  const replayT = new Map<string, number>();
+  /** 움직임 클래스를 처음부터 다시(빠르게 연달아 바꿔도 마지막 것만 끝까지) */
+  const replay = (el: HTMLElement, cls: string, ms: number) => { clearTimeout(replayT.get(cls)); el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); replayT.set(cls, window.setTimeout(() => el.classList.remove(cls), ms + 60)); };
+  /** 오늘 목록 항목 자리(항목 키 → 화면 위치). 다시 그린 뒤 옛 자리에서 새 자리로 미끄러지게 */
+  const tdEls = () => [...panel.querySelectorAll<HTMLElement>('.td-wrap'), ...panel.querySelectorAll<HTMLElement>('.td-l>:not(.td-list)')]; // 정할 일 + 그 아래 제목·참고·알아서 돌아가는 일
+  const tdKey = (w: HTMLElement, i: number) => w.classList.contains('td-wrap') ? w.querySelector<HTMLElement>('.td-item')?.dataset.k ?? '' : `${w.tagName}.${w.className}#${i}`;
+  const tdTops = () => new Map(tdEls().map((w, i) => [tdKey(w, i), w.getBoundingClientRect().top] as const));
+  function flip(old: Map<string, number>): void {
+    const { flip: duration, ease: easing } = config.motion;
+    for (const [i, w] of tdEls().entries()) {
+      const y = old.get(tdKey(w, i));
+      if (y === undefined) { if (old.size) w.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing }); continue; }
+      const d = y - w.getBoundingClientRect().top; if (Math.abs(d) > 1) w.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration, easing });
+    }
+  }
+  let tabIndKey = '', plArrow = '';
 
   // ---------- 소리 ----------
   const sound = createSound();
@@ -1043,9 +1068,11 @@ export function startApp(): void {
     const c = $('#cash'), hc = $('#hqcash'); put($('#cash-l'), sx ? '자본' : '현금');
     if (sx) { put(c, topMoney(sx.capital)); c.classList.remove('neg'); c.title = `${sx.name} 자본 ${money(sx.capital)} · 본사 현금 ${money(s.cash)}`; $('#hqback').title = `본사 화면으로 돌아가기 · 본사 현금 ${money(s.cash)}`; put(hc, `본사 ${topMoney(s.cash)}`); hc.classList.toggle('neg', s.cash < 0); hc.hidden = false; }
     else { put(c, topMoney(s.cash)); c.classList.toggle('neg', s.cash < 0); c.title = money(s.cash); hc.hidden = true; }
+    roller.see(`top:cash:${sx?.id ?? ''}`, c, rollOn()); // 7.2.1
     put($('#rep'), String(Math.round(s.reputation)));
     { const L = s.ledger.at(-1), pc = $('#plchip'), pb = $('#pl'); pc.hidden = !L || !!sx; // 3.1.0 운영 전환 중에는 본사 손익 칩을 숨긴다(머리글 자리) // 0.9.0 지난달 손익: ▲3.4억 / ▼1.1억(누르면 재무)
-      if (L) { put(pb, `${L.profit >= 0 ? '▲' : '▼'}${topMoney(Math.abs(L.profit))}`); pb.className = L.profit >= 0 ? 'pos' : 'neg'; pc.setAttribute('aria-label', `${L.year}년 ${L.monthOfYear}월 손익 ${money(L.profit, true)}. 눌러서 재무 화면 보기`); pc.title = `${L.year}년 ${L.monthOfYear}월 손익(영업 이익 아님, 일회성 지출 포함)`; } }
+      if (L) { put(pb, `${L.profit >= 0 ? '▲' : '▼'}${topMoney(Math.abs(L.profit))}`); roller.see('top:pl', pb, rollOn());
+        { const a = L.profit >= 0 ? '▲' : '▼'; if (plArrow && plArrow !== a && !still()) pc.animate([{ backgroundColor: '#ffc94a99' }, { backgroundColor: '#ffc94a00' }], { duration: config.motion.flash, easing: 'ease-out' }); plArrow = a; } /* 7.2.1 ▲/▼가 바뀌면 짧게 강조 */ pb.className = L.profit >= 0 ? 'pos' : 'neg'; pc.setAttribute('aria-label', `${L.year}년 ${L.monthOfYear}월 손익 ${money(L.profit, true)}. 눌러서 재무 화면 보기`); pc.title = `${L.year}년 ${L.monthOfYear}월 손익(영업 이익 아님, 일회성 지출 포함)`; } }
     for (const b of document.querySelectorAll<HTMLElement>('#speeds button')) b.classList.toggle('on', Number(b.dataset.speed) === speed);
     const held = decisionHeld(); $('#held').hidden = !held; $('#speeds').classList.toggle('held', held); // 좁은 화면에서는 글자 대신 빠르기 버튼 테두리로
     const AE = Q.activeEvents(s), ae = AE.events, up = Q.upcomingEvents(s), pc = Q.pendingChoices(s).length, chip = $('#evchip');
@@ -1063,6 +1090,11 @@ export function startApp(): void {
     { const sb = $('#skipbtn'); sb.classList.toggle('on', !!skip); sb.setAttribute('aria-pressed', String(!!skip)); put(sb, skip ? '<span class="sk-l">진행 중 · </span>멈추기' : '<span class="sk-l">다음 일까지</span><span class="sk-s" aria-hidden="true">다음 일</span>', true); sb.setAttribute('aria-label', skip ? '진행 중, 멈추기' : '다음 일까지'); } // 0.9.0 좁은 상단 바에서는 짧게
     const tab = mainTab();
     for (const b of document.querySelectorAll<HTMLElement>('#tabs button')) { const on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+    { // 7.2.1 탭 선택 표시(노란 칸)는 한 칸이 옮겨 간다. 자리는 탭·보이는 탭·화면 크기가 바뀐 때만 잰다
+      const tb = $('#tabs'), b = tb.querySelector<HTMLElement>(`button[data-tab="${tab}"]`), k = `${tab}|${[...tb.children].map((x) => ((x as HTMLElement).hidden ? 0 : 1)).join('')}|${innerWidth}x${innerHeight}|${title.hidden}`;
+      if (k !== tabIndKey) { tabIndKey = b && b.offsetWidth ? k : '';
+        if (b && b.offsetWidth) { setVar(tb, '--ti-x', `${b.offsetLeft}px`); setVar(tb, '--ti-y', `${b.offsetTop}px`); setVar(tb, '--ti-w', `${b.offsetWidth}px`); setVar(tb, '--ti-h', `${b.offsetHeight}px`); if (!tb.classList.contains('ind')) { tb.classList.add('ind'); requestAnimationFrame(() => tb.classList.add('ind-go')); } }
+        else tb.classList.remove('ind', 'ind-go'); } }
     if (tab === 'today' || !Q.pendingChoices(s).length) $('#alertbar').hidden = true;
     { const cb = document.querySelector<HTMLElement>('#tabs button[data-tab="car"]')!, on = !!(draft || lift); cb.classList.toggle('has-draft', on); if (on) cb.title = '기획 중인 차가 있습니다'; else cb.removeAttribute('title'); }
     { const db = $('#decbtn'), L = todayList(); db.hidden = tab === 'today' || !L.length || !!sx; put($('#dec-n'), String(L.length)); db.classList.toggle('urgent', L.some((x) => x.urgent)); db.setAttribute('aria-label', `정할 일 ${L.length}건 보기(오늘 탭)`); } // 5.0.0 오늘 탭이 아닐 때 정할 일
@@ -1120,6 +1152,9 @@ export function startApp(): void {
     showOffice(v.office ?? null);
     stage?.setZoom(photo ? 1.1 : $('#main').classList.contains('show') ? 1.32 : 1);
     if (v.look !== undefined && !v.office) showLook(v.look);
+    const sk = `${mainTab()}|${screen}|${screen === 'company' ? coTab + pSec : screen === 'records' ? recTab : ''}|${sx?.id ?? ''}`, entered = watchScreen(sk); // 7.2.1 화면 키: 탭·구역이 바뀐 때만 진입 움직임
+    if (entered) roller.forget('p:');
+    const tops = !entered && screen === 'today' && v.panel !== lastPanel && !still() ? tdTops() : null;
     const ae = document.activeElement as HTMLElement | null;
     const busy = (!!ae && panel.contains(ae) && (ae.matches('input[type=text]') || (dragging && ae.matches('input[type=range]')))) || !!pxHold?.isConnected;
     if (v.panel !== lastPanel) {
@@ -1131,6 +1166,12 @@ export function startApp(): void {
       else patchLive(v.panel);
     }
     if (tipHover && tipAnchor && !tipAnchor.isConnected) hideTip();
+    { const M = config.motion; // 7.2.1 진입(화면이 바뀐 때만), 오늘 목록 미끄러짐·고른 일 펼침, KPI 숫자 굴리기
+      if (entered && !still()) replay($('#main'), 'm-in', Math.max(M.enter, M.grow));
+      const sel = screen === 'today' ? panel.querySelector<HTMLElement>('.td-wrap.on .td-item')?.dataset.k ?? '' : '', selNew = watchSel(`${sk}#${sel}`) && !entered;
+      if (tops && !(selNew && panel.querySelector('.today.narrow'))) flip(tops); // 세로 화면에서 고른 일이 바뀌면 칸 높이가 바뀌어 미끄러짐이 겹쳐 보이므로 펼침만
+      if (selNew && sel && !still()) replay(panel, 'm-sel', M.enter);
+      const ro = rollOn(); for (const [q, p] of [['#panel .kpi', 'p:'], ['#keys .kpi', 'p:k']] as const) document.querySelectorAll(q).forEach((k, i) => roller.see(`${p}${i}:${k.querySelector('small')?.textContent ?? ''}`, k.querySelector('b'), ro)); }
     markMore(panel); refreshDrawer();
   }
   const INNER_SCROLL = '.td-l,.td-r,.split>.sp-l,.split>.sp-r,.tblwrap,.note-list,.sub-reports,.past-scroll';
@@ -4091,6 +4132,7 @@ export function startApp(): void {
     draft = null; launch = null; lift = null; draftNote = '';
     restorePlan(extra.plan); garageId = -1; garageSum = true; cmpSel.clear(); gameOverShown = false; officeEvents.length = 0; thumbs.clear();
     coTab = 'sum'; recTab = 'cars'; staffSel = null; devSel = null; todaySel = null; devFrom = 'car'; mkLast = 'rivals'; techSel = null; rivalSel = null; pSec = 'staff'; allocWhy = ''; staffPick = new Set();
+    roller.forget(); plArrow = ''; // 7.2.1 전 게임의 숫자에서 굴리지 않는다
     garagePrice.clear(); devLog.clear(); devPrev.clear(); lastPanel = ''; lastOv = ''; dirty = false; noteLog = []; noteSeen = noteId;
     logDev(); // 주간 기록은 화면 메모리에만 있어 불러오면 비므로, 지금 상태 한 줄로 시작한다
     candSeen.clear(); for (const c of g.state.candidates) candSeen.add(c.id); // 불러온 판에 이미 있던 후보는 알리지 않는다
@@ -4157,7 +4199,7 @@ export function startApp(): void {
         <div class="seg auto-every" role="group" aria-label="자동 저장 간격">${SAVE_EVERY.map(([k, n]) => `<button data-act="saveEvery" data-v="${k}" aria-pressed="${saveSet.every === k}">${n}</button>`).join('')}</div>
         <div class="set-list">${onOff('saveBig', '', '큰 결정 뒤 저장', saveSet.big, '출시·개발 시작·증설·승급·해고·채용·임원 임명')}</div>
         <p class="note">끄지 않았으면 탭을 숨기거나 닫을 때도 저장합니다. 이 기기에 저장됩니다. 저장 칸과 파일 내보내기는 메뉴에 있습니다.</p>`
-      : `<p class="lbl">화면</p><div class="set-list"><button class="btn" data-act="logoSheet" style="width:100%">회사 로고 바꾸기</button>${onOff('reveal', '', '공개 장면', revealOn(), '출시할 때 무대의 공개 연출과 공개 행사 무대(건너뛸 수 있음). 끄면 평론 창으로 바로 갑니다')}${onOff('debug', '', '디버그 표시', debugOn, '화면 속도·주 번호·시드')}</div>`;
+      : `<p class="lbl">화면</p><div class="set-list"><button class="btn" data-act="logoSheet" style="width:100%">회사 로고 바꾸기</button>${onOff('reveal', '', '공개 장면', revealOn(), '출시할 때 무대의 공개 연출과 공개 행사 무대(건너뛸 수 있음). 끄면 평론 창으로 바로 갑니다')}${onOff('motion', '', '움직임 줄이기', still(), reduceMq.matches ? '기기 설정(동작 줄이기)이 켜져 있어 늘 줄입니다' : '탭 전환·펼치기·숫자·막대의 움직임 없이 바로 바꿉니다', reduceMq.matches)}${onOff('debug', '', '디버그 표시', debugOn, '화면 속도·주 번호·시드')}</div>`;
     sheetBody.innerHTML = `<div class="settings"><div class="eyebrow"><i></i>메뉴 · 설정</div><h2>설정</h2><div class="seg set-tabs" role="tablist" aria-label="설정 묶음">${SET_TABS.map(([k, n]) => `<button role="tab" data-act="setTab" data-v="${k}" aria-selected="${t === k}">${n}</button>`).join('')}</div>
       <div class="set-body" data-tab="${t}">${body}</div><p class="note">${t === 'decide' ? '결정 설정은 지금 판에 저장됩니다(판마다 따로). 나머지 설정은 이 기기에 저장되며 모든 게임에 함께 쓰입니다.' : '설정은 이 기기에 저장되며 모든 게임에 함께 쓰입니다.'}</p>
       <div class="row end" style="margin-top:12px"><button class="btn" data-act="menuBack">← 메뉴</button><button class="btn ink" data-act="closeSheet">닫기</button></div></div>`;
@@ -4869,6 +4911,7 @@ export function startApp(): void {
       case 'noteCat': { const k = v as NoteCat; if (!NOTE_CATS.some(([c]) => c === k) || noteFixed(k)) return; noteSet[k] = !noteOn(k); keep(NOTE_KEY, noteSet); showSettings(); return; }
       case 'settings': showSettings(); return;
       case 'autoSettings': closeDrawer(); showSettings('decide'); return;
+      case 'motion': motionPref = motionPref === '0' ? '1' : '0'; try { localStorage.setItem(MOTION_KEY, motionPref); } catch { /* 저장 불가 */ } applyMotion(); showSettings(); return; // 7.2.1
       case 'reveal': try { localStorage.setItem(REVEAL_KEY, revealOn() ? '0' : '1'); } catch { /* 저장 불가 */ } showSettings(); return;
       case 'autoKind': case 'autoAll': { // 3.7.0 결정 자동 승인(판 상태에 저장)
         if (!game) return; const kind = a === 'autoAll' ? 'all' : v, on = a === 'autoAll' ? v === '1' : !Q.autoOn(game.state, v);
@@ -5102,6 +5145,7 @@ export function startApp(): void {
     get skip() { return !!skip; }, todos: () => (game ? todos() : []), Q,
     get garageId() { return garageId; }, get coTab() { return coTab; }, get recTab() { return recTab; }, get mainTab() { return mainTab(); }, get todaySel() { return todaySel; }, get garageSum() { return garageSum; }, goTarget, showMonth, goCo, showYearReport, showSettings, showReview: (id: number) => { const g = game && Q.generationById(game.state, id); if (g) showReview(g); }, // goCo(4.0.0 점검용), 5.5.1 탭 안 전체 구역 점검용
     get noteSet() { return noteSet; }, get photo() { return photo; }, savePhoto, // 6.0.0 점검용
+    get motion() { return { off: still(), rolling: roller.busy }; }, // 7.2.1 점검용
     // 1.3.0 점검용: 알림 유형 켜고 끄기(기기 저장소에는 쓰지 않음)
   };
 
