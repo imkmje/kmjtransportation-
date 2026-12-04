@@ -28,15 +28,15 @@ function monthsToFinish(g: Game, id: string, cap = 400): number {
 
 describe('5.8.0 저장 형식 17', () => {
   it('형식 16 픽스처: 17(5.9.0부터 18)로 올라오고 미래 기술은 없음(future 없음), 저장 왕복 뒤 같은 결과', () => {
-    expect(raw().saveVersion).toBe(16); expect(SAVE_VERSION).toBe(25);
-    const g = load(); expect(g.state.saveVersion).toBe(25); expect(g.state.future).toBeUndefined();
+    expect(raw().saveVersion).toBe(16); expect(SAVE_VERSION).toBe(26);
+    const g = load(); expect(g.state.saveVersion).toBe(26); expect(g.state.future).toBeUndefined();
     ok(g.command({ type: 'setFuture', project: 'h2', level: 2 }));
     const back = Game.fromJSON(g.toJSON()); months(g, 3); months(back, 3);
     expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(g.toJSON()));
   });
   it('형식 8~15 픽스처도 모두 17(5.9.0부터 18)로 열리고 이어서 돌아간다', () => {
     for (const v of [8, 9, 10, 11, 12, 13, 14, 15]) {
-      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(25);
+      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(26);
       months(g, 2); expect(g.state.status).toBe('playing'); expect(g.state.future).toBeUndefined();
     }
   });

@@ -1483,3 +1483,64 @@ label.chk.w-auto input,label.chk.e-train input{width:22px;height:22px;flex:none}
 .nem-pend{margin-top:10px;padding:10px 12px;background:#FFF4D6;border-radius:12px}
 .nem-more{margin-top:10px}.nem-more summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
 .evc[disabled]{opacity:.6}
+/* ---- 7.2.0 라인업 로드맵 ---- */
+.rm-wrap{display:flex;flex-direction:column;gap:12px}
+.rm-tl{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.rm-row{display:flex;min-width:1180px;border-top:1px solid var(--line)}
+.rm-row.rm-head{border-top:0;background:var(--soft)}
+.rm-lab{position:sticky;left:0;z-index:2;flex:0 0 100px;background:var(--soft);padding:6px 8px;font-size:12.5px;font-weight:700;color:var(--ink);display:flex;flex-direction:column;justify-content:center;border-right:1px solid var(--line)}
+.rm-lab small{font-size:11px;font-weight:600;color:var(--warn)}
+.rm-track{position:relative;flex:1 1 auto;height:calc(var(--lanes,1) * 30px + 8px)}
+.rm-head .rm-track{height:28px}
+.rm-tick{position:absolute;top:6px;transform:translateX(-50%);font-size:11.5px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.rm-tick.now{color:var(--ink);background:var(--accent);border-radius:6px;padding:1px 5px}
+.rm-grid{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed var(--line)}
+.rm-grid.now{border-left:2px solid var(--accent)}
+.rm-row.gap .rm-track{background:repeating-linear-gradient(135deg,transparent 0 8px,var(--soft) 8px 14px)}
+.rm-bar{position:absolute;height:24px;border-radius:7px;padding:0 6px;font-size:11.5px;font-weight:700;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+.rm-bar.sell{background:var(--ink);color:var(--on-ink)}
+.rm-bar.dev{background:var(--accent);color:var(--ink)}
+.rm-bar.plan{background:var(--card);color:var(--ink);border:1.5px dashed var(--ink)}
+.rm-mark{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--accent)}
+.rm-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.rm-legend .rm-bar{position:static;display:inline-block;height:22px;line-height:22px}
+.rm-yl{display:none}
+.rm-yr ul{margin:2px 0 10px;padding-left:18px;font-size:13.5px;line-height:1.6}
+@media (max-width:899px){.rm-tl{display:none}.rm-yl{display:block}}
+.rm-it{border-top:1px solid var(--line);padding:10px 0}
+.rm-it:first-of-type{border-top:0}
+.rm-it.on{background:var(--accent-bg);border-radius:10px;padding:10px 8px}
+.rm-it-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rm-it-h b{font-size:15px}
+.rm-st{font-size:12px;font-weight:700;border-radius:8px;padding:3px 8px;background:var(--soft);color:var(--ink2);white-space:nowrap}
+.rm-st.st-dev{background:var(--accent);color:var(--ink)}
+.rm-st.st-done{background:var(--ink);color:var(--on-ink)}
+.rm-st.late{background:var(--warn-bg);color:var(--warn-ink)}
+.rm-memo{font-size:13px;margin:2px 0 0;color:var(--ink)}
+.rm-acts{flex-wrap:wrap;margin-top:6px;gap:6px}
+.rm-acts .btn{flex:0 0 auto;min-width:44px}
+.rm-acts .btn.ink{flex:1 1 auto}
+.rm-fields{display:flex;flex-direction:column;gap:2px}
+.rm-fields select,.rm-fields input{min-height:44px;width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font-size:15px;background:var(--card);color:var(--ink);margin-bottom:6px}
+.rm-fields .lbl{margin-top:6px}
+.rm-kind,.rm-brand{margin-bottom:6px}
+.rm-mute{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}
+.rm-mute input{width:22px;height:22px}
+.rm-pick{margin-top:8px}
+.rm-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rm-chips .btn{flex-direction:column;gap:0;min-height:46px;line-height:1.2}
+.rm-chips .btn small{font-size:11px;font-weight:600;color:var(--ink2)}
+.rm-chips .btn[aria-pressed="true"]{border-color:var(--ink);background:var(--accent-bg)}
+/* ---- 7.2.0 치트 궁합 ---- */
+.cheattag{font-size:12px;font-weight:800;background:var(--accent);color:var(--ink);border-radius:8px;padding:3px 8px;white-space:nowrap}
+@media (max-width:899px){.cheattag{position:absolute;left:12px;bottom:2px;font-size:10px;padding:0 6px;line-height:14px}} /* 세로: 상단바 줄을 늘리지 않게 날짜 아래 구석에 */
+.fit-c{display:inline-block;margin:2px 6px 2px 0;padding:3px 8px;border-radius:8px;background:var(--soft);font-size:12.5px;white-space:nowrap}
+.fit-t td{vertical-align:top}
+.fit-reg{margin:6px 0}
+.cheat-car tr.on td{background:var(--accent-bg)}
+.cheat-weak{margin-top:6px}
+/* ---- 7.2.0 대출 단추 ---- */
+.loan-btns{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px}
+.loan-b{flex-direction:column;gap:2px;min-height:52px;padding:6px 10px;line-height:1.2}
+.loan-b small{font-size:11px;font-weight:600;color:var(--ink2)}
+.loan-b small em{font-style:normal;color:var(--warn)}

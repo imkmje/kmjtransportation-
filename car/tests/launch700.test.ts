@@ -172,15 +172,15 @@ describe('7.0.0 기록', () => {
 
 describe('7.0.0 저장 형식 24', () => {
   it('형식 23 픽스처(6.4.0 코드): 행사 없음으로 열리고, 행사를 연 판의 저장 왕복 뒤 같은 결과', () => {
-    const r = raw(); expect(r.saveVersion).toBe(23); expect(SAVE_VERSION).toBe(25);
-    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(25); expect(g.state.unveil).toBeUndefined(); expect(allGens(g.state).some((x) => x.show)).toBe(false);
+    const r = raw(); expect(r.saveVersion).toBe(23); expect(SAVE_VERSION).toBe(26);
+    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(26); expect(g.state.unveil).toBeUndefined(); expect(allGens(g.state).some((x) => x.show)).toBe(false);
     const a = first({ lv: 1 }); toMonthEnd(a.g);
     const back = Game.fromJSON(a.g.toJSON()); for (let i = 0; i < 6; i++) { toMonthEnd(a.g); toMonthEnd(back); }
     expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(a.g.toJSON())); expect(back.state.unveil!.n).toBe(1);
   });
   it('형식 8~23이 모두 열리고 1년 이어진다', () => {
     for (let v = 8; v <= 23; v++) {
-      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(25);
+      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(26);
       for (let i = 0; i < 12; i++) toMonthEnd(g); expect(g.state.status).toBe('playing');
     }
   });

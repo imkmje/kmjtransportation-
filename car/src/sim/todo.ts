@@ -19,9 +19,10 @@ import { haloOpenError } from './special';
 import { MOB, mobDelegated, mobOpenError, mobRegionName, unitGen } from './mobility';
 import { won } from './won';
 import { unveilDelegated, unveilFor } from './unveil';
+import { rmDue, rmName } from './roadmap';
 import type { CarState } from './types';
 
-export type TodoKind = 'choice' | 'ready' | 'cands' | 'cash' | 'regulation' | 'reports' | 'exec' | 'retrofit' | 'capacity' | 'equip' | 'facelift' | 'fullchange' | 'team' | 'research' | 'tired' | 'hire' | 'motor' | 'motorResult' | 'motorRace' | 'future' | 'futureDone' | 'special' | 'specialHalo' | 'mob' | 'mobCar'; // mob·mobCar(6.3.0): 모빌리티 사업이 새로 열림(위임이면 없음, 본 뒤 사라짐), 투입할 맞는 차가 없는 사업 // special·specialHalo(5.9.0): 콘셉트카 공개·초고급차 완성(본 뒤 사라짐), 초고급차를 만들 수 있다는 제안 // motor·motorResult·motorRace(5.6.0): 올해 모터스포츠 계획·지난 시즌 결과·지난 경기 결과(참고)
+export type TodoKind = 'choice' | 'ready' | 'cands' | 'cash' | 'regulation' | 'reports' | 'exec' | 'retrofit' | 'capacity' | 'equip' | 'facelift' | 'fullchange' | 'team' | 'research' | 'tired' | 'hire' | 'motor' | 'motorResult' | 'motorRace' | 'future' | 'futureDone' | 'special' | 'specialHalo' | 'mob' | 'mobCar' | 'roadmap'; // mob·mobCar(6.3.0): 모빌리티 사업이 새로 열림(위임이면 없음, 본 뒤 사라짐), 투입할 맞는 차가 없는 사업 // special·specialHalo(5.9.0): 콘셉트카 공개·초고급차 완성(본 뒤 사라짐), 초고급차를 만들 수 있다는 제안 // motor·motorResult·motorRace(5.6.0): 올해 모터스포츠 계획·지난 시즌 결과·지난 경기 결과(참고)
 /** goto.tab: garage(id = 세대) · dev(sub 'launch' + id = 프로젝트, sub 'plan' = 신차 기획) · company(sub = 회사 안쪽 탭) · choice(id = 선택 사건) · reports(보고함) */
 export interface TodoGoto { tab: string; sub?: string; id?: number }
 export interface TodoItem { key: string; kind: TodoKind; title: string; detail: string; goto: TodoGoto; urgent: boolean }
@@ -30,7 +31,7 @@ export interface TodoItem { key: string; kind: TodoKind; title: string; detail: 
 export interface TodoExec { vacant: number; unread: number; lastUnread: number }
 const NO_EXEC: TodoExec = { vacant: 0, unread: 0, lastUnread: 0 };
 
-const ORDER: TodoKind[] = ['choice', 'ready', 'cands', 'cash', 'regulation', 'motorResult', 'motor', 'futureDone', 'future', 'special', 'specialHalo', 'mobCar', 'mob', 'reports', 'exec', 'retrofit', 'capacity', 'equip', 'facelift', 'fullchange', 'team', 'research', 'tired', 'hire', 'motorRace'];
+const ORDER: TodoKind[] = ['choice', 'ready', 'cands', 'cash', 'regulation', 'motorResult', 'motor', 'futureDone', 'future', 'special', 'specialHalo', 'mobCar', 'mob', 'reports', 'exec', 'retrofit', 'capacity', 'equip', 'facelift', 'fullchange', 'team', 'research', 'tired', 'hire', 'motorRace', 'roadmap'];
 const nameOfGen = (s: CarState, genId: number) => s.nameplates.find((n) => n.generations.some((g) => g.id === genId))?.name ?? '';
 
 export function todoItems(s: CarState, exec: TodoExec = NO_EXEC): TodoItem[] {
@@ -88,6 +89,7 @@ export function todoItems(s: CarState, exec: TodoExec = NO_EXEC): TodoItem[] {
   if (config.future.on) futureTodos(s, add);
   if (config.mobility.on) mobTodos(s, add);
   if (config.special.on) specialTodos(s, add);
+  { const due = rmDue(s); if (due.length) add(`roadmap:${due.map((x) => x.id).join(',')}`, 'roadmap', `목표 연도가 된 로드맵 계획 ${due.length}건`, due.map((x) => `「${rmName(s, x)}」${x.kind === 'next' ? ' 다음 세대' : ''} ${x.year}년`).join(' · '), { tab: 'roadmap' }); } // 7.2.0 참고 한 줄(벌칙 없음)
 
   return out.sort((a, b) => Number(b.urgent) - Number(a.urgent) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }

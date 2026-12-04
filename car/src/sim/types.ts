@@ -455,7 +455,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 25;
+  saveVersion: 26;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -495,6 +495,7 @@ export interface CarState {
   future?: FutureState; // 5.8.0 미래 기술 대형 과제(형식 17). 없으면 아직 쓰지 않음(결과가 5.7.5와 같다)
   trait?: { id: Exclude<TraitId, 'none'>; since: number; got: string[] }; // 6.2.0 회사 성향(형식 21). since: 적용 시작 주, got: 이룬 성향 이정표. 없으면 성향 없음
   traitPick?: { notice?: true }; // 6.2.0 옛 판(형식 20 이하): 성향을 한 번 고를 수 있음(notice: 오늘 탭 안내 한 줄)
+  roadmap?: RoadmapState; // 7.2.0 라인업 로드맵(형식 26). 없으면 빈 로드맵. 판매·현금·평판 계산은 읽지 않는다
   nemesis?: NemesisState; // 7.1.0 숙적 구도(형식 25). 없으면 끔(결과가 7.0.0과 같다). 새 게임 화면의 기본은 켬, 옛 저장은 켬으로 연다
   unveil?: UnveilState; // 7.0.0 신차 공개 행사(형식 24). 없으면 아직 연 적 없음(결과가 6.4.0과 같다)
   land?: LandState; // 6.4.0 랜드마크(형식 23). 없으면 아직 짓지 않음(결과가 6.3.1과 같다)
@@ -506,6 +507,12 @@ export interface CarState {
   pendingSubInv?: number; // 3.0.0 이번 달 자회사 설립·투자(pendingOneOff에 들어 있음, 장부의 subInv 칸용)
   years?: Record<string, YearLog>; // 0.8.0 연 보고서용 해마다의 기록(연도 → 기록). 없으면(예전 저장) 장부·차 기록으로 계산할 수 있는 것만 보인다. 저장 형식은 그대로 4
 }
+/** 7.2.0 라인업 로드맵 항목. kind: new 새 차종 · next 기존 차종(np)의 다음 세대(이름은 차종 이름 그대로) · deriv 파생 모델(np = 바탕 차종, 선택).
+ *  sub: 이름을 직접 짓는 브랜드 자회사 ID(없으면 본사). made: 계획한 해. pid: 연결된 개발(본사), gen: 출시한 세대(본사). mute: 목표 연도 알림 끔 */
+export interface RoadmapItem { id: number; kind: 'new' | 'next' | 'deriv'; name: string; np?: number; body?: string; year?: number; memo?: string; sub?: number; mute?: true; made: number; pid?: number; gen?: number }
+/** next: 항목 ID 순번(게임의 nextId와 따로, 로드맵을 써도 다른 ID가 밀리지 않게). manual: 직접 정한 순서(없으면 목표 연도순) */
+export interface RoadmapState { items: RoadmapItem[]; next: number; manual?: true }
+export type RoadmapFields = Pick<RoadmapItem, 'kind' | 'name' | 'np' | 'body' | 'year' | 'memo' | 'sub' | 'mute'>;
 /** 한 해의 기록(0.8.0): 평판 이유별 합, 세대 ID별 이익, 연구 완료, 월 결산 합계(months개월), 연말(12월 결산) 현금·직원 수·임원 */
 export interface YearLog { rep: Record<string, number>; cars: Record<string, number>; research: string[]; revenue: number; profit: number; sold: number; months: number; cash?: number; staff?: number; execs?: string[]; repEnd?: number; world?: Record<string, { sold: number; revenue: number; profit: number }>; future?: number; special?: { spent: number; rev: number }; mob?: { spent: number; rev: number; units: number }; land?: number } // land(6.4.0): 랜드마크 공사비·유지비 합 // mob(6.3.0): 모빌리티 지출·수입·사업부가 사 간 대수 // special(5.9.0): 특별한 차 지출·수입 합 // future(5.8.0): 미래 기술 지출 합(과제 투자 + 연구소 유지비) // world(4.0.0): 권역별 합 // repEnd(1.5.0): 12월 결산 뒤 평판
 
@@ -634,6 +641,12 @@ export type Command =
   | { type: 'startHalo'; body: string; step: number; brand?: number | null; elite?: boolean; name?: string }
   | { type: 'buildSpecialShop' } // 맞춤 제작 부서 다음 등급
   | { type: 'ackSpecial'; id: number } // 공개·완성을 봤다(id = 특별한 차 ID, 0 = 초고급차 제안)
+  // ---------- 7.2.0 라인업 로드맵(계획만, 돈·수요·평판과 무관) ----------
+  | ({ type: 'roadmapAdd' } & RoadmapFields)
+  | ({ type: 'roadmapEdit'; id: number } & RoadmapFields)
+  | { type: 'roadmapDel'; id: number }
+  | { type: 'roadmapMove'; id: number; dir: -1 | 1 } // 보이는 순서에서 한 칸 위·아래(직접 정한 순서가 된다)
+  | { type: 'roadmapSort' } // 목표 연도순으로 되돌리기
   | { type: 'devCheat'; kind: DevCheatKind }; // 개발자 메뉴(개발 단계용). 쓰면 상태에 devUsed가 선다
 /** 개발자 메뉴: 현금 추가 / 평판 추가 / 진행 중 연구 완료 / 진행 중 개발을 결함 0·출시 대기로 / 전 직원 컨디션 최대 */
 export type DevCheatKind = 'cash' | 'reputation' | 'finishResearch' | 'finishDev' | 'restStaff';
