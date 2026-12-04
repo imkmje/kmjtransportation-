@@ -8,8 +8,9 @@ const PORT = Number(process.env.CAR_SMOKE_PORT) || 4191;
 const server = await preview({ preview: { port: PORT, strictPort: true }, ...(process.env.CAR_SMOKE_DIST ? { build: { outDir: process.env.CAR_SMOKE_DIST } } : {}) });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 // 5.7.0 기다림 한도 30 → 60초(이 환경에서 저장 파일 불러오기가 5.6.1 코드로도 약 28초라 30초에 걸려 멈췄다)
+// 7.2.1 화면 움직임도 기본으로 끄고(car-company-motion = '0', 움직임 줄이기 켬) 끝의 움직임 점검에서만 켠다
 // 1.0.0 출시 공개 장면(약 5초)은 기본으로 끄고(기기 저장소 car-company-reveal = '0'), 공개 장면 점검에서만 켠다
-{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); c.setDefaultTimeout(60000); await c.addInitScript(() => { try { if (localStorage.getItem('car-company-reveal') === null) localStorage.setItem('car-company-reveal', '0'); } catch { /* 저장 불가 */ } }); return c; }; }
+{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); c.setDefaultTimeout(60000); await c.addInitScript(() => { try { if (localStorage.getItem('car-company-reveal') === null) localStorage.setItem('car-company-reveal', '0'); if (localStorage.getItem('car-company-motion') === null) localStorage.setItem('car-company-motion', '0'); } catch { /* 저장 불가 */ } }); return c; }; }
 const ctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
 const page = await ctx.newPage();
 const URL0 = `http://localhost:${PORT}/car/`;
@@ -4082,6 +4083,44 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await rp.locator('.fin-loan [data-act="repay"][data-v="all"]').click(); await rp.click('#ask-yes'); await rp.waitForTimeout(150);
   check(`7.2.0 '모두 갚기'(확인 창) → 잔액 0(${tag})`, (await RG(() => window.__car.game.state.loan.balance)) === 0);
   await rctx.close();
+}
+
+// ---- 7.2.1 화면 움직임(움직임 켬): 탭 진입 클래스, 같은 화면을 다시 그릴 때는 안 붙음, 숫자 굴리기 끝 값, 빠른 탭 5번, 움직임 줄이기. 가로·세로 ----
+for (const [w, h] of [[1194, 834], [834, 1194]]) {
+  const mctx = await browser.newContext({ viewport: { width: w, height: h } }); await mctx.addInitScript(() => { try { localStorage.setItem('car-company-motion', '1'); } catch { /* 저장 불가 */ } });
+  const mp = await mctx.newPage(), me = []; mp.on('console', (m) => m.type() === 'error' && me.push(m.text())); mp.on('pageerror', (e) => me.push(String(e)));
+  const MG = (fn, a) => mp.evaluate(fn, a), tag = `${w}×${h}`, mIn = () => MG(() => document.getElementById('main').classList.contains('m-in'));
+  await mp.goto(URL0); await mp.waitForSelector('#title:not([hidden])');
+  await mp.click('[data-act="titleNew"]'); await mp.fill('#t-co', '움직임 시험'); await mp.click('[data-act="startNew"]'); await MG(() => window.__car.setSpeed(0));
+  check(`7.2.1 움직임 켬으로 시작(${tag})`, !(await MG(() => window.__car.motion.off)) && !(await MG(() => document.documentElement.classList.contains('m-off'))));
+  await mp.click('#tabs button[data-tab="fin"]'); const had = await mIn(); await mp.waitForTimeout(700);
+  check(`7.2.1 탭 전환: 진입 클래스가 붙고 끝나면 떨어짐(${tag})`, had && !(await mIn()));
+  // 같은 화면이 시간 흐름으로 다시 그려질 때: 진입 클래스가 한 번도 붙지 않는다(붙는 순간을 센다)
+  await MG(() => { const m = document.getElementById('main'); let on = false; window.__mIn = 0; new MutationObserver(() => { const c = m.classList.contains('m-in'); if (c && !on) window.__mIn++; on = c; }).observe(m, { attributes: true, attributeFilter: ['class'] }); });
+  const sc0 = await MG(() => `${window.__car.mainTab}|${window.__car.screen}`), p0 = await MG(() => document.getElementById('panel').innerHTML);
+  await MG(() => window.__car.tick(12)); await MG(() => window.__car.setSpeed(4)); await mp.waitForTimeout(4000); await MG(() => window.__car.setSpeed(0));
+  const sc1 = await MG(() => `${window.__car.mainTab}|${window.__car.screen}`), p1 = await MG(() => document.getElementById('panel').innerHTML);
+  check(`7.2.1 시간 흐름(12주 + 아주 빠름 4초)으로 같은 화면을 다시 그려도 진입 움직임 0번(${tag})`, sc0 === sc1 && p0 !== p1 && (await MG(() => window.__mIn)) === 0, `${sc1} · 붙은 횟수 ${await MG(() => window.__mIn)}`);
+  // 숫자 굴리기: 현금이 바뀌면 굴리는 중 → 끝나면 정확한 최종 값
+  await MG(() => { window.__car.game.state.cash += 123456; window.__car.render(); });
+  const mid = await MG(() => ({ t: document.getElementById('cash').textContent, v: document.getElementById('cash').dataset.v, r: window.__car.motion.rolling }));
+  await mp.waitForTimeout(800);
+  const fin = await MG(() => ({ t: document.getElementById('cash').textContent, v: document.getElementById('cash').dataset.v, r: window.__car.motion.rolling }));
+  check(`7.2.1 숫자 굴리기: 굴리는 중에는 중간 값, 끝나면 최종 값과 같음(${tag})`, mid.r > 0 && mid.t !== mid.v && fin.t === fin.v && fin.r === 0, `${mid.t} → ${fin.t}`);
+  // 빠르게 탭 5번: 마지막 탭 내용이 맞고, 움직임이 끝나면 투명도 1, 선택 표시가 그 탭 자리
+  for (const t of ['research', 'people', 'group', 'market', 'today']) await mp.click(`#tabs button[data-tab="${t}"]`);
+  await mp.waitForTimeout(700);
+  const fast = await MG(() => { const tb = document.getElementById('tabs'), b = tb.querySelector('button[data-tab="today"]'); return { tab: window.__car.mainTab, cur: b.getAttribute('aria-current'), today: !!document.querySelector('#panel .today'), op: getComputedStyle(document.getElementById('panel')).opacity, mIn: document.getElementById('main').classList.contains('m-in'), ind: tb.style.getPropertyValue('--ti-x') === `${b.offsetLeft}px` }; });
+  check(`7.2.1 빠르게 탭 5번 → 마지막(오늘) 탭 내용, 움직임 끝, 선택 표시 제자리(${tag})`, fast.tab === 'today' && fast.cur === 'page' && fast.today && fast.op === '1' && !fast.mIn && fast.ind, JSON.stringify(fast));
+  // 움직임 줄이기 켬(설정 › 화면): 진입 클래스·숫자 굴리기 없음
+  await openSave(mp); await mp.click('[data-act="settings"]'); await mp.click('[data-act="setTab"][data-v="view"]'); await mp.click('[data-act="motion"]');
+  const off = await MG(() => document.documentElement.classList.contains('m-off') && localStorage.getItem('car-company-motion') === '0' && document.querySelector('[data-act="motion"]').getAttribute('aria-pressed') === 'true');
+  await mp.click('#sheet [data-act="closeSheet"]'); await mp.click('#tabs button[data-tab="car"]'); const in2 = await mIn();
+  await MG(() => { window.__car.game.state.cash += 50000; window.__car.render(); });
+  const r2 = await MG(() => ({ r: window.__car.motion.rolling, ok: document.getElementById('cash').textContent === document.getElementById('cash').dataset.v }));
+  check(`7.2.1 움직임 줄이기 켬: 탭을 바꿔도 진입 클래스 없음, 숫자는 바로(${tag})`, off && !in2 && r2.r === 0 && r2.ok);
+  check(`7.2.1 움직임 점검 중 콘솔 오류 0건(${tag})`, me.length === 0, me.slice(0, 2).join(' | '));
+  await mctx.close();
 }
 
 check('콘솔 오류 0건', errors.length === 0, errors.slice(0, 3).join(' | '));
