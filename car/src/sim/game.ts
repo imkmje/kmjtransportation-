@@ -1,4 +1,5 @@
 // 카 컴퍼니 게임 본체: 상태, 1주 진행(tick), 명령(command), 저장(toJSON/fromJSON)
+import { rmCancel, rmLaunch, rmStart, rmStatus, roadmapCommand } from './roadmap';
 import { won } from './won';
 import { config } from '../config';
 import { NAMES, RANDOM_EVENTS, RIVALS, TECHS, bodyById, optionById, techById } from '../data';
@@ -46,7 +47,7 @@ import { STATS, type CarState, type Command, type CommandResult, type Edition, t
 
 /** 저장 형식 번호. 2: 차종의 일생(페이스리프트·풀체인지·3D 시드·경쟁 차 교체). 3: 직원·본사·공장(9장). 4: 연구·시대 사건·조합 노트·차체 10종(10·11장, 5.5).
  *  형식 1·2·3은 fromJSON이 올린다 */
-export const SAVE_VERSION = 25; // 25(7.1.0): 숙적 구도(nemesis, 결정의 nm, 연대기 기록은 nemesis.log). 옛 저장은 켠 채로 연다. 24(7.0.0): 신차 공개 행사(unveil, 세대의 show, 장부의 unveil·차 줄의 pre). 23(6.4.0): 본사 8등급, 랜드마크(land, 장부의 land, 연 기록의 land, 연대기 기록 k 'land'). 22(6.3.0): 모빌리티 신사업(mob, 장부의 mob·mobRev·mobUnits·mobInv, 차 줄의 fleet, 연 기록의 mob, 연대기 기록 k 'mob'). 21(6.2.0): 회사 성향(trait, 옛 판은 traitPick으로 한 번 고름)·시나리오(start.scen). 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
+export const SAVE_VERSION = 26; // 26(7.2.0): 라인업 로드맵(roadmap). 옛 저장은 빈 로드맵(roadmap 없음과 같다). 25(7.1.0): 숙적 구도(nemesis, 결정의 nm, 연대기 기록은 nemesis.log). 옛 저장은 켠 채로 연다. 24(7.0.0): 신차 공개 행사(unveil, 세대의 show, 장부의 unveil·차 줄의 pre). 23(6.4.0): 본사 8등급, 랜드마크(land, 장부의 land, 연 기록의 land, 연대기 기록 k 'land'). 22(6.3.0): 모빌리티 신사업(mob, 장부의 mob·mobRev·mobUnits·mobInv, 차 줄의 fleet, 연 기록의 mob, 연대기 기록 k 'mob'). 21(6.2.0): 회사 성향(trait, 옛 판은 traitPick으로 한 번 고름)·시나리오(start.scen). 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
 /** difficulty: 생략하면 'easy'(0.4.1 새 게임 기본) */
 export interface GameOptions { seed: number; companyName?: string; difficulty?: Difficulty; startYear?: number; condition?: StartCondition; challenges?: Challenge[]; crisis?: CrisisMode; trait?: TraitId; scenario?: ScenarioId; nemesis?: boolean } // 7.1.0 숙적 구도(생략하면 끔: 7.0.0과 같은 판. 새 게임 화면은 켬을 넘긴다). 6.2.0 회사 성향(생략·none = 성향 없음)·시나리오(생략·free = 자유 판, 시작 연도·위기는 시나리오가 정한다). 6.1.0 위기 사건(생략하면 끔: 6.0.1과 같은 판. 새 게임 화면은 보통을 넘긴다). 1.5.0 시작 연도(기본 1970)·조건(기본 보통)·도전 과제(기본 없음)
 
@@ -444,8 +445,8 @@ export class Game {
         syncOptions(cmd); // 1.1.0: equip을 주면 options는 기본 장비 목록
         const team = this.teamFor(cmd.team), err = this.teamError(team) ?? specError(s, cmd) ?? seedError(cmd.chassisSeed) ?? seedError(cmd.faceSeed) ?? (typeof team === 'string' ? team : null);
         if (err) return fail(err);
-        this.addProject('new', null, { ...cmd, name: cmd.name?.trim() || `${NAMES.cars[s.nameplates.length % NAMES.cars.length]}` },
-          cmd.chassisSeed ?? lookCandidates(s, 0, 'chassis')[0], cmd.faceSeed ?? lookCandidates(s, 0, 'face')[0], team as Staff[]);
+        rmStart(s, this.addProject('new', null, { ...cmd, name: cmd.name?.trim() || `${NAMES.cars[s.nameplates.length % NAMES.cars.length]}` },
+          cmd.chassisSeed ?? lookCandidates(s, 0, 'chassis')[0], cmd.faceSeed ?? lookCandidates(s, 0, 'face')[0], team as Staff[])); // 7.2.0 같은 이름의 로드맵 계획에 연결
         return OK;
       }
       case 'startFacelift': { // 8.2
@@ -476,7 +477,7 @@ export class Game {
         syncOptions(spec);
         const team = this.teamFor(cmd.team), err = this.teamError(team) ?? specError(s, spec) ?? seedError(cmd.chassisSeed) ?? seedError(cmd.faceSeed) ?? (typeof team === 'string' ? team : null);
         if (err) return fail(err);
-        this.addProject('fullchange', n.id, spec, cmd.chassisSeed ?? lookCandidates(s, n.id, 'chassis')[0], cmd.faceSeed ?? lookCandidates(s, n.id, 'face', 'nextGen')[0], team as Staff[]);
+        rmStart(s, this.addProject('fullchange', n.id, spec, cmd.chassisSeed ?? lookCandidates(s, n.id, 'chassis')[0], cmd.faceSeed ?? lookCandidates(s, n.id, 'face', 'nextGen')[0], team as Staff[])); // 7.2.0 다음 세대 계획에 연결
         return OK;
       }
       case 'startDerivative': { // 1.3.0 파생 모델: 바탕 세대의 차대·장비, 짧은 설계(종류별), 비용은 바탕 세대 개발비의 일부
@@ -488,6 +489,7 @@ export class Game {
         const p = this.addProject('derivative', plan.base.id, plan.spec, plan.base.chassisSeed, lookCandidates(s, plan.into?.id ?? 0, 'face', 'nextGen')[0], team as Staff[]);
         p.variant = plan.v.id;
         if (plan.into) p.into = plan.into.id;
+        rmStart(s, p); // 7.2.0
         return OK;
       }
       case 'renameNameplate': { // 1.5.0 출시 뒤 이름 바꾸기: 계보·판매·이름값·명예의 전당은 차종 ID로 이어져 그대로, 지난 뉴스·보고 문장은 그대로 둔다
@@ -505,6 +507,7 @@ export class Game {
           else if (cmd.withDerivatives && p.kind === 'derivative' && p.into === undefined && nameplateOfGen(s, p.targetId)?.id === n.id && p.name.startsWith(`${old} `)) ren.set(p, name + p.name.slice(old.length));
         }
         const taken = new Set([...s.nameplates, ...s.projects.filter((p) => p.kind === 'new' || (p.kind === 'derivative' && p.into === undefined))].filter((x) => !ren.has(x)).map((x) => x.name));
+        for (const it of s.roadmap?.items ?? []) if (it.kind !== 'next' && it.sub === undefined && rmStatus(s, it) === 'plan') taken.add(it.name); // 7.2.0 로드맵에 계획한 이름도 겹치면 막는다
         for (const nm of new Set(ren.values())) {
           if (!nm) return fail('이름을 입력하세요.');
           if ([...nm].length > config.nameMax) return fail(`이름은 ${config.nameMax}자까지 쓸 수 있습니다${nm === name ? '' : `(「${nm}」)`}.`);
@@ -525,7 +528,7 @@ export class Game {
       case 'cancelProject': {
         const p = s.projects.find((x) => x.id === cmd.projectId);
         if (!p) return fail('없는 개발 프로젝트입니다.');
-        this.closeProject(p);
+        this.closeProject(p); rmCancel(s, p.id); // 7.2.0 로드맵 항목은 계획으로
         return OK;
       }
       case 'launch': return this.launch(cmd);
@@ -791,6 +794,7 @@ export class Game {
       case 'approveReplacement': case 'rejectReplacement': case 'cancelReplacement': case 'setGenAuto': return execCommand(this.execCtx(), cmd)!; // 0.7.0 임원, 1.3.0 세대교체 위임
       case 'hireElite': case 'setElite': case 'setEliteTrain': return eliteCommand({ s, spend: (c) => this.spend(c) }, cmd)!; // 4.1.0 직속 전담팀
       case 'landBuild': return landCommand(s, cmd)!; // 6.4.0
+      case 'roadmapAdd': case 'roadmapEdit': case 'roadmapDel': case 'roadmapMove': case 'roadmapSort': return roadmapCommand(s, cmd)!; // 7.2.0
       case 'mobSet': case 'ackMob': return config.mobility.on ? mobCommand(s, cmd, (c) => this.spend(c))! : fail('모빌리티 사업이 꺼져 있습니다.'); // 6.3.0
       case 'setFuture': case 'setFutureJoint': case 'setFutureElite': case 'buildFutureLab': case 'ackFuture': return config.future.on ? futureCommand(s, cmd, (c) => this.spend(c))! : fail('미래 기술 과제가 꺼져 있습니다.'); // 5.8.0
       case 'startConcept': case 'startHalo': case 'buildSpecialShop': case 'ackSpecial': { if (!config.special.on) return fail('특별한 차가 꺼져 있습니다.'); const ev: GameEvent[] = [], r = specialCommand(s, cmd, ev)!; return r.ok && ev.length ? { ok: true, events: ev } : r; } // 5.9.0
@@ -1059,6 +1063,7 @@ export class Game {
       if (p.elite) { gen.elite = true; if (avg >= config.elite.opus) gen.opus = true; } // 4.1.0 전담팀 차·수작
       gen.critiques = writeCritiques(s, { name: p.name, genId: gen.id, stats, year, reviews, price: cmd.price, base, missing: fx.missing, fresh: fx.fresh, // 1.3.0 평론가별 시승기
         ev: p.powertrain === EV ? { km: rangeKm(p.level, p.battery, plat), exp: expectedRange(p.body, year) } : null });
+      rmLaunch(s, p.id, gen.id); // 7.2.0
       if (np) np.generations.push(gen); else s.nameplates.push({ id: s.nextId++, name: p.name, generations: [gen], ...(deriv ? { baseOf: root!, variant: p.variant } : {}) });
       if (p.kind !== 'facelift') { // 7.0.0 공개 행사(조용히 출시면 아무것도 바꾸지 않는다)
         const others = () => sellingGens(s).filter((x) => x !== gen).map((x) => toSaleCar(x, month));
@@ -1111,6 +1116,7 @@ export class Game {
     if ((st.saveVersion as number) === 22) (st as { saveVersion: number }).saveVersion = 23; // 형식 22 → 23(6.4.0): 본사 8등급 미달, 랜드마크 없음(land 없음과 같다)
     if ((st.saveVersion as number) === 23) (st as { saveVersion: number }).saveVersion = 24; // 형식 23 → 24(7.0.0): 공개 행사 없음(unveil·show 없음과 같다)
     if ((st.saveVersion as number) === 24) { st.nemesis = newNemesis(); (st as { saveVersion: number }).saveVersion = 25; } // 형식 24 → 25(7.1.0): 숙적 구도를 켠 채로 연다(숙적은 연말에 정해진다)
+    if ((st.saveVersion as number) === 25) (st as { saveVersion: number }).saveVersion = 26; // 형식 25 → 26(7.2.0): 빈 로드맵(roadmap 없음과 같다)
     fillRivalCells(st); // 0.6.0 소형·대형 SUV처럼 나중에 더한 칸(저장 형식은 그대로 4)
     return new Game(st);
   }

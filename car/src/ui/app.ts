@@ -29,8 +29,12 @@ import { testCut } from '../sim/dev';
 import * as I from './insight';
 import * as V from './views';
 import * as EQ from './equip';
+import { rmList, rmName, rmOfGen, rmStatus } from '../sim/roadmap';
+import { bodyFit, carFit, fitTable, segWeights } from '../sim/fit';
+import { loanButtons, type LoanBtn } from '../sim/finance';
+import type { RoadmapItem } from '../sim/types';
 
-type Screen = 'unveil' | 'museum' | 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor' | 'special'; // special: 5.9.0 차 › 특별한 차 // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
+type Screen = 'roadmap' | 'fit' | 'unveil' | 'museum' | 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor' | 'special'; // special: 5.9.0 차 › 특별한 차 // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
 /** 5.0.0 아래쪽 주 메뉴 7탭. 기존 화면(Screen)을 탭 아래로 묶는다(mainTab) */
 type Main = 'today' | 'car' | 'research' | 'people' | 'group' | 'market' | 'fin';
 type PlanTab = 'sum' | 'prev' | 'body' | 'look' | 'seg' | 'power' | 'opt' | 'dir' | 'budget';
@@ -339,6 +343,14 @@ export function startApp(): void {
   document.body.append(tip);
   let tipAnchor: HTMLElement | null = null, tipHover = false;
   /** 설명 글. 기술은 연구 화면과 같은 자료(설명 전체 + 효과) */
+  /** 7.2.0 치트 표 설명(ⓘ) */
+  const CHEAT_INFO: Record<string, { title: string; text: string }> = {
+    'cheat:fit': { title: '손님 비중과 궁합', text: '손님 비중: 그 차급을 사는 손님 가운데 그 고객층의 몫(국내 자료 × 지금 시대 사건의 고객층 수요 배수. 해외 권역도 같은 비중을 씁니다). 궁합: 그 고객층이 느끼는 매력에 곱하는 값(1.0이 보통). 판매 계산이 쓰는 값 그대로입니다.' },
+    'cheat:reg': { title: '권역별 가중치', text: '가중치는 그해 시대 사건을 반영했고, 해외 권역을 고르면 그 권역 취향을 곱해 다시 합 100%로 맞춘 값입니다. 권역은 가중치만 다르고 비중·궁합은 같습니다.' },
+    'rm:tl': { title: '연표 읽는 법', text: `판매 중인 차는 위임이 교체하는 나이(${config.genAuto.fullChangeAt}개월)까지로 어림했습니다. 가로 연표의 세로 눈금은 출시 ${config.lifecycle.fullChange.afterMonths}개월(풀체인지 가능), 빗금 줄은 내년에 그 차급의 차가 없다는 뜻입니다.` },
+    'cheat:plan': { title: '지금 설계의 매력', text: "매력 = 고객층 가중치 × 예상 등급(중간값) ÷ 5 × 궁합. 기획 화면의 '고객층 매력'은 궁합을 뺀 값(0~10)입니다." },
+    'cheat:car': { title: '고객층 매력', text: '판매 계산이 쓰는 매력(올해 등급, 시대 사건을 반영한 가중치, 궁합)입니다. 가격·인지도·수명은 모든 고객층에 같게 걸려 순위를 바꾸지 않아 넣지 않았습니다.' },
+  };
   function infoText(key: string): { title: string; text: string } | null {
     if (key.startsWith('tech:') && game) {
       const t = Q.researchInfo(game.state).fields.flatMap((f) => f.techs).find((x) => x.id === key.slice(5));
@@ -349,6 +361,7 @@ export function startApp(): void {
       const base = infoOf(key), R = Q.reputationInfo(game.state);
       return { title: `평판 ${Math.round(R.value)}`, text: `${base ? `${base.text} ` : ''}지금 효과: ${R.effects.map((e) => `${e.label} ${e.text}`).join(' · ')}.${R.soft ? ` 100을 넘어 효과가 완만하게 늘어납니다(효과 ${Math.round(R.effect)}).` : ''}${R.next ? ` 다음 문턱: 평판 ${R.next.rep} — ${R.next.text}.` : ''}` };
     }
+    if (key in CHEAT_INFO) return CHEAT_INFO[key];
     return infoOf(key);
   }
   function showTip(key: string, anchor: HTMLElement, hover = false): void {
@@ -840,7 +853,8 @@ export function startApp(): void {
   }
   function endSkip(text: string, open?: { label: string; fn: () => void }): void { setSpeed(0); if (text) toast(text, 'alert', '다음 일까지 · 멈춤', 9000, 'skip', open); }
   /** 자동 멈춤을 꺼 둔 항목(채용 후보·출시 대기·결정할 사건)은 새로 생겨도 멈추지 않는다 */
-  const skipStops = (k: Q.TodoKind) => !todoMute.has(k) && (!(k === 'cands' || k === 'ready' || k === 'choice') || pauseOn[k]); // 1.0.0 '다시 알리지 않기'한 종류에서는 멈추지 않는다
+  const skipStops = (k: Q.TodoKind) => k !== 'roadmap' && !todoMute.has(k) && // 7.2.0 로드맵 알림은 조용히(멈추지 않는다)
+    (!(k === 'cands' || k === 'ready' || k === 'choice') || pauseOn[k]); // 1.0.0 '다시 알리지 않기'한 종류에서는 멈추지 않는다
   /** 한 주 진행 뒤 멈춤 조건. 자동 멈춤(출시 대기·채용 후보)과 사건 창은 이미 시간을 멈춰 skip이 풀린 상태로 온다 */
   function skipCheck(ev: GameEvent[]): void {
     const s = game!.state, sk = skip!;
@@ -875,10 +889,10 @@ export function startApp(): void {
   const TODO_MUTE_KEY = 'car-company-todomute';
   const todoMute = new Set<string>((() => { try { const a = JSON.parse(localStorage.getItem(TODO_MUTE_KEY) ?? '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; } catch { return []; } })());
   const todoSnooze = new Map<string, number>(); // 항목 키 → 이 달(포함)까지 숨김. 화면 메모리에만(불러오면 다시 보인다)
-  const REF_KINDS = new Set<string>(['exec', 'team', 'research', 'hire', 'motorRace']); // 늘 떠 있는 참고 항목(5.6.0 모터스포츠 경기 결과)
+  const REF_KINDS = new Set<string>(['exec', 'team', 'research', 'hire', 'motorRace', 'roadmap']); // 7.2.0 로드맵 목표 연도도 참고(정할 일 건수에 넣지 않는다) // 늘 떠 있는 참고 항목(5.6.0 모터스포츠 경기 결과)
   const NO_MUTE = new Set<string>(['choice', 'cash', 'ready', 'regulation']); // 끌 수 없는 종류
-  const TODO_TAG: Record<Q.TodoKind, string> = { special: '특별', specialHalo: '특별', choice: '결정', ready: '출시', cands: '채용', cash: '현금', regulation: '규제', reports: '보고', exec: '임원', retrofit: '장비', capacity: '생산', equip: '장비', facelift: '얼굴', fullchange: '세대', team: '개발', research: '연구', tired: '휴식', hire: '정원', motor: '경주', motorResult: '경주', motorRace: '경주', future: '미래', futureDone: '미래', mob: '모빌', mobCar: '모빌' };
-  const TODO_KIND_NAME: Record<Q.TodoKind, string> = { special: '특별한 차', specialHalo: '초고급차 제안', choice: '결정할 사건', ready: '출시 대기', cands: '채용 후보', cash: '현금 마이너스', regulation: '규제', reports: '임원 보고', exec: '빈 임원 자리', retrofit: '의무 장비', capacity: '생산 한도', equip: '장비 기대 미달', facelift: '페이스리프트 적기', fullchange: '풀체인지', team: '빈 개발팀', research: '빈 연구 칸', tired: '지친 직원', hire: '정원 여유', motor: '모터스포츠 계획', motorResult: '모터스포츠 시즌 결과', motorRace: '모터스포츠 경기', future: '미래 기술 과제', futureDone: '미래 기술 단계 완료', mob: '모빌리티 사업', mobCar: '모빌리티 투입 차' };
+  const TODO_TAG: Record<Q.TodoKind, string> = { roadmap: '계획', special: '특별', specialHalo: '특별', choice: '결정', ready: '출시', cands: '채용', cash: '현금', regulation: '규제', reports: '보고', exec: '임원', retrofit: '장비', capacity: '생산', equip: '장비', facelift: '얼굴', fullchange: '세대', team: '개발', research: '연구', tired: '휴식', hire: '정원', motor: '경주', motorResult: '경주', motorRace: '경주', future: '미래', futureDone: '미래', mob: '모빌', mobCar: '모빌' };
+  const TODO_KIND_NAME: Record<Q.TodoKind, string> = { roadmap: '로드맵 목표 연도', special: '특별한 차', specialHalo: '초고급차 제안', choice: '결정할 사건', ready: '출시 대기', cands: '채용 후보', cash: '현금 마이너스', regulation: '규제', reports: '임원 보고', exec: '빈 임원 자리', retrofit: '의무 장비', capacity: '생산 한도', equip: '장비 기대 미달', facelift: '페이스리프트 적기', fullchange: '풀체인지', team: '빈 개발팀', research: '빈 연구 칸', tired: '지친 직원', hire: '정원 여유', motor: '모터스포츠 계획', motorResult: '모터스포츠 시즌 결과', motorRace: '모터스포츠 경기', future: '미래 기술 과제', futureDone: '미래 기술 단계 완료', mob: '모빌리티 사업', mobCar: '모빌리티 투입 차' };
   /** 서랍·배지에 보이는 할 일(숨긴 것 빼고) */
   const shownTodos = () => { const m = monthOf(game!.state.week); return todos().filter((t) => !todoMute.has(t.kind) && !((todoSnooze.get(t.key) ?? -1) >= m)); };
   /** 배지 숫자: 급한 일 + 지금 할 수 있는 일(참고 제외) */
@@ -961,6 +975,7 @@ export function startApp(): void {
       case 'motor': mkLast = 'motor'; go('motor'); return; // 5.6.0
       case 'special': go('special'); return; // 5.9.0
       case 'museum': go('museum'); return; // 6.0.0
+      case 'roadmap': devFrom = 'car'; go('roadmap'); return; // 7.2.0
       case 'today': todaySel = null; go('today'); return; // 6.1.0 위기 자동 대응 보고
       case 'choice': showChoice(); return;
       case 'reports': showTodo('reports'); return;
@@ -1044,6 +1059,7 @@ export function startApp(): void {
     pd.setAttribute('aria-label', `결정 대기 ${pc}건 보기`);
     { const T = todoCount(), tb = $('#todobtn'); put($('#todo-n'), String(T.length)); tb.setAttribute('aria-expanded', String(!drawer.hidden)); tb.classList.toggle('urgent', T.some((x) => x.urgent)); tb.classList.toggle('none', !T.length);
       const un = execUnread(s); tb.classList.toggle('has-rep', un > 0); tb.setAttribute('aria-label', `할 일 ${T.length}건${un ? `, 읽지 않은 임원 보고 ${un}건` : ''} 보기`); }
+    $('#cheattag').hidden = !cheatOn; // 7.2.0
     { const sb = $('#skipbtn'); sb.classList.toggle('on', !!skip); sb.setAttribute('aria-pressed', String(!!skip)); put(sb, skip ? '<span class="sk-l">진행 중 · </span>멈추기' : '<span class="sk-l">다음 일까지</span><span class="sk-s" aria-hidden="true">다음 일</span>', true); sb.setAttribute('aria-label', skip ? '진행 중, 멈추기' : '다음 일까지'); } // 0.9.0 좁은 상단 바에서는 짧게
     const tab = mainTab();
     for (const b of document.querySelectorAll<HTMLElement>('#tabs button')) { const on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
@@ -1085,7 +1101,7 @@ export function startApp(): void {
     }
     isShow = false;
     const v: View = sx && screen !== 'plan' ? (screen === 'garage' ? subGarageView(sx.id) : screen === 'dev' ? subDevView(sx.id) : screen === 'records' ? subRecordsView(sx.id) : { ov: '', panel: subBar(sx) + subDetailView(sx.id), look: undefined })
-      : screen === 'today' ? todayView() : screen === 'rivals' ? { ov: '', panel: rivalsView(), look: undefined } : screen === 'motor' ? { ov: '', panel: motorView(), look: undefined } : screen === 'special' ? specialView() : screen === 'museum' ? museumView()
+      : screen === 'today' ? todayView() : screen === 'rivals' ? { ov: '', panel: rivalsView(), look: undefined } : screen === 'motor' ? { ov: '', panel: motorView(), look: undefined } : screen === 'special' ? specialView() : screen === 'museum' ? museumView() : screen === 'roadmap' ? roadmapView() : screen === 'fit' ? { ov: '', panel: fitView(), look: undefined }
       : screen === 'garage' ? (garageSub && s.subs?.some((x) => x.id === garageSub!.id) ? subGarageView(garageSub.id, true) : garageView()) : screen === 'start' ? startView() : screen === 'plan' ? planView() : screen === 'lift' ? liftView() : screen === 'derive' ? deriveView()
       : screen === 'dev' ? devView() : screen === 'launch' ? launchView() : screen === 'unveil' ? unveilView()
       : { ov: '', panel: screen === 'company' ? companyView() : screen === 'research' ? researchTab() : screen === 'fin' ? finTab() : recordsView(), look: undefined };
@@ -1148,7 +1164,7 @@ export function startApp(): void {
       case 'dev': return devFrom;
       case 'research': return 'research';
       case 'company': return coTab === 'staff' || coTab === 'exec' ? 'people' : coTab === 'world' ? 'market' : 'group';
-      case 'rivals': case 'motor': return 'market';
+      case 'rivals': case 'motor': case 'fit': return 'market'; // fit: 7.2.0 치트 궁합 표
       case 'records': return recTab === 'awards' ? 'market' : 'fin';
       case 'fin': return 'fin';
       default: return 'car';
@@ -1195,7 +1211,8 @@ export function startApp(): void {
   }
   const REC_LIST: [RecTab, string][] = [['cars', '차종 계보'], ['hall', '명예의 전당'], ['stats', '통계·도전 과제'], ['years', '연 보고서'], ['combo', '조합 노트'], ['news', '뉴스'], ['past', '지난 판의 차']];
   function secBar(): string {
-    const t = mainTab(), list = SECS[t]; if (!list) return '';
+    const t = mainTab(), list0 = SECS[t]; if (!list0) return '';
+    const list = t === 'market' && cheatOn ? [...list0, ['sec', 'fit', '궁합 표'] as [string, string, string]] : list0; // 7.2.0 치트
     const on = (a: string, v: string) => a === 'psec' ? screen === 'company' && coTab === 'staff' && pSec === v : a === 'cotab' ? screen === 'company' && coTab === v : a === 'rectab' ? screen === 'records' && recTab === v : v === 'office' ? screen === 'dev' : screen === v;
     const names: Record<string, string> = { people: '사람', group: '그룹', market: '시장', fin: '재무' };
     const bar = `<div class="seg cotabs secbar" role="tablist" aria-label="${names[t]} 구역">${list.map(([a, v, l]) => `<button role="tab" data-act="${a}" data-v="${v}" aria-selected="${v === 'records' ? screen === 'records' : on(a, v)}">${l}</button>`).join('')}</div>`;
@@ -1221,7 +1238,7 @@ export function startApp(): void {
     const dev = (p: Project) => `<button class="cl-it dev${screen === 'dev' && devSel === p.id ? ' on' : ''}" data-act="carDev" data-id="${p.id}"><b>${esc(p.name)}</b><small>${p.auto ? '위임 · ' : ''}${left(p)}</small></button>`;
     const plan = draft || lift ? `<button class="cl-it dev${deciding() ? ' on' : ''}" data-act="devTab"><b>${esc(draftName())}</b><small>기획 중 · 이어서 하기</small></button>` : `<button class="cl-it dev${screen === 'dev' && devSel === null ? ' on' : ''}" data-act="devTab"><b>개발 현황</b><small>사무실 · 개발팀</small></button>`;
     return `<div class="cl" role="list">${GL.length >= 2 ? `<button class="cl-it all${screen === 'garage' && garageSum ? ' on' : ''}" data-act="gsum"><b>전 차종 비교</b><small>판매 중 ${GL.length}대</small></button>` : ''}${GL.map(car).join('')}${GL.length ? '' : '<p class="cl-none">판매 중인 차가 없습니다</p>'}
-      <p class="cl-h">개발 중</p>${plan}${s.projects.map(dev).join('')}${spSide()}${allGens(s).length || s.special?.cars.length ? `<p class="cl-h">기록</p><button class="cl-it mus${screen === 'museum' ? ' on' : ''}" data-act="musOpen" aria-current="${screen === 'museum'}"><b>차 박물관</b><small>만든 차 전부 · 사진 모드</small></button>` : ''}</div><button class="cl-new" data-act="plan">새 차 기획</button>`;
+      <p class="cl-h">개발 중</p>${plan}${s.projects.map(dev).join('')}<p class="cl-h">계획</p><button class="cl-it rm${screen === 'roadmap' ? ' on' : ''}" data-act="rmOpen" aria-current="${screen === 'roadmap'}"><b>라인업 로드맵</b><small>${rmSideLine()}</small></button>${spSide()}${allGens(s).length || s.special?.cars.length ? `<p class="cl-h">기록</p><button class="cl-it mus${screen === 'museum' ? ' on' : ''}" data-act="musOpen" aria-current="${screen === 'museum'}"><b>차 박물관</b><small>만든 차 전부 · 사진 모드</small></button>` : ''}</div><button class="cl-new" data-act="plan">새 차 기획</button>`;
   }
   // ---------- 5.0.0 오늘 탭: 내가 정할 일(할 일 목록과 같은 계산) · 알아서 돌아가는 일 · 상세(창 없이) ----------
   let todaySel: string | null = null; // 고른 일(키). null = 맨 위, '' = 아무것도 펼치지 않음(세로 화면)
@@ -1771,7 +1788,7 @@ export function startApp(): void {
     const keys = `<div class="key"><small>지난달 판매</small><b>${lastSale === null ? '—' : `${qty(lastSale)}<span>대</span>`}</b></div><div class="key"><small>대당 이익${ib('term:대당 이익')}</small><b class="${gup >= 0 ? 'pos' : 'neg'}">${unitSmall(money(gup, true))}</b></div>
       <div class="key key-life"><small>수명${ib('term:수명')}</small><div class="life" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(lb * 100)}" aria-label="수명"><u style="width:${(lb * 100).toFixed(1)}%"></u></div><b>${Math.round(lb * 100)}<span>%</span></b></div>
       <div class="key key-rv">${ring(g.reviewAvg)}<div><small>평론 평균${ib('term:평론 평균')}</small><b>${score(g.reviewAvg)}${g.masterpiece ? '<span>명차</span>' : ''}${g.opus ? `<span class="opus-chip">수작</span>` : ''}${g.awards?.length ? `<span class="aw-chip">수상 ${g.awards.length}</span>` : ''}</b></div></div>`;
-    const card1 = `<div class="card perf-card"><p class="lbl">이 차의 성적</p><p class="hint launch-when" style="margin:-4px 0 4px">${launchWhen(g)}</p><p class="hint eq-line" style="margin:0 0 10px">${esc(EQ.equipLine(edEquip(e)))}${(() => { const ei = genEquipInfo(g); return ei.legacy ? `<br><span class="eq-legacy">${esc(ei.legacyText)}</span>` : ei.totals.missingExpected.length ? `<br><span class="why">장비 기대 미달: ${esc(ei.totals.missingExpected.join('·'))}</span>` : ''; })()}</p>${evLine(g)}<div class="kpis">${kpi('누적 판매', `${qty(g.totalSold)}<span>대</span>`)}${kpi('지난달 월 이익', money(gmp, true), gmp >= 0 ? 'pos' : 'neg')}</div>
+    const card1 = `<div class="card perf-card"><p class="lbl">이 차의 성적</p><p class="hint launch-when" style="margin:-4px 0 4px">${launchWhen(g)}${rmGenLine(g)}</p><p class="hint eq-line" style="margin:0 0 10px">${esc(EQ.equipLine(edEquip(e)))}${(() => { const ei = genEquipInfo(g); return ei.legacy ? `<br><span class="eq-legacy">${esc(ei.legacyText)}</span>` : ei.totals.missingExpected.length ? `<br><span class="why">장비 기대 미달: ${esc(ei.totals.missingExpected.join('·'))}</span>` : ''; })()}</p>${evLine(g)}<div class="kpis">${kpi('누적 판매', `${qty(g.totalSold)}<span>대</span>`)}${kpi('지난달 월 이익', money(gmp, true), gmp >= 0 ? 'pos' : 'neg')}</div>
       ${chart ? `<p class="lbl" style="margin-top:12px">최근 판매(달마다)</p>${chart}` : ''}
       <p class="hint">수명은 출시 뒤 시간이 지날수록 줄고, 줄수록 판매가 줄어듭니다.</p>${genWorldCard(g)}
       <button class="btn rv-cmp-btn" data-act="rivalCmp" data-id="${g.id}" style="width:100%;margin-top:8px">같은 차급의 경쟁 차와 비교</button>
@@ -1803,7 +1820,157 @@ export function startApp(): void {
       + fold('crit', '평론가 시승기', `평론 평균 ${score(g.reviewAvg)}`, critiqueList(g.id)) + (g.wins?.length ? fold('wins', '직원 성과', `개발 중 ${g.wins.length}건`, winsList(g.wins)) : ''); // 1.3.0
     // 키 큰 화면(1366×1024 등): 성적 카드(판매 그래프·조언)를 무대 아래로 옮겨 무대를 차에 맞는 비율로 줄이고 오른쪽 칸 스크롤을 줄인다
     const t = false && tallStage(), c1 = t ? '' : card1; // 5.0.0 무대가 화면 높이를 다 쓰고 아래 칸은 스크롤이라 성적 카드는 패널에
-    return { ov: ovh, panel: card2 ? pcols(card2 + fac, c1 + pnl + card3 + devCard + planCard + subCarsCard()) : c1 + fac + pnl + card3 + devCard + planCard + subCarsCard(), look: genLook(g), keys: keys + (t ? `<div class="key-more">${card1}</div>` : '') };
+    const c1x = c1 + cheatCar(g); // 7.2.0 치트
+    return { ov: ovh, panel: card2 ? pcols(card2 + fac, c1x + pnl + card3 + devCard + planCard + subCarsCard()) : c1x + fac + pnl + card3 + devCard + planCard + subCarsCard(), look: genLook(g), keys: keys + (t ? `<div class="key-more">${card1}</div>` : '') };
+  }
+
+  // ----- 7.2.0 라인업 로드맵(차 탭 구역): 계획 항목·연표·개발 시작 연결. 상태는 sim(roadmap 명령), 입력 중인 값만 화면에 -----
+  type RmForm = { id: number | null; kind: RoadmapItem['kind']; name: string; np: string; body: string; year: string; memo: string; sub: string; mute: boolean };
+  const rmBlank = (): RmForm => ({ id: null, kind: 'new', name: '', np: '', body: '', year: '', memo: '', sub: '', mute: false });
+  let rmForm: RmForm = rmBlank();
+  const RM_KIND: Record<RoadmapItem['kind'], string> = { new: '새 차종', next: '다음 세대', deriv: '파생 모델' };
+  const RM_ST = { plan: '계획', dev: '개발 중', done: '출시', gone: '대상 없음' } as const;
+  const brandSubs = () => (game!.state.subs ?? []).filter((x) => isBrandK(x.kind));
+  const rmSideLine = (): string => { const s = game!.state, L = rmList(s), p = L.filter((x) => rmStatus(s, x) === 'plan').length, d = L.filter((x) => rmStatus(s, x) === 'dev').length; return L.length ? `계획 ${p}건${d ? ` · 개발 중 ${d}건` : ''}` : '앞으로 낼 차 계획'; };
+  const rmBrand = (it: RoadmapItem): string => it.sub === undefined ? '' : game!.state.subs?.find((x) => x.id === it.sub)?.name ?? '매각한 브랜드';
+  /** 그 항목의 차급(정한 것, 다음 세대는 지금 세대의 차급) */
+  const rmBody = (it: RoadmapItem): string => it.body ?? (it.kind === 'next' ? game!.state.nameplates.find((n) => n.id === it.np)?.generations.at(-1)?.body ?? '' : '');
+  const bodyOpen = (b: string) => Q.bodiesAt(game!.state).some((x) => x.id === b);
+  /** 개발 시작 화면의 '로드맵에서 고르기': 그 브랜드(없으면 본사)의 아직 시작하지 않은 새 차종(파생 화면은 파생) 계획 */
+  function rmPicker(sub: number | undefined, act: string, cur: string, kind: 'new' | 'deriv' = 'new'): string {
+    const s = game!.state, L = rmList(s).filter((x) => x.sub === sub && (sub !== undefined || (kind === 'deriv' ? x.kind === 'deriv' : x.kind !== 'next')) && rmStatus(s, x) === 'plan');
+    if (!L.length) return '';
+    return `<div class="rm-pick"><p class="lbl">로드맵에서 고르기</p><div class="rm-chips">${L.map((x) => `<button class="btn" data-act="${act}" data-id="${x.id}" aria-pressed="${cur === x.name}">${esc(x.name)}<small>${x.year ? `${x.year}년` : '연도 미정'}${x.body ? ` · ${esc(bodyById(x.body).name)}` : ''}</small></button>`).join('')}</div></div>`;
+  }
+  /** 풀체인지 기획 화면: 이어질 다음 세대 계획 한 줄 */
+  const rmNextLine = (npId: number): string => { const s = game!.state, it = rmList(s).find((x) => x.kind === 'next' && x.np === npId && x.sub === undefined && rmStatus(s, x) === 'plan'); return it ? `<p class="hint rm-link">로드맵의 다음 세대 계획(${it.year ? `${it.year}년` : '연도 미정'}${it.memo ? ` · ${esc(it.memo)}` : ''})과 연결됩니다.</p>` : ''; };
+  const rmGenLine = (g: Generation): string => { const it = rmOfGen(game!.state, g.id); return it ? ` · 로드맵에서 계획(${it.made}년)` : ''; };
+  /** 연표 한 칸(막대) */
+  interface RmBar { row: string; a: number; b: number; label: string; cls: 'sell' | 'dev' | 'plan'; mark?: number; tip: string }
+  function rmBars(): { bars: RmBar[]; undated: RoadmapItem[] } {
+    const s = game!.state, life = config.genAuto.fullChangeAt / 12, now = s.week / config.time.weeksPerMonth / 12 + config.time.startYear, bars: RmBar[] = [], undated: RoadmapItem[] = [];
+    for (const g of sellingGens(s)) {
+      const a = g.launchMonth / 12 + config.time.startYear, b = g.status === 'ending' ? now : Math.max(now, a + life), nm = nameOf(g);
+      bars.push({ row: g.body, a, b, label: `${nm} ${g.number}세대`, cls: 'sell', mark: a + config.lifecycle.fullChange.afterMonths / 12, tip: `「${nm}」 ${g.number}세대 · ${genYear(g)}년 출시 · 풀체인지 가능 ${Math.floor(a + config.lifecycle.fullChange.afterMonths / 12)}년 · 교체 예상 ${Math.floor(a + life)}년(위임 기준)` });
+    }
+    for (const p of s.projects) if (p.kind === 'new' || p.kind === 'fullchange' || p.kind === 'derivative') {
+      const left = p.waiting ? 0 : Math.max(0, p.designWeeks - p.weeksDone) + Math.max(0, config.dev.minTestWeeks - p.testWeeks), a = now + left / 48;
+      bars.push({ row: p.body, a, b: a + life, label: `${p.name} 개발 중`, cls: 'dev', tip: `「${p.name}」 ${KIND_WORD[p.kind]} 개발 중 · 빠르면 ${Math.floor(a)}년 출시` });
+    }
+    for (const it of rmList(s)) {
+      if (rmStatus(s, it) !== 'plan') continue;
+      if (it.year === undefined) { undated.push(it); continue; }
+      const nm = rmName(s, it), br = rmBrand(it);
+      bars.push({ row: rmBody(it), a: it.year, b: it.year + life, label: `${nm}${it.kind === 'next' ? ' 다음 세대' : ''}`, cls: 'plan', tip: `계획 · 「${nm}」 ${RM_KIND[it.kind]}${br ? ` · ${br}` : ''} · ${it.year}년 목표${it.memo ? ` · ${it.memo}` : ''}` });
+    }
+    return { bars, undated };
+  }
+  function rmTimeline(): string {
+    const s = game!.state, R = config.roadmap, y = yearOf(s.week), y0 = y - R.past, y1 = y0 + R.span, { bars, undated } = rmBars();
+    const pos = (v: number) => ((Math.min(y1, Math.max(y0, v)) - y0) / R.span) * 100;
+    const rows = [...new Set(bars.map((b) => b.row))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : BODIES.findIndex((x) => x.id === a) - BODIES.findIndex((x) => x.id === b)));
+    const ticks = Array.from({ length: R.span + 1 }, (_, i) => y0 + i);
+    const head = `<div class="rm-row rm-head"><span class="rm-lab"></span><div class="rm-track">${ticks.map((t) => `<span class="rm-tick${t === y ? ' now' : ''}" style="left:${pos(t)}%">${t % 5 === 0 || t === y ? t : ''}</span>`).join('')}</div></div>`;
+    const body = rows.map((r) => {
+      const xs = bars.filter((b) => b.row === r && b.b > y0 && b.a < y1).sort((a, b) => a.a - b.a), lanes: number[] = [];
+      const placed = xs.map((b) => { let l = lanes.findIndex((end) => end <= b.a + 1e-9); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = b.b; return { b, l }; });
+      const gap = r !== '' && !xs.some((b) => b.a <= y + 1 && b.b >= y + 1) ? ' gap' : ''; // 내년에 이 차급의 차가 없다
+      return `<div class="rm-row${gap}" style="--lanes:${Math.max(1, lanes.length)}"><span class="rm-lab">${r ? esc(bodyById(r).name) : '차급 미정'}${r && !bodyOpen(r) ? '<small>아직 열리지 않음</small>' : ''}</span><div class="rm-track">${ticks.map((t) => `<i class="rm-grid${t === y ? ' now' : ''}" style="left:${pos(t)}%"></i>`).join('')}
+        ${placed.map(({ b, l }) => `<span class="rm-bar ${b.cls}" style="left:${pos(b.a)}%;width:${Math.max(1.2, pos(b.b) - pos(b.a))}%;top:${l * 30 + 4}px" title="${esc(b.tip)}">${esc(b.label)}${b.mark !== undefined && b.mark > y0 && b.mark < y1 ? `<em class="rm-mark" style="left:${((b.mark - Math.max(y0, b.a)) / Math.max(0.01, Math.min(y1, b.b) - Math.max(y0, b.a))) * 100}%" aria-hidden="true"></em>` : ''}</span>`).join('')}</div></div>`;
+    }).join('');
+    // 세로 화면: 연도별 묶음
+    const ev = new Map<number, string[]>(), add = (yr: number, t: string) => { if (yr >= y && yr <= y1) { const k = Math.floor(yr); ev.set(k, [...(ev.get(k) ?? []), t]); } };
+    for (const b of bars) {
+      if (b.cls === 'sell') { if (b.mark !== undefined) add(b.mark, `<b>${esc(b.label)}</b> 풀체인지 가능`); add(b.b, `<b>${esc(b.label)}</b> 교체 예상`); }
+      else add(b.a, `<b>${esc(b.label.replace(/ 개발 중$/, ''))}</b> ${b.cls === 'dev' ? '출시 예정(개발 중)' : '계획'}${b.row ? ` · ${esc(bodyById(b.row).name)}` : ''}`);
+    }
+    const ylist = [...ev.keys()].sort((a, b) => a - b).map((k) => `<div class="rm-yr"><p class="lbl">${k}년${k === y ? ' · 올해' : ''}</p><ul>${ev.get(k)!.map((x) => `<li>${x}</li>`).join('')}</ul></div>`).join('');
+    const und = undated.length ? `<p class="hint rm-und">연도 미정: ${undated.map((x) => `「${esc(rmName(s, x))}」${x.kind === 'next' ? ' 다음 세대' : ''}`).join(' · ')}</p>` : '';
+    const empty = !bars.length ? '<p class="hint">판매 중인 차와 계획이 없습니다. 아래에서 계획을 적으면 연표에 나옵니다.</p>' : '';
+    return `<div class="card rm-tlc"><p class="lbl">연표 · ${y0}~${y1}년</p>${empty}${bars.length ? `<div class="rm-tl" role="img" aria-label="차급별 연표">${head}${body}</div><div class="rm-yl">${ylist || '<p class="hint">올해부터 표시할 일이 없습니다.</p>'}</div>` : ''}
+      <p class="hint rm-legend"><span class="rm-bar sell">판매 중</span><span class="rm-bar dev">개발 중</span><span class="rm-bar plan">계획</span> ${ib('rm:tl', '연표 읽는 법')}</p>${und}${cheatWeak()}</div>`;
+  }
+  function rmItemRow(it: RoadmapItem): string {
+    const s = game!.state, st = rmStatus(s, it), nm = rmName(s, it), b = rmBody(it), br = rmBrand(it), g = it.gen !== undefined ? Q.generationById(s, it.gen) : undefined;
+    const ga = it.kind === 'next' && it.np !== undefined && gaCar(it.np)?.on;
+    const info = [RM_KIND[it.kind], br, b ? `${bodyById(b).name}${bodyOpen(b) ? '' : '(아직 열리지 않음)'}` : '차급 미정', it.year ? `${it.year}년 목표` : '연도 미정', it.kind === 'deriv' && it.np !== undefined ? `바탕 「${s.nameplates.find((n) => n.id === it.np)?.name ?? ''}」` : '', it.mute ? '알림 끔' : ''].filter(Boolean).join(' · ');
+    const stTxt = st === 'done' && g ? `출시 ${genYear(g)}년` : RM_ST[st];
+    const late = st === 'plan' && it.year !== undefined && it.year <= yearOf(s.week);
+    const go = st === 'plan' ? `<button class="btn ink" data-act="rmGo" data-id="${it.id}">${it.sub !== undefined ? '브랜드 개발 화면으로' : '이 차 개발 시작'}</button>` : '';
+    return `<div class="rm-it${rmForm.id === it.id ? ' on' : ''}" data-id="${it.id}"><div class="rm-it-h"><b>${esc(nm)}${it.kind === 'next' ? ' <small>다음 세대</small>' : ''}</b><span class="rm-st st-${st}${late ? ' late' : ''}">${stTxt}${late ? ' · 목표 연도 지남' : ''}</span></div>
+      <p class="hint">${esc(info)}</p>${it.memo ? `<p class="rm-memo">${esc(it.memo)}</p>` : ''}${ga && st === 'plan' ? '<p class="note">위임 중인 차종은 위임이 정한 시기에 교체됩니다. 교체가 시작되면 이 계획에 연결됩니다.</p>' : ''}
+      <div class="row rm-acts">${go}<button class="btn" data-act="rmEdit" data-id="${it.id}">고치기</button><button class="btn" data-act="rmMove" data-id="${it.id}" data-v="-1" aria-label="위로">▲</button><button class="btn" data-act="rmMove" data-id="${it.id}" data-v="1" aria-label="아래로">▼</button><button class="btn danger" data-act="rmDel" data-id="${it.id}">지우기</button></div></div>`;
+  }
+  function rmFormCard(): string {
+    const s = game!.state, f = rmForm, y = yearOf(s.week), R = config.roadmap, it = f.id !== null ? s.roadmap?.items.find((x) => x.id === f.id) : undefined, locked = !!it && rmStatus(s, it) !== 'plan';
+    const nps = s.nameplates.filter((n) => n.generations.length), subs = brandSubs();
+    const opt = (v: string, l: string, cur: string) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
+    const kinds = (Object.keys(RM_KIND) as RoadmapItem['kind'][]).map((k) => `<button data-act="rmKind" data-v="${k}" aria-pressed="${f.kind === k}" ${locked || (k !== 'new' && f.sub) ? 'disabled' : ''}>${RM_KIND[k]}</button>`).join('');
+    const brand = f.kind === 'new' && subs.length ? `<p class="lbl">브랜드</p><div class="seg rm-brand" role="group" aria-label="브랜드"><button data-act="rmSub" data-v="" aria-pressed="${!f.sub}" ${locked ? 'disabled' : ''}>본사</button>${subs.map((x) => `<button data-act="rmSub" data-v="${x.id}" aria-pressed="${f.sub === String(x.id)}" ${locked ? 'disabled' : ''}>${esc(x.name)}</button>`).join('')}</div>` : '';
+    const np = f.kind === 'next' ? `<label class="lbl" for="rm-np">차종</label><select id="rm-np" data-rm="np" ${locked ? 'disabled' : ''}>${opt('', '고르세요', f.np)}${nps.map((n) => opt(String(n.id), `${n.name} (${n.generations.at(-1)!.number}세대${n.generations.at(-1)!.status === 'discontinued' ? ', 단종' : ''})`, f.np)).join('')}</select><p class="note">세대교체 때 이름은 차종 이름을 그대로 잇습니다(이름은 출시 뒤 차 화면에서 바꿉니다).</p>`
+      : f.kind === 'deriv' ? `<label class="lbl" for="rm-np">바탕 차종(선택)</label><select id="rm-np" data-rm="np">${opt('', '정하지 않음', f.np)}${nps.filter((n) => n.baseOf === undefined).map((n) => opt(String(n.id), n.name, f.np)).join('')}</select>` : '';
+    const name = f.kind === 'next' ? '' : `<label class="lbl" for="rm-name">이름</label><input class="namein" id="rm-name" type="text" maxlength="${config.nameMax}" value="${esc(f.name)}" autocomplete="off" ${locked ? 'disabled' : ''}>`;
+    const body = `<label class="lbl" for="rm-body">차급(선택)</label><select id="rm-body" data-rm="body">${opt('', '정하지 않음', f.body)}${BODIES.map((b) => opt(b.id, `${b.name}${bodyOpen(b.id) ? '' : ' (아직 열리지 않음)'}`, f.body)).join('')}</select>`;
+    const years = Array.from({ length: R.yearsAhead + 1 }, (_, i) => y + i), cy = f.year && !years.includes(Number(f.year)) ? [Number(f.year)] : [];
+    const year = `<label class="lbl" for="rm-year">목표 출시 연도(선택)</label><select id="rm-year" data-rm="year">${opt('', '정하지 않음', f.year)}${[...cy, ...years].map((v) => opt(String(v), `${v}년`, f.year)).join('')}</select>`;
+    const memo = `<label class="lbl" for="rm-memo">메모(선택)</label><input class="namein" id="rm-memo" type="text" maxlength="${R.memoMax}" value="${esc(f.memo)}" autocomplete="off">`;
+    const full = (s.roadmap?.items.length ?? 0) >= R.max && f.id === null;
+    return `<div class="card rm-form"><p class="lbl">${f.id === null ? '계획 추가' : '계획 고치기'}</p><div class="seg rm-kind" role="group" aria-label="종류">${kinds}</div>${brand}<div class="rm-fields">${np}${name}${body}${year}${memo}</div>
+      <label class="chk rm-mute"><input type="checkbox" data-rm="mute" ${f.mute ? 'checked' : ''}> 목표 연도 알림 끄기</label>${locked ? '<p class="note">개발을 시작한 항목은 차급·목표 연도·메모만 고칠 수 있습니다.</p>' : ''}
+      <div class="row" style="margin-top:10px">${f.id !== null ? '<button class="btn" data-act="rmCancel">그만두기</button>' : ''}<button class="btn ink" data-act="rmSave" ${full ? 'disabled' : ''}>${f.id === null ? '로드맵에 넣기' : '고친 내용 저장'}</button></div>
+      ${full ? `<p class="note">항목은 ${R.max}개까지 적을 수 있습니다.</p>` : `<p class="note">항목 ${s.roadmap?.items.length ?? 0}/${R.max}개. 계획은 돈·판매·평판에 영향을 주지 않습니다.</p>`}</div>`;
+  }
+  function roadmapView(): View {
+    const s = game!.state, L = rmList(s);
+    const list = `<div class="card rm-list"><p class="lbl">계획 ${L.length}건${s.roadmap?.manual ? ' · 직접 정한 순서' : ' · 목표 연도순'}</p>${L.length ? L.map(rmItemRow).join('') : '<p class="hint">아직 계획이 없습니다.</p>'}${s.roadmap?.manual ? '<button class="btn" data-act="rmSort" style="width:100%;margin-top:8px">목표 연도순으로 정렬</button>' : ''}</div>`;
+    return { ov: '', panel: `<div class="rm-wrap">${rmTimeline()}${pcols(list, rmFormCard())}</div>`, look: undefined };
+  }
+  /** 고치기·추가 칸의 값 → 명령 필드 */
+  const rmFields = () => { const f = rmForm; return { kind: f.kind, name: f.name, ...(f.np ? { np: Number(f.np) } : {}), ...(f.body ? { body: f.body } : {}), ...(f.year ? { year: Number(f.year) } : {}), ...(f.memo.trim() ? { memo: f.memo } : {}), ...(f.sub ? { sub: Number(f.sub) } : {}), ...(f.mute ? { mute: true as const } : {}) }; };
+
+  // ----- 7.2.0 치트 '잘 맞는 차종·고객층 보기'(이 기기 설정, 보기 전용) -----
+  const CHEAT_KEY = 'car-company-cheat-fit';
+  let cheatOn = (() => { try { return localStorage.getItem(CHEAT_KEY) === '1'; } catch { return false; } })();
+  let fitRegion = 'domestic';
+  const pctT = (v: number) => `${Math.round(v * 100)}%`;
+  const wTop = (w: Record<string, number>) => (Object.entries(w) as [keyof typeof STAT_NAME, number][]).sort((a, b) => b[1] - a[1]).filter(([, v]) => v > 0).map(([k, v]) => `${STAT_NAME[k]} ${pctT(v)}`).join(' · ');
+  function fitView(): string {
+    const s = game!.state, T = fitTable(s), y = yearOf(s.week), regions: [string, string][] = [['domestic', '국내'], ...WD.regionViews(s).map((r): [string, string] => [r.id, r.name])];
+    if (!regions.some(([k]) => k === fitRegion)) fitRegion = 'domestic';
+    const chip = (seg: string, share: number, compat: number) => `<span class="fit-c"><b>${esc(segName(seg))}</b> ${pctT(share)} · 궁합 ${compat.toFixed(1)}</span>`;
+    const t1 = `<div class="tblwrap"><table class="tbl fit-t"><tr><th>차급</th><th>잘 맞는 고객층(손님 비중 순)</th></tr>${T.bodies.map((b) => `<tr><td>${esc(bodyById(b.body).name)}${b.open ? '' : '<br><small class="hint">아직 열리지 않음</small>'}</td><td>${b.segs.filter((x) => x.share > 0).map((x) => chip(x.seg, x.share, x.compat)).join('')}</td></tr>`).join('')}</table></div>`;
+    const t2 = `<div class="tblwrap"><table class="tbl fit-t"><tr><th>고객층</th><th>중요하게 보는 것(가중치)</th><th>잘 맞는 차급(손님 비중 순)</th></tr>${T.segs.map((g) => `<tr><td>${esc(segName(g.seg))}</td><td>${wTop(segWeights(s, g.seg, fitRegion))}</td><td>${g.bodies.slice(0, 6).map((x) => `<span class="fit-c"><b>${esc(bodyById(x.body).name)}</b>${x.open ? '' : '<small>(닫힘)</small>'} ${pctT(x.share)} · 궁합 ${x.compat.toFixed(1)}</span>`).join('')}</td></tr>`).join('')}</table></div>`;
+    return `<div class="card fit-card"><p class="lbl">치트 · 차급과 고객층 궁합 <small class="hint">${y}년 기준</small> ${ib('cheat:fit', '손님 비중과 궁합')}</p>${t1}</div>
+      <div class="card fit-card"><p class="lbl">고객층별 <small class="hint">${y}년 기준 가중치</small> ${ib('cheat:reg', '권역별 가중치')}</p><div class="seg fit-reg" role="group" aria-label="가중치 권역">${regions.map(([k, n]) => `<button data-act="fitRegion" data-v="${k}" aria-pressed="${fitRegion === k}">${esc(n)}</button>`).join('')}</div>${t2}</div>`;
+  }
+  /** 개발 화면: 고른 차급에 잘 맞는 고객층 상위 4개, 가중치, 지금 설계의 매력(궁합 포함) */
+  function cheatPlan(body: string, grades: Record<string, number>): string {
+    if (!cheatOn) return '';
+    const s = game!.state, F = carFit(s, grades as never, body), top = bodyFit(s, body).filter((x) => x.share > 0).slice(0, 4);
+    return `<div class="card fit-card cheat-plan"><p class="lbl">치트 · ${esc(bodyById(body).name)}에 잘 맞는 고객층 ${ib('cheat:plan', '지금 설계의 매력')}</p><div class="tblwrap"><table class="tbl"><tr><th>고객층</th><th class="r">손님 비중</th><th class="r">궁합</th><th>중요하게 보는 것</th><th class="r">지금 설계의 매력</th></tr>
+      ${top.map((x) => `<tr><td>${esc(segName(x.seg))}</td><td class="r">${pctT(x.share)}</td><td class="r">${x.compat.toFixed(1)}</td><td>${wTop(segWeights(s, x.seg))}</td><td class="r">${F.find((f) => f.seg === x.seg)!.attract.toFixed(2)}</td></tr>`).join('')}</table></div></div>`;
+  }
+  /** 차 화면: 이 차가 실제로 가장 잘 맞는 고객층 순위(지금 판의 능력치, 올해 등급) */
+  function cheatCar(g: Generation): string {
+    if (!cheatOn) return '';
+    const s = game!.state, F = carFit(s, Q.grades(currentEdition(g).stats, yearOf(s.week)), g.body);
+    return `<div class="card fit-card cheat-car"><p class="lbl">치트 · 이 차가 잘 맞는 고객층 ${ib('cheat:car', '고객층 매력')}</p><div class="tblwrap"><table class="tbl"><tr><th>순위</th><th>고객층</th><th class="r">매력</th><th class="r">손님 비중</th><th class="r">궁합</th></tr>
+      ${F.map((x, i) => `<tr${x.seg === g.segment ? ' class="on"' : ''}><td>${i + 1}</td><td>${esc(segName(x.seg))}${x.seg === g.segment ? ' <small class="hint">주 고객층</small>' : ''}</td><td class="r">${x.attract.toFixed(2)}</td><td class="r">${pctT(x.share)}</td><td class="r">${x.compat.toFixed(1)}</td></tr>`).join('')}</table></div></div>`;
+  }
+  /** 로드맵: 맞는 내 차가 없는 고객층(판매 중인 내 차의 주 고객층도, 매력 1위 고객층도 아닌 곳) */
+  function cheatWeak(): string {
+    if (!cheatOn) return '';
+    const s = game!.state, y = yearOf(s.week), cov = new Set<string>();
+    for (const g of sellingGens(s)) { cov.add(g.segment); cov.add(carFit(s, Q.grades(currentEdition(g).stats, y), g.body)[0].seg); }
+    const weak = SEGMENTS.filter((x) => !cov.has(x.id));
+    return `<p class="hint cheat-weak"><b>치트</b> 지금 내 라인업이 약한 고객층: ${weak.length ? weak.map((x) => esc(x.name)).join(' · ') : '없음'}</p>`;
+  }
+  // ----- 7.2.0 대출 단추: 남은 한도·잔액에 비례(sim/finance loanButtons) -----
+  function loanBtns(): string {
+    const s = game!.state, B = loanButtons(s), r = (x: LoanBtn) => `${(x.rate * 100).toFixed(1)}%`;
+    const bb = (x: LoanBtn) => `<button class="btn loan-b" data-act="borrow" data-v="${x.amount}" ${x.ok ? '' : 'disabled'}>${x.all ? '한도까지' : `${money(x.amount)} 빌리기`}<small>${x.all ? `${money(x.amount)} · ` : ''}잔액 ${money(x.after)} · 월 이자 약 ${money(x.after * x.rate)}${x.up ? ` · <em>이자 ${r(x)}로 오름</em>` : ''}</small></button>`;
+    const rb = (x: LoanBtn) => `<button class="btn loan-b" data-act="repay" data-v="${x.all === 'all' ? 'all' : x.amount}" ${x.ok ? '' : 'disabled'}>${x.all === 'all' ? '모두 갚기' : x.all === 'cash' ? '갚을 수 있는 만큼' : `${money(x.amount)} 갚기`}<small>${x.all === 'cash' ? `${money(x.amount)} · ` : ''}잔액 ${money(x.after)}</small></button>`;
+    return `<div class="loan-btns">${B.borrow.map(bb).join('')}</div><div class="loan-btns">${B.repay.map(rb).join('')}</div>`;
   }
 
   // ----- 6.0.0 차 박물관(차 탭 구역)·사진 모드 -----
@@ -2274,8 +2441,8 @@ export function startApp(): void {
     } else body = `<p class="lbl">예산</p><div class="opts">${(Object.keys(BUDGET) as Budget[]).map((b) => `<button class="opt" data-act="pick" data-k="budget" data-v="${b}" aria-pressed="${d.budget === b}"><b>${BUDGET[b].name}</b><small>${BUDGET[b].sub}</small></button>`).join('')}</div>
       <p class="lbl" style="margin-top:14px">설계 기간</p><div class="opts">${config.dev.designWeeks.map((w, i) => `<button class="opt" data-act="pick" data-k="designWeeks" data-v="${w}" aria-pressed="${d.designWeeks === w}"><b>${w}주</b><small>${['빠르지만 점수가 적음', '보통', '오래 걸리지만 점수가 많음'][i] ?? ''}</small></button>`).join('')}</div>${bodyWarn}${sub ? `<div class="okbox" style="margin-top:14px">개발은 ${esc(sub.name)}의 가상 개발팀(${steam.length}명, 능력 ${steam[0]?.ability ?? 0})이 합니다. 자회사에는 자체 직원이 없어 본사 개발 직원 평균 능력으로 계산하고, 사장이 있으면 능력이 조금 오릅니다. 본사 직원은 빠지지 않습니다.</div>` : teamPicker(d.team, 'teamPick', d)}`;
     const ti = tabs.findIndex(([k]) => k === planTab), last = ti === tabs.length - 1 && !sumMode, left = dirLeft(d), dirNo = tabs.findIndex(([k]) => k === 'dir') + 1;
-    const nameBox = full ? `<p class="lbl">차 이름(이어받음)</p><p class="namefix">${esc(name)} <small>${(prev?.number ?? 0) + 1}세대</small></p>`
-      : `<p class="lbl">차 이름</p><div class="name-row"><input class="namein" id="pname" type="text" maxlength="12" value="${esc(d.name)}" placeholder="${esc(defaultName())}" aria-label="차 이름">${pastBtn('pname')}</div>`;
+    const nameBox = full ? `<p class="lbl">차 이름(이어받음)</p><p class="namefix">${esc(name)} <small>${(prev?.number ?? 0) + 1}세대</small></p>${rmNextLine(d.nameplateId)}`
+      : `<p class="lbl">차 이름</p><div class="name-row"><input class="namein" id="pname" type="text" maxlength="${config.nameMax}" value="${esc(d.name)}" placeholder="${esc(defaultName())}" aria-label="차 이름">${pastBtn('pname')}</div>${rmPicker(d.subId, 'rmPick', d.name.trim())}`;
     const card1 = `<div class="card">${nameBox}
       ${onSum ? '' : `<div class="seg steps" role="tablist" style="margin-top:12px">${sumMode ? '<button role="tab" data-act="ptab" data-v="sum" aria-selected="false">≡<small>요약</small></button>' : ''}${tabs.map(([k, l], i) => `<button role="tab" data-act="ptab" data-v="${k}" aria-selected="${planTab === k}">${i + 1}<small>${l}</small></button>`).join('')}</div>`}
       ${noteBox()}${regBox(d)}${onSum ? '' : `<h3>${tabs[ti][1]}</h3>`}${body}
@@ -2294,7 +2461,7 @@ export function startApp(): void {
       <button class="btn" data-act="cancelPlan" style="width:100%;margin-top:8px">기획 그만두기</button></div>`;
     // 패널 위에 붙는 요약(스크롤해도 보인다): 예상 등급, 고른 고객층의 매력, 더 맞는 고객층
     const sum = `<div class="plan-sum" id="plan-sum" data-live><span>예상 등급${ib('term:예상 등급')} <b>${score(est.min)}~${score(est.max)}</b></span><span>고객층 매력${ib('term:고객층 매력')} <b>${score(tp.segmentScore)}</b> · ${esc(segName(d.segment))}</span>${tp.bestSegment !== d.segment ? `<button class="btn sum-best" data-act="pick" data-k="segment" data-v="${tp.bestSegment}">더 맞는 고객층: ${esc(segName(tp.bestSegment))}</button>` : ''}</div>`;
-    return { ov: ovh, panel: (onSum ? '' : sum) + card1 + card2, look };
+    return { ov: ovh, panel: (onSum ? '' : sum) + card1 + cheatPlan(d.body, tp.grades) + card2, look };
   }
   /** 0.8.0 한 화면 요약: 항목마다 한 줄(누르면 그 항목 화면), 예상, [단계별로]·[프리셋]·[개발 시작] */
   function planSummary(d: Draft, est: { min: number; max: number; cost: number }, tp: ReturnType<typeof Q.teamPreview>, fcp: Q.FullChangePreview | null, compare: keyof typeof COMPARE, look: CarLook): string {
@@ -2465,7 +2632,7 @@ export function startApp(): void {
       <p class="note">바탕 차(「${esc(np.name)}」 ${g.number}세대)의 차대·장비를 그대로 쓰고 일부만 바꿔 짧게 개발합니다. 별도 차종으로 팔리며 바탕 차와 생산 라인을 함께 씁니다.</p></div>`;
     if (!o) return { ov: ovh, panel: card1 + `<div class="card"><div class="row"><button class="btn" data-act="dvCancel">그만두기</button></div></div>`, look };
     const spec = deriveSpec(D), into = o.into !== null ? s.nameplates.find((n) => n.id === o.into) : undefined;
-    const nameBox = into ? `<p class="hint">「${esc(into.name)}」의 다음 세대로 개발합니다(이름은 그대로).</p>` : `<label class="lbl" for="dname">이름</label><div class="name-row"><input class="namein" id="dname" type="text" maxlength="16" value="${esc(D.name)}" placeholder="${esc(o.defaultName)}" autocomplete="off">${pastBtn('dname')}</div><p class="note">비우면 「${esc(o.defaultName)}」${josa(o.defaultName, '으로/로')} 합니다.</p>`;
+    const nameBox = into ? `<p class="hint">「${esc(into.name)}」의 다음 세대로 개발합니다(이름은 그대로).</p>` : `<label class="lbl" for="dname">이름</label><div class="name-row"><input class="namein" id="dname" type="text" maxlength="16" value="${esc(D.name)}" placeholder="${esc(o.defaultName)}" autocomplete="off">${pastBtn('dname')}</div>${rmPicker(undefined, 'rmDPick', D.name.trim(), 'deriv')}<p class="note">비우면 「${esc(o.defaultName)}」${josa(o.defaultName, '으로/로')} 합니다.</p>`;
     const bat = o.powertrain === 'ev' ? batteryBox({ body: g.body, powertrain: 'ev', tier: currentEdition(g).tier, battery: D.battery }, 'dvBattery') : '';
     const busy = busyReason();
     const card2 = `<div class="card dv-go"><p class="lbl">2. ${into ? '다음 세대' : '이름'}</p>${nameBox}${bat}
@@ -2869,8 +3036,7 @@ export function startApp(): void {
       ${L ? `<button class="btn" data-act="monthOpen" data-v="${led.length - 1}" style="width:100%;margin-top:8px">지난달 결산 펼쳐 보기(차종별·지출 내역·전월 대비)</button>` : ''}</div>`;
     // 대출·구제 금융 조작은 한 카드에
     const loan = `<div class="card fin-loan"><h3>대출·구제 금융</h3><div class="kpis">${kpi('대출', money(s.loan.balance))}${kpi('대출 한도', money(limit))}${kpi(`월 이자${ib('term:대출 이자')}`, `${(rate * 100).toFixed(1)}<span>%</span>`)}</div>
-      <div class="row" style="margin-top:10px">${[10000, 50000, 100000].map((a) => `<button class="btn" data-act="borrow" data-v="${a}" ${s.loan.balance + a > limit ? 'disabled' : ''}>${money(a)} 빌리기</button>`).join('')}</div>
-      <div class="row" style="margin-top:8px"><button class="btn" data-act="repay" data-v="10000" ${s.loan.balance < 10000 || s.cash < 10000 ? 'disabled' : ''}>1억 갚기</button><button class="btn" data-act="repay" data-v="all" ${s.loan.balance <= 0 || s.cash < s.loan.balance ? 'disabled' : ''}>모두 갚기</button></div>
+      ${loanBtns()}
       <p class="note">한도는 ${money(diffOf(s).loanBase)}에 최근 1년 매출의 ${Math.round(config.loan.revenueRatio * 100)}%를 더한 값입니다. 한도의 ${Math.round(config.loan.highUse * 100)}% 넘게 빌리면 이자가 올라갑니다. 현금이 ${diffOf(s).bankruptcyMonths}개월 넘게 마이너스면 파산합니다.</p>
       <p class="hint bail-line" style="margin-top:6px">${bailInfo().line} · 난이도 ${esc(diffName(s.difficulty))}</p>
       ${s.cash < 0 && !s.loan.bailoutUsed ? `<div class="badbox" style="margin-top:10px">현금이 ${s.negMonths}개월째 마이너스입니다. 구제 금융(남은 ${bailInfo().left}번)을 받으면 현금이 0이 되지만 평판이 ${-config.bankruptcy.bailoutRep} 떨어지고 대출 한도가 절반이 됩니다.</div><button class="btn danger" data-act="bailout" style="width:100%;margin-top:8px">구제 금융 받기</button>` : ''}</div>`;
@@ -3969,7 +4135,7 @@ export function startApp(): void {
     openSheet(); renderTop();
   }
   // ---------- 1.0.0 설정 화면: 시간(자동 멈춤)·알림(종류별)·소리·저장(자동 저장)·화면(로고·디버그). 값은 예전과 같은 기기 저장소 키 ----------
-  const SET_TABS = [['time', '시간'], ['note', '알림'], ['decide', '결정'], ['sound', '소리'], ['save', '저장'], ['view', '화면']] as const;
+  const SET_TABS = [['time', '시간'], ['note', '알림'], ['decide', '결정'], ['sound', '소리'], ['save', '저장'], ['view', '화면'], ['cheat', '치트']] as const;
   type SetTab = typeof SET_TABS[number][0];
   let setTab: SetTab = 'time';
   const onOff = (act: string, v: string, label: string, on: boolean, sub = '', dis = false) => `<div class="toggle"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><button class="btn" data-act="${act}" data-v="${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${on ? '켜짐' : '꺼짐'}</button></div>`;
@@ -3985,6 +4151,7 @@ export function startApp(): void {
         <p class="note">끈 유형은 화면에 뜨는 알림과 그 효과음만 나오지 않고, 상단 '할 일' 창의 알림 탭(지난 알림 기록)과 기록 탭에는 그대로 남습니다. 같은 주(빠른 배속이면 한꺼번에 지나간 여러 주)에 같은 유형 알림이 2개 이상 오면 "경쟁사 신차·동향 3건"처럼 한 알림으로 묶고, [펼쳐 보기]를 누르면 그 유형의 지난 알림 기록이 열립니다. 경고·결정 대기·시간을 멈춘 알림은 묶지 않습니다. 시간 멈춤은 시간 설정의 자동 멈춤으로 따로 정하며, 시간을 멈춘 때의 알림은 늘 띄웁니다.</p>
         <p class="lbl">할 일에서 다시 알리지 않는 종류</p>${todoMute.size ? `<div class="set-list todo-muted">${[...todoMute].map((k) => `<div class="toggle"><span>${esc(TODO_KIND_NAME[k as Q.TodoKind] ?? k)}</span><button class="btn" data-act="todoUnmute" data-v="${esc(k)}">다시 알리기</button></div>`).join('')}</div>` : '<p class="hint">없습니다. 할 일 서랍의 [다시 알리지 않기]로 종류별로 끌 수 있습니다.</p>'}`
       : t === 'decide' ? decideSet()
+      : t === 'cheat' ? `<p class="lbl">치트</p><div class="set-list">${onOff('cheatFit', '', '잘 맞는 차종·고객층 보기', cheatOn, '시장 탭의 궁합 표, 개발 화면·차 화면·라인업 로드맵에 판매 계산이 쓰는 궁합·손님 비중을 보여 줍니다. 보기만 바뀌고 게임 결과는 그대로입니다')}</div>`
       : t === 'sound' ? soundSet()
       : t === 'save' ? `<p class="lbl">자동 저장 <small class="hint auto-last">마지막 자동 저장: ${auto}</small></p>
         <div class="seg auto-every" role="group" aria-label="자동 저장 간격">${SAVE_EVERY.map(([k, n]) => `<button data-act="saveEvery" data-v="${k}" aria-pressed="${saveSet.every === k}">${n}</button>`).join('')}</div>
@@ -4389,7 +4556,7 @@ export function startApp(): void {
       case 'later': { sheet.hidden = true; if (screen === 'today') { const L = todayList(), i = L.findIndex((x) => x.key === (todaySel ?? L[0]?.key)); todaySel = L[i + 1]?.key ?? ''; lastPanel = ''; } render(); return; } // 오늘 탭: 다음 일로
       // ---- 5.0.0 주 메뉴·오늘 탭·차 탭 ----
       case 'psec': pSec = v as typeof pSec; coTab = 'staff'; screen = 'company'; lastPanel = ''; render(); panel.scrollTop = 0; return;
-      case 'sec': if (v === 'office') { devFrom = 'people'; devSel = null; go('dev'); } else if (v === 'rivals') { mkLast = 'rivals'; go('rivals'); } else if (v === 'motor') { mkLast = 'motor'; go('motor'); } else if (v === 'records') { if (recTab === 'awards') recTab = 'cars'; go('records'); } else go('fin'); return;
+      case 'sec': if (v === 'office') { devFrom = 'people'; devSel = null; go('dev'); } else if (v === 'rivals') { mkLast = 'rivals'; go('rivals'); } else if (v === 'motor') { mkLast = 'motor'; go('motor'); } else if (v === 'fit') go('fit'); else if (v === 'records') { if (recTab === 'awards') recTab = 'cars'; go('records'); } else go('fin'); return;
       case 'tdSel': { const L = todayList(), cur = todaySel === null ? L[0]?.key ?? '' : todaySel, k = el.dataset.k ?? ''; todaySel = !todayWide() && cur === k ? '' : k; lastPanel = ''; render(); return; }
       case 'tdReports': showTodo('reports'); return;
       case 'alertGo': $('#alertbar').hidden = true; showChoice(); return;
@@ -4721,6 +4888,47 @@ export function startApp(): void {
       case 'nsNem': nsNem = v === '1'; nsChanged(); return;
       case 'autoGuard': if (game && run(game.command({ type: 'setAutoDecideGuard', on: !Q.autoGuardOn(game.state) }))) showSettings(); return;
       case 'setTab': if (SET_TABS.some(([k]) => k === v)) showSettings(v as SetTab); return;
+      // ----- 7.2.0 라인업 로드맵 -----
+      case 'rmOpen': devFrom = 'car'; go('roadmap'); return;
+      case 'rmKind': rmForm.kind = v as RoadmapItem['kind']; if (v !== 'new') rmForm.sub = ''; render(); return;
+      case 'rmSub': rmForm.sub = v; render(); return;
+      case 'rmCancel': rmForm = rmBlank(); lastPanel = ''; render(); return;
+      case 'rmSave': {
+        if (!game) return; const f = rmFields(), id = rmForm.id;
+        if (run(game.command(id === null ? { type: 'roadmapAdd', ...f } : { type: 'roadmapEdit', id, ...f }))) { toast(id === null ? '로드맵에 계획을 넣었습니다.' : '계획을 고쳤습니다.'); rmForm = rmBlank(); lastPanel = ''; render(); }
+        return;
+      }
+      case 'rmEdit': {
+        const it = s?.roadmap?.items.find((x) => x.id === Number(el.dataset.id)); if (!it) return;
+        rmForm = { id: it.id, kind: it.kind, name: it.name, np: it.np !== undefined ? String(it.np) : '', body: it.body ?? '', year: it.year !== undefined ? String(it.year) : '', memo: it.memo ?? '', sub: it.sub !== undefined ? String(it.sub) : '', mute: !!it.mute };
+        lastPanel = ''; render(); document.querySelector('.rm-form')?.scrollIntoView({ block: 'nearest' }); return;
+      }
+      case 'rmDel': {
+        if (!game || !s) return; const it = s.roadmap?.items.find((x) => x.id === Number(el.dataset.id)); if (!it) return;
+        if (!(await ask(`「${rmName(s, it)}」${it.kind === 'next' ? ' 다음 세대' : ''} 계획을 지울까요?`, '지우기', true))) return;
+        if (run(game.command({ type: 'roadmapDel', id: it.id }))) { if (rmForm.id === it.id) rmForm = rmBlank(); lastPanel = ''; render(); }
+        return;
+      }
+      case 'rmMove': if (game && run(game.command({ type: 'roadmapMove', id: Number(el.dataset.id), dir: v === '-1' ? -1 : 1 }))) { lastPanel = ''; render(); } return;
+      case 'rmSort': if (game && run(game.command({ type: 'roadmapSort' }))) { lastPanel = ''; render(); } return;
+      case 'rmPick': case 'rmGo': {
+        if (!game || !s) return; const it = s.roadmap?.items.find((x) => x.id === Number(el.dataset.id)); if (!it) return;
+        const fill = () => { if (!draft) return; draft.name = it.name; if (it.body && it.body !== draft.body && Q.bodiesAt(s).some((b) => b.id === it.body) && (draft.subId !== undefined || !Q.lockReason(s, 'body', it.body))) { draft.body = it.body; if (draft.subId === undefined) { draft.segment = Q.planPreview(s, draft).bestSegment; setEquip(draft, EQ.recommendedEquip(s, draft.body, draft.segment, draft.powertrain), 'rec'); } } };
+        if (a === 'rmPick') { fill(); lastPanel = ''; render(); return; }
+        if (it.sub !== undefined) { if (s.subs?.some((x) => x.id === it.sub)) openSub(it.sub, 'dev'); return; }
+        if (it.kind === 'next') { const b = document.createElement('i'); b.dataset.id = String(it.np); await act('goFull', b); return; }
+        if (it.kind === 'deriv') {
+          const g = s.nameplates.find((n) => n.id === it.np)?.generations.at(-1);
+          if (!g || g.status !== 'onSale') return err('바탕 차종을 정하지 않았거나 바탕 차가 판매 중이 아닙니다. 판매 중인 차 화면의 [파생 모델]에서 시작하세요.');
+          const b = document.createElement('i'); b.dataset.id = String(g.id); await act('goDerive', b); if (derive) { derive.name = it.name; lastPanel = ''; render(); } return;
+        }
+        { const b = busyReason(); if (b) return err(b); }
+        if (!(await dropDraft())) return;
+        draft = newDraft(); fill(); planTab = draft.mode === 'step' ? 'body' : 'sum'; devFrom = 'car'; go('plan'); return;
+      }
+      case 'rmDPick': { const it = s?.roadmap?.items.find((x) => x.id === Number(el.dataset.id)); if (derive && it) { derive.name = it.name; lastPanel = ''; render(); } return; }
+      case 'fitRegion': fitRegion = v; lastPanel = ''; render(); return;
+      case 'cheatFit': cheatOn = !cheatOn; try { localStorage.setItem(CHEAT_KEY, cheatOn ? '1' : '0'); } catch { /* 저장 불가 */ } if (!cheatOn && screen === 'fit') screen = 'rivals'; showSettings('cheat'); lastPanel = ''; render(); return;
       case 'menuBack': void showMenu(); return;
       case 'snd': { const k = v as 'muted' | 'weekTick'; if (k !== 'muted' && k !== 'weekTick') return; sound.set({ [k]: !sound.settings()[k] }); renderMute(); showSettings(); return; }
       case 'closeSheet': sheet.hidden = true; todoTab = 'todo'; render(); return;
@@ -4785,6 +4993,8 @@ export function startApp(): void {
     if (t.id === 'sy-dev') { const d = t.value.trim(); if (sync) { sync.device = d || guessDevice(); CL.saveCfg(sync); } else syncDev = d; return; } // 1.6.0 기기 이름
     if (t.dataset.ch) { const k = t.dataset.ch as Challenge; if (t.checked) nsChal.add(k); else nsChal.delete(k); return; } // 1.5.0 새 게임 도전 과제
     if (t.id === 'dname' && derive) { derive.name = t.value; const o = document.getElementById('dname-ov'); if (o) o.textContent = t.value.trim() || (t.placeholder ?? ''); return; } // 1.3.0 파생 모델 이름
+    if (t.id === 'rm-name') { rmForm.name = t.value; return; } // 7.2.0
+    if (t.id === 'rm-memo') { rmForm.memo = t.value; return; }
     if (t.id === 'pname' && draft) { draft.name = t.value; const o = document.getElementById('pname-ov'); if (o) o.textContent = t.value.trim() || defaultName(); }
     else if (t.id === 'lprice' && launch) { launch.price = Number(t.value); render(); }
     else if (t.id === 'gprice') { garagePrice.set(Number(t.dataset.gen), Number(t.value)); render(); }
@@ -4821,6 +5031,7 @@ export function startApp(): void {
   document.addEventListener('pointercancel', () => { dragging = false; });
   document.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
+    if (t.dataset.rm) { const k = t.dataset.rm as 'np' | 'body' | 'year' | 'mute'; if (k === 'mute') rmForm.mute = t.checked; else rmForm[k] = t.value; return; } // 7.2.0 로드맵 칸(다시 그리지 않아도 값을 기억)
     if (t.matches('.choice-sheet .auto-chk input')) { const id = Number(t.closest<HTMLElement>('.choice-sheet')?.dataset.id); if (t.checked) autoChk.add(id); else autoChk.delete(id); return; }
     if (t.dataset.etrain && game) { if (run(game.command({ type: 'setEliteTrain', on: t.checked }))) toast(t.checked ? '전담팀 자동 교육을 켰습니다.' : '전담팀 자동 교육을 껐습니다.'); render(); return; } // 4.1.0
     if (t.dataset.topt === 'keepEng' || t.dataset.topt === 'busy') { teamOpt[t.dataset.topt] = t.checked; lastPanel = ''; render(); return; } // 1.0.0 자동 배치 선택
