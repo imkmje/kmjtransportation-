@@ -14,7 +14,7 @@ import { dropRival } from '../src/sim/rivalry';
 import { staffCap, staffCount } from '../src/sim/company';
 import { bidTargets, busy, closeness, compareScores, nemAuto, nemChoiceError, nemMonthEnd, nemMonthStart, nemRoom, nemesisInfo, pickError, startBid, startTalent } from '../src/sim/nemesis';
 import type { CarState, GameEvent, Generation } from '../src/sim/types';
-import { ok, toMonthEnd } from './util';
+import { ok, toMonthEnd, oldTiers } from './util';
 
 vi.setConfig({ testTimeout: 600_000 });
 const N = config.nemesis;
@@ -222,7 +222,7 @@ describe('7.1.0 기획 임원 위임과 현금 보호', () => {
 });
 
 describe('7.1.0 끔 = 7.0.0, 경쟁사 사건과 겹치지 않음', () => {
-  it('끈 새 판(옵션 생략)은 숙적 칸이 없고 7.0.0 코드와 같은 해시. 옛 저장도 숙적 칸을 지우면 7.0.0과 같다', () => {
+  it('끈 새 판(옵션 생략)은 숙적 칸이 없고 7.0.0 코드와 같은 해시. 옛 저장도 숙적 칸을 지우면 7.0.0과 같다', () => oldTiers(() => {
     const a = Game.create({ seed: 2, difficulty: 'normal' }), ba = steadyExec({ best: true, world: true, world2: true, subs: true });
     expect(a.state.nemesis).toBeUndefined();
     for (let w = 0; w < 8 * 48; w++) { ba.step(a); a.tick(); }
@@ -230,7 +230,7 @@ describe('7.1.0 끔 = 7.0.0, 경쟁사 사건과 겹치지 않음', () => {
     const g = load(); delete g.state.nemesis; const b = steadyExec({ best: true, world: true, world2: true, subs: true });
     for (let w = 0; w < 3 * 48; w++) { b.step(g); g.tick(); }
     expect(hash(g)).toBe('02f0b0bbc37a450e250da8baa110817e4c3fed8a'); // 7.0.0 코드로 잰 값
-  });
+  }));
   it('끈 판은 결정 자동 승인 "모두"에 숙적 결정이 들어가지 않고, 켠 판에는 들어간다', () => {
     const a = Game.create({ seed: 1 }), b = Game.create({ seed: 1, nemesis: true });
     ok(a.command({ type: 'setAutoDecide', kind: 'all', on: true })); ok(b.command({ type: 'setAutoDecide', kind: 'all', on: true }));

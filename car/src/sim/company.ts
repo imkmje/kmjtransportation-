@@ -11,7 +11,7 @@ const C = config.staff;
 /** 1.0.0 평판 효과: 평판 soft(100)까지는 평판 그대로, 넘으면 로그로 완만하게(200이면 133, 400이면 167). 인지도·채용 후보 능력 가산에 쓴다 */
 export const repEffect = (rep: number): number => { const R = config.reputation; return rep <= R.soft ? Math.max(0, rep) : R.soft * (1 + R.softStep * Math.log2(rep / R.soft)); };
 /** 1.0.0 그 등급 증설 공사 개월(등급마다 정하지 않았으면 buildMonths) */
-export const factoryBuildMonths = (level: number): number => (config.factory.levels[level - 1] as { buildMonths?: number }).buildMonths ?? config.factory.buildMonths;
+export const factoryBuildMonths = (level: number): number => config.factory.levels[level - 1].buildMonths ?? config.factory.buildMonths;
 export const hqDef = (s: CarState) => config.hq.levels[s.hqLevel - 1];
 export const factoryDef = (s: CarState) => config.factory.levels[s.factory.level - 1];
 /** 직원 정원 = 본사 등급의 정원. 임원은 정원 밖(0.8.0, 사용자 지시) */
@@ -126,6 +126,8 @@ export function factoryExpandError(s: CarState): string | null {
   if (s.factory.build) return '공장 증설 공사 중에는 추가 증설을 할 수 없습니다.';
   const next = config.factory.levels[s.factory.level];
   if (!next) return '공장이 최고 등급입니다.';
+  if (next.hq && s.hqLevel < next.hq) return `공장 ${s.factory.level + 1}등급은 본사 ${next.hq}등급부터 지을 수 있습니다(지금 ${s.hqLevel}등급).`; // 7.3.0
+  if (next.rep && s.reputation < next.rep) return `공장 ${s.factory.level + 1}등급은 평판 ${next.rep} 이상이어야 합니다(지금 ${Math.floor(s.reputation)}).`;
   if (s.cash < next.cost) return '현금이 모자랍니다.';
   return null;
 }

@@ -11,7 +11,7 @@ import { chronicle, museumItems } from '../src/sim/museum';
 import { monthOf } from '../src/sim/time';
 import { applyUnveil, articleMonth, bestPick, lastPick, pickError, preDeliver, preDue, sizeError, starOf, strengths, unveilCost, unveilRoom, venueError, writeArticle } from '../src/sim/unveil';
 import type { CarState, GameEvent, Generation, GenShow } from '../src/sim/types';
-import { devReady, ok, toMonthEnd } from './util';
+import { devReady, ok, toMonthEnd, oldTiers } from './util';
 
 vi.setConfig({ testTimeout: 600_000 });
 const U = config.unveil;
@@ -146,17 +146,17 @@ describe('7.0.0 지난번과 같게·위임·현금 보호', () => {
 });
 
 describe('7.0.0 조용히 출시 = 6.4.0', () => {
-  it('새 판: 조용히 출시하는 위임 봇 40년(시드 2)이 6.4.0과 같은 상태 해시(landmark640과 같은 기준)', () => {
+  it('새 판: 조용히 출시하는 위임 봇 40년(시드 2)이 6.4.0과 같은 상태 해시(landmark640과 같은 기준)', () => oldTiers(() => {
     const g = Game.create({ seed: 2, difficulty: 'normal' }), b = steadyExec({ best: true, world: true, world2: true, subs: true });
     for (let w = 0; w < 40 * 48 && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
     expect(g.state.unveil).toBeUndefined(); expect(allGens(g.state).some((x) => x.show)).toBe(false);
     expect(hash(g)).toBe('38a8fb9b503877a8160b8fe0aebbf7839acfa890');
-  });
-  it('옛 저장(형식 23 픽스처)을 조용히 출시로 5년 이어 가면 6.4.0 코드와 같은 해시', () => {
+  }));
+  it('옛 저장(형식 23 픽스처)을 조용히 출시로 5년 이어 가면 6.4.0 코드와 같은 해시', () => oldTiers(() => {
     const g = load(), b = steadyExec({ best: true, world: true, world2: true, subs: true }); delete g.state.nemesis; // 7.1.0 옛 저장은 숙적 구도를 켠 채로 연다(끄면 그대로)
     for (let w = 0; w < 5 * 48; w++) { b.step(g); g.tick(); }
     expect(hash(g)).toBe('23ae5d7fb9529d4ca6f0728c49c0621fea30e9e1'); // 6.4.0 코드로 잰 값
-  });
+  }));
 });
 
 describe('7.0.0 기록', () => {

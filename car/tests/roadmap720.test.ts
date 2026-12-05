@@ -15,7 +15,7 @@ import { loanButtons, loanLimit, niceFloor, rateAt } from '../src/sim/finance';
 import { todoItems } from '../src/sim/todo';
 import { monthOf, yearOf } from '../src/sim/time';
 import type { CarState, Command, RoadmapItem } from '../src/sim/types';
-import { SPEC, launched, ok, toMonthEnd } from './util';
+import { SPEC, launched, ok, toMonthEnd, oldTiers } from './util';
 
 vi.setConfig({ testTimeout: 900_000 });
 const raw = (v: number | string) => JSON.parse(readFileSync(`car/tests/fixtures/save-v${v}.json`, 'utf8')) as CarState;
@@ -158,7 +158,7 @@ describe('7.2.0 저장', () => {
 });
 
 describe('7.2.0 균형 변화 0', () => {
-  it('로드맵을 쓰지 않는 봇 60년(시드 1~6)은 7.1.1과 같은 해시', () => {
+  it('로드맵을 쓰지 않는 봇 60년(시드 1~6)은 7.1.1과 같은 해시', () => oldTiers(() => {
     const want: Record<number, string> = { // 7.1.1 코드(ce748b7)로 잰 값: steadyExec({ best, world, world2, subs }), 보통, 60년, 저장 형식 칸을 뺀 상태
       1: '19201406eeae04258750fbb4d1f11b015633bffa', 2: 'ccc75d12b6737f2c6896050be1dba536ecdbadd3', 3: '8614b42aef480f699e80d20ef7926d46a358b532',
       4: 'f490a70efeb7898c55faae8c2a7754c7739910a8', 5: '06d38bbae1651708074fd0658461f1d5e46da77d', 6: '7f61111d98ccd7404f6a017adff4ec4b007b45b8',
@@ -169,7 +169,7 @@ describe('7.2.0 균형 변화 0', () => {
       expect(g.state.roadmap).toBeUndefined();
       expect(hash(g)).toBe(want[seed]);
     }
-  });
+  }));
   it('로드맵에서 이름을 골라 개발한 차와 같은 이름을 직접 쳐서 개발한 차는 결과가 같다(로드맵 칸·로드맵 명령 기록만 다르다)', () => {
     const run = (plan: boolean) => {
       const g = Game.create({ seed: 4 }), s = g.state;

@@ -128,7 +128,7 @@ describe('옵션 값(1.0.0, 사용자 보고 "옵션을 넣을수록 적자")', 
 describe('공장 6·7등급(1.0.0, 사용자 요청 "2만 대 넘게 팔린다")', () => {
   it('등급마다 한도·라인이 늘고, 한도 1대당 월 유지비가 줄지 않으며, 공사 기간이 길어진다', () => {
     const L = config.factory.levels;
-    expect(L.length).toBe(7);
+    expect(L.length).toBe(10); // 7.3.0 8~10등급(같은 규칙을 따른다)
     for (let i = 4; i < L.length; i++) {
       expect(L[i].capacity).toBeGreaterThan(L[i - 1].capacity); expect(L[i].lines).toBeGreaterThan(L[i - 1].lines);
       expect(L[i].upkeep / L[i].capacity).toBeGreaterThanOrEqual(L[i - 1].upkeep / L[i - 1].capacity - 1e-9);

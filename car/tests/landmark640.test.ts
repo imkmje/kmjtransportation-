@@ -18,7 +18,7 @@ import { landRegionAw, traitAdd } from '../src/sim/trait';
 import { monthOf } from '../src/sim/time';
 import { CAPACITY, ELITE_SEATS, EXEC_SEATS, roomFor } from '../src/ui/office/layout';
 import type { CarState, GameEvent } from '../src/sim/types';
-import { devReady, ok, toMonthEnd } from './util';
+import { devReady, ok, toMonthEnd, oldTiers } from './util';
 
 vi.setConfig({ testTimeout: 600_000 });
 const LM = config.landmark;
@@ -162,13 +162,13 @@ describe('6.4.0 현금 보호·위임', () => {
 });
 
 describe('6.4.0 쓰지 않은 판', () => {
-  it('6.3.1 코드와 같은 결과(위임 봇 40년, 시드 2: 6.3.1에서 잰 상태 해시)', () => {
+  it('6.3.1 코드와 같은 결과(위임 봇 40년, 시드 2: 6.3.1에서 잰 상태 해시)', () => oldTiers(() => {
     const g = Game.create({ seed: 2, difficulty: 'normal' }), b = steadyExec({ best: true, world: true, world2: true, subs: true });
     for (let w = 0; w < 40 * 48 && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
     const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion;
     expect(g.state.hqLevel).toBe(7); expect(g.state.land).toBeUndefined();
     expect(createHash('sha1').update(JSON.stringify(j)).digest('hex')).toBe('38a8fb9b503877a8160b8fe0aebbf7839acfa890');
-  });
+  }));
 });
 
 describe('6.4.0 저장 형식 23', () => {

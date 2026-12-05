@@ -68,6 +68,7 @@ export interface SteadyOptions {
   future?: 'low' | 'full' | 'delegate' | 'boost'; // 5.8.0 측정용: 열린 미래 기술 과제를 달마다 낮음 / 전력으로, delegate = 연구소장 '미래 기술 투자 자동 조정' 위임(steadyExec), boost = 전력 + 전용 연구소(현금이 건설비 + 운영비 12개월 치 이상이면 다음 등급) + 직속 전담팀 배치(elite와 함께, 남은 진척이 가장 큰 과제) + 공동 개발(기술 제휴가 있으면, rivalry와 함께)
   special?: 'concept' | 'all' | 'delegate'; // 5.9.0 측정용: concept = 콘셉트카만(24개월마다, 현금의 10% 안 가장 큰 단계), all = + 초고급차(8년마다, 현금의 15% 안, 고급 브랜드 이름·전담팀)·맞춤 제작 부서(현금의 20% 안이면 다음 등급), delegate = 기획 임원 '콘셉트카·특별 주문 자동 처리' 위임 + 부서는 all처럼(steadyExec)
   mobility?: 'big' | 'small' | 'delegate'; // 6.3.0 측정용: big = 열린 사업마다 국내·판매 법인 권역에 '크게'로 진출(진출비 + 운영비 24개월 치가 남을 때, 투입 차 자동), small = 국내만 '작게', delegate = 기획 임원 '모빌리티 사업 자동 운영' 위임(steadyExec)
+  facMax?: number; // 7.3.0 측정용: 국내 공장을 이 등급까지 키운다(8 이상이면 현지 공장도 4등급까지, 조건·현금 기준은 다른 등급과 같다). 빼면 7등급·현지 3등급에서 멈춘다(7.2.1과 같은 증설)
   hq8?: boolean; // 6.4.0 측정용: 본사를 8등급까지 키운다(현금이 승급비 × bots.hq8CashMult + 여유분 이상일 때). 빼면 7등급에서 멈춘다(6.3.1과 같은 결과)
   unveil?: 'max' | 'delegate' | 'seat'; // 7.0.0 측정용: max = 새 차종·풀체인지·파생 모델을 낼 때마다 열 수 있는 가장 큰 공개 행사(장소는 사전 계약이 가장 많이 붙는 곳), delegate = 기획 임원 '신차 공개 행사 자동 결정' 위임(steadyExec), seat = 기획 임원 자리만 채우고 위임은 끔(위임 봇의 비교 기준). 빼면 조용히 출시(6.4.0과 같은 결과)
   nemesis?: 'active' | 'delegate'; // 7.1.0 측정용(숙적 구도를 켠 판): active = 영입 경쟁·인수 다툼마다 현금 여유(nemRoom)의 절반 안인 가장 높은 단계, delegate = 기획 임원 '숙적 영입·입찰 자동 결정' 위임(steadyExec). 빼면 늘 건너뛴다(기본 선택)
@@ -108,7 +109,7 @@ export function steady(opts: Partial<SteadyOptions> = {}): Bot {
       if (o.rescue) rescue(g);
       if (o.subs && g.state.week % config.time.weeksPerMonth === 0) { manageSubs(g, o.lux === 'none'); if (o.lux === 'rare' || o.lux === 'mass') manageLux(g, o.lux); if (o.lux575 && (o.lux === 'rare' || o.lux === 'mass')) manageLux575(g, o.lux); if (o.subDirect) manageSubsDirect(g); }
       if (o.rivalry && g.state.week % config.time.weeksPerMonth === 0) manageRivalry(g);
-      if (o.world && g.state.week % config.time.weeksPerMonth === 0) { manageWorld(g); if (o.world2) manageWorld2(g); }
+      if (o.world && g.state.week % config.time.weeksPerMonth === 0) { manageWorld(g); if (o.world2) manageWorld2(g, (o.facMax ?? 7) >= 8); }
       if (o.elite && g.state.week % config.time.weeksPerMonth === 0) manageElite(g);
       if (o.motor && g.state.week % config.time.weeksPerMonth === 0) manageMotor(g, o.motor, !!o.motorElite);
       if (o.future && o.future !== 'delegate' && g.state.week % config.time.weeksPerMonth === 0) manageFuture(g, o.future);
@@ -249,11 +250,12 @@ function manageWorld(g: Game): void {
   }
 }
 /** 5.5.0 2부 봇: 무역 협정은 자동 승인(규칙대로: 아끼는 관세가 로비 비용보다 크면 로비), 현지 공장은 다음 등급이 지난달 수출의 60% 이상을 맡고 아끼는 관세·운송비가 유지비보다 크면 짓는다 */
-function manageWorld2(g: Game): void {
+function manageWorld2(g: Game, fac8: boolean): void {
   const s = g.state, reserve = fixedCost(s) * B.reserveMonths;
   if (s.world && !s.autoDecide?.on.includes('tradeDeal')) g.command({ type: 'setAutoDecide', kind: 'tradeDeal', on: true });
   for (const r of [...(s.world?.regions ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const lv = plantLevel(r) + 1;
+    if (lv >= 4 && !fac8) continue;
     if (plantError(s, r.id) || s.cash < plantCost(r.id, lv) + reserve || r.sold - (r.plant?.made ?? 0) < plantCapOf(lv) * 0.6) continue;
     if (plantSaveEstimate(s, r.id, lv) > plantUpkeep(r.id, lv)) g.command({ type: 'buildPlant', region: r.id });
   }
@@ -421,7 +423,7 @@ function monthly(g: Game, o: SteadyOptions): void {
   const madeOf = (e: (typeof last)[number]) => e.sold + (o.world ? Object.values(e.world ?? {}).reduce((a, x) => a + x.sold, 0) - (s.world?.regions ?? []).reduce((a, r) => a + (r.plant?.made ?? 0), 0) : 0);
   const backlogged = demand >= cap * o.expandRatio && last.length === B.expandMonths && last.every((e) => madeOf(e) >= cap * B.boundShare);
   if (o.expand) {
-    const nf = config.factory.levels[s.factory.level];
+    const nf = s.factory.level >= (o.facMax ?? 7) ? undefined : config.factory.levels[s.factory.level];
     const top = s.factory.level + 1 >= B.fillFrom; // 1.0.0: 5등급부터(전에는 마지막 등급만). 0.4.2: 마지막 등급(월 유지비 240억)은 그 한도의 75%를 채울 주문이 있을 때만(봇이 증설 뒤 유지비에 무너졌다)
     const want = backlogged && nf && (!top || demand >= nf.capacity * B.expandFill) && !factoryExpandError(s);
     // 1.0.0: 모자라는 건설비는 대출 한도의 expandLoan까지 빌린다(주문이 밀린 채 몇 년씩 현금을 모으지 않게). 남는 현금으로 갚는다

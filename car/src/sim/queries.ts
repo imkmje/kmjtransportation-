@@ -278,7 +278,7 @@ export function hqInfo(s: CarState): { current: HqLevelInfo; next: HqLevelInfo |
   return { current: hqLevelInfo(s, s.hqLevel), next: s.hqLevel < config.hq.levels.length ? hqLevelInfo(s, s.hqLevel + 1) : null, canUpgrade: reason === null, reason, staffCount: staffCount(s) }; // 임원은 정원 밖(0.8.0), 4.1.0 전담팀원도 정원 밖
 }
 
-const factoryLevelInfo = (s: CarState, level: number) => { const f = config.factory.levels[level - 1]; return { level, capacity: f.capacity, lines: f.lines, cost: f.cost, upkeep: factoryUpkeep(s, level), costMult: f.costMult, buildMonths: factoryBuildMonths(level) }; }; // upkeep: 실제 월 청구액(난이도 배수·연구 감면, 0.5.1)
+const factoryLevelInfo = (s: CarState, level: number) => { const f = config.factory.levels[level - 1]; return { level, capacity: f.capacity, lines: f.lines, cost: f.cost, upkeep: factoryUpkeep(s, level), costMult: f.costMult, buildMonths: factoryBuildMonths(level), hq: f.hq ?? 0, rep: f.rep ?? 0 }; }; // upkeep: 실제 월 청구액(난이도 배수·연구 감면, 0.5.1)
 export type FactoryLevelInfo = ReturnType<typeof factoryLevelInfo>;
 /** 공장 차종별 줄: 지난달 수요·생산(판매)·밀린 주문(못 판 대수), 배분(manual = 수동 몫 또는 null, share = 지난달 실제 몫) */
 export interface FactoryCar { generationId: number; name: string; demand: number; produced: number; backlog: number; manual: number | null; share: number }
