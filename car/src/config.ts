@@ -85,10 +85,15 @@ export const config = {
       { capacity: 20000, lines: 8, cost: 90000000, upkeep: 850000, costMult: 0.96 },
       // 1.0.0 사용자 지적 "공장 유지비가 너무 비쌈": 3~5등급 유지비 22/110/260억 → 15/40/105억(한도의 70%를 채우면 매출의 약 3%). 중후반 돈은 개발비의 시대 상승(dev.devEra)으로 조인다.
       // 1.0.0 6·7등급(사용자 요청 "2만 대 넘게 팔린다"): 한도 1.6배씩, 월 유지비는 한도 1대당 약 52만원으로 5등급과 같게(규모가 커져도 대당 고정비가 낮아지지 않게), 원가 배수 그대로, 공사가 길다.
-      // 국내 시장 전체가 월 약 5만 대라 7등급(5만 대)에서 멈춘다
+      // 국내 시장 전체가 월 약 5만 대라 1.0.0에는 7등급(5만 대)에서 멈췄다(7.3.0에 수출 몫으로 8등급을 더함)
       { capacity: 32000, lines: 11, cost: 200000000, upkeep: 1360000, costMult: 0.96, buildMonths: 9 },
       { capacity: 50000, lines: 14, cost: 320000000, upkeep: 2130000, costMult: 0.96, buildMonths: 12 },
-    ],
+      // 7.3.0 8~10등급(2020년대 봇의 주문이 7등급 한도의 1.6배라 판매 가산이 대수로 나타나지 않았다. 사용자 지시 "공장 10단계까지"): 한도 1.6·1.5·1.5배, 라인 +3씩,
+      // 유지비는 한도 1대당 약 43만원(7등급보다 줄지 않게, patch0110 규칙), 승급비는 등급마다 크게 뛴다. 조건: 8등급 본사 7등급, 9등급 + 평판 rep, 10등급 본사 8등급. 늘어난 몫은 주로 수출로 간다
+      { capacity: 80000, lines: 17, cost: 600000000, upkeep: 3410000, costMult: 0.96, buildMonths: 15, hq: 7 },
+      { capacity: 120000, lines: 20, cost: 1200000000, upkeep: 5120000, costMult: 0.96, buildMonths: 18, hq: 7, rep: 250 },
+      { capacity: 180000, lines: 23, cost: 2500000000, upkeep: 7680000, costMult: 0.96, buildMonths: 24, hq: 8 },
+    ] as { capacity: number; lines: number; cost: number; upkeep: number; costMult: number; buildMonths?: number; hq?: number; rep?: number }[],
     buildMonths: 6, // 증설 공사 6개월
     bigLevel: 4, // 1.0.0: 이 등급부터 난이도의 bigUpkeepMult로 유지비를 곱한다
   },
@@ -553,11 +558,12 @@ export const config = {
     pricePcts: [0.94, 0.97, 1, 1.03, 1.06], repriceMonths: 6, // 자동 권역 가격: 권역 기준가(차별 기준가 × 권역 가격 수준)의 이 비율 중 이익이 가장 큰 값, 6개월마다(판이 바뀌면 바로) 다시 셈
     autoMinSales: 15, autoLossMonths: 3, // 자동 수출: 예상 월 판매 15대 이상이고 대당 이익이 남는 차를 넣고, 3개월 연속 적자면 뺀다
     // ---------- 5.5.0 세계 시장 2부(설계서 7.5 2부) ----------
-    // 현지 공장: 판매 법인 office등급 이상인 권역에 1~3등급(월 생산·건설비·월 유지비, 금액은 × 권역 plantMult(regions.json)). 국내 공장보다 작고 대당 고정비가 높다(조립 공장).
+    // 현지 공장: 판매 법인 office등급 이상인 권역에 1~4등급(월 생산·건설비·월 유지비, 금액은 × 권역 plantMult(regions.json)). 국내 공장보다 작고 대당 고정비가 높다(조립 공장).
     // 현지 공장이 만든 차는 관세·운송비 0, 국내 공장 한도를 쓰지 않는다(그 권역 판매 상한 안). 대신 대당 원가 × costMult(현지 부품 조달·인건비).
     // 등급마다 권역 인지도 목표 + aw, 수렴 + rate, 권역 평판 성장 × (1 + rep). 5.5.0 봇 측정: 국내 공장 3·4·5등급 크기(3천·8천·2만 대)면 60년 현금이 3.5배가 되어(생산 한도가 풀려서) 줄였다
     plant: { office: 2, costMult: 1.04, aw: 0.02, rate: 0.005, rep: 0.1,
-      levels: [{ capacity: 2000, cost: 9000000, upkeep: 100000, months: 9 }, { capacity: 5000, cost: 25000000, upkeep: 250000, months: 12 }, { capacity: 10000, cost: 60000000, upkeep: 500000, months: 15 }] },
+      levels: [{ capacity: 2000, cost: 9000000, upkeep: 100000, months: 9 }, { capacity: 5000, cost: 25000000, upkeep: 250000, months: 12 }, { capacity: 10000, cost: 60000000, upkeep: 500000, months: 15 },
+        { capacity: 20000, cost: 140000000, upkeep: 1000000, months: 18, office: 3 }] as { capacity: number; cost: number; upkeep: number; months: number; office?: number }[] }, // 7.3.0 4등급: 판매 법인 3등급(판매 상한 30%)부터, 유지비는 한도 1대당 50만원(3등급과 같게)
     // 무역 사건: 진출한 권역마다 해마다 perYear 확률(달마다 나눠, 시드 해시), 같은 권역은 지난 사건이 끝나고 gap개월 뒤부터. 종류는 w 비중으로 고른다.
     // 관세 인상(관세율 + add)·인하(× mult), 환율(그 권역 판매가로 받는 돈 × mult), 수입 규제(판매 상한 × mult). 현지 공장이 있는 권역은 관세 인상·수입 규제를 받지 않는다.
     // 무역 협정(결정): 관세 × (1 − cut) 영구. 기다리면 wait개월 뒤, 로비 비용을 내면 fast개월 뒤. 로비 비용 = 앞당겨 아끼는 관세 어림 × lobby(최소 minLobby)

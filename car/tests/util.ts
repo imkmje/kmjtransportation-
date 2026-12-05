@@ -32,3 +32,8 @@ export function launched(seed = 1, price = 1200, marketing = 1, testWeeks = 2): 
 
 /** 다음 월말 정산까지 진행 */
 export function toMonthEnd(g: Game): void { do g.tick(); while (g.state.week % 4 !== 0); }
+/** 7.3.0: 새 공장 등급(국내 8~10·현지 4)을 잘라 7.2.1의 등급 표로 fn을 돌린다. 새 등급을 쓰지 않는 판은 임원의 새 등급 제안만 빼면 7.2.1과 같다는 확인용 */
+export function oldTiers<T>(fn: () => T): T {
+  const F = config.factory.levels, P = config.world.plant.levels, f = F.splice(7), p = P.splice(3);
+  try { return fn(); } finally { F.push(...f); P.push(...p); }
+}

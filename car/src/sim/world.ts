@@ -68,6 +68,7 @@ export function plantError(s: CarState, rid: string): string | null {
   if (r.plant?.build) return `현지 공장 ${r.plant.build.level}등급 공사 중입니다.`;
   const lv = plantLevel(r) + 1;
   if (lv > P.levels.length) return '현지 공장이 이미 가장 높은 등급입니다.';
+  const need = P.levels[lv - 1].office; if (need && r.office < need) return `현지 공장 ${lv}등급은 판매 법인 ${need}등급부터 지을 수 있습니다(지금 ${r.office}등급).`; // 7.3.0
   const c = plantCost(rid, lv);
   if (s.cash < c) return `건설비 ${won(c)}${josa(won(c), '이/가')} 모자랍니다.`;
   return null;

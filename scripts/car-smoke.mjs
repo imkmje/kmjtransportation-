@@ -4085,6 +4085,49 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await rctx.close();
 }
 
+// ---- 7.3.0 공장 등급 확장: 6.3.1로 만든 판(공장 7등급·본사 7등급·2024년) → 공장 등급 줄 10칸·8등급 조건·사용률 안내·증설 → 8·10등급 → 현지 공장 4등급 (CAR_SMOKE_730=폴더면 캡처) ----
+for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+  const fctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
+  const fp = await fctx.newPage(); fp.on('pageerror', (e) => errors.push(String(e))); fp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const FG = (fn, a) => fp.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S730 = process.env.CAR_SMOKE_730 ?? '';
+  const shot = async (n, q) => { if (S730) { await FG((sel) => { document.getElementById('toasts').innerHTML = ''; if (sel) document.querySelector(sel)?.scrollIntoView({ block: 'start' }); }, q); await fp.waitForTimeout(500); await fp.screenshot({ path: `${S730}/${tag}-${n}.png` }); } };
+  const fits = (q) => FG((sel) => [...document.querySelectorAll(sel)].every((b) => !b.offsetParent || b.getBoundingClientRect().height >= 44) && document.documentElement.scrollWidth <= innerWidth, q);
+  const stepsFit = () => FG(() => { const ol = document.querySelector('#panel .fac-steps'), r = ol.getBoundingClientRect(); return [...ol.children].every((li) => { const b = li.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1 && Math.abs(b.top - ol.children[0].getBoundingClientRect().top) < 2; }); });
+  await fp.goto(URL0); await fp.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([fp.waitForEvent('filechooser'), fp.locator('[data-act="import"]').tap()]); await ch.setFiles('car/tests/fixtures/save-v22.json'); }
+  await fp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await FG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; c.goCo('factory'); }); await fp.waitForSelector('#panel .fac-steps');
+  const f7 = await fp.locator('#panel').innerText();
+  check(`7.3.0 공장 7등급: 등급 줄 10칸(7번째가 지금), 다음 8등급·필요한 본사 7등급·사용률 안내, 증설 단추 6조(${tag})`, (await fp.locator('#panel .fac-steps li').count()) === 10 && (await fp.locator('#panel .fac-steps li.on b').innerText()) === '7' && f7.includes('8등급') && f7.includes('필요한 본사') && /증설 뒤 능력의 \d+%를 씁니다/.test(f7) && (await fp.locator('#panel [data-act="expandFactory"]').isEnabled()) && (await fp.locator('#panel [data-act="expandFactory"]').innerText()).includes('6조') && await stepsFit() && await fits('#panel button'), f7.replace(/\s+/g, ' ').slice(0, 200));
+  await shot('fac7', '#panel .fac-cur');
+  await shot('fac7-next', '#panel .fac-next');
+  await FG(() => { const s = window.__car.game.state; s.hqLevel = 6; window.__car.render(); }); await fp.waitForTimeout(100);
+  check(`7.3.0 본사 6등급이면 8등급 증설이 막히고 이유(본사 7등급부터)(${tag})`, (await fp.locator('#panel [data-act="expandFactory"]').isDisabled()) && (await fp.locator('#panel .fac-next .badbox').innerText()).includes('본사 7등급부터'));
+  await FG(() => { const s = window.__car.game.state; s.hqLevel = 7; window.__car.render(); }); await fp.waitForTimeout(100);
+  const c0 = await FG(() => window.__car.game.state.cash);
+  await fp.locator('#panel [data-act="expandFactory"]').tap(); await fp.waitForSelector('#ask:not([hidden])');
+  check(`7.3.0 8등급 증설 확인 창(공사 15개월)(${tag})`, (await fp.locator('#ask-text').innerText()).includes('15개월'));
+  await fp.click('#ask-yes'); await fp.waitForTimeout(200);
+  check(`7.3.0 증설 시작: 8등급 공사 중, 건설비 6조가 현금에서 나감(${tag})`, (await FG((c) => { const s = window.__car.game.state; return s.factory.build?.level === 8 && Math.round((c - s.cash) / 1e8) === 6; }, c0)) && (await fp.locator('#panel .build').innerText()).includes('개월 남았습니다'));
+  await FG(() => { const c = window.__car, s = c.game.state; s.factory = { level: 8, build: null }; s.reputation = 200; c.render(); }); await fp.waitForTimeout(150);
+  const f8 = await fp.locator('#panel').innerText();
+  check(`7.3.0 공장 8등급: 한 달 생산 80,000, 등급 줄 8번째, 다음 9등급은 평판 250 조건(막힘)(${tag})`, f8.includes('80,000') && (await fp.locator('#panel .fac-steps li.on b').innerText()) === '8' && f8.includes('필요한 평판') && (await fp.locator('#panel [data-act="expandFactory"]').isDisabled()) && (await fp.locator('#panel .fac-next .badbox').innerText()).includes('평판 250'), f8.replace(/\s+/g, ' ').slice(0, 200));
+  await shot('fac8', '#panel .fac-cur');
+  await FG(() => { const c = window.__car, s = c.game.state; s.factory = { level: 10, build: null }; s.hqLevel = 8; c.render(); }); await fp.waitForTimeout(150);
+  check(`7.3.0 공장 10등급: 한 달 생산 180,000, 최고 등급 안내, 증설 단추 없음, 등급 줄 한 줄·가로 넘침 없음(${tag})`, (await fp.locator('#panel .fac-cur').innerText()).includes('180,000') && (await fp.locator('#panel').innerText()).includes('공장이 가장 큰 등급입니다') && (await fp.locator('#panel [data-act="expandFactory"]').count()) === 0 && await stepsFit() && await fits('#panel button'));
+  await shot('fac10', '#panel .fac-cur');
+  await FG(() => { const c = window.__car, s = c.game.state; s.factory = { level: 7, build: null }; s.hqLevel = 7; c.goCo('world'); }); await fp.waitForSelector('.wmap');
+  await fp.locator('.wmap [data-act="wSel"][data-v="eu"]').click(); await fp.waitForTimeout(150);
+  check(`7.3.0 유럽 현지 공장 3등급: 4등급 건설 단추(한 달 20,000대)(${tag})`, (await fp.locator('.w-reg .w-plant').innerText()).includes('3등급') && (await fp.locator('.w-reg [data-act="wPlant"]').innerText()).includes('현지 공장 4등급 건설') && (await fp.locator('.w-reg .w-plant').innerText()).includes('20,000'));
+  await shot('plant3', '.w-reg .w-plant');
+  await FG(() => { const c = window.__car, r = c.game.state.world.regions.find((x) => x.id === 'eu'); r.office = 2; c.goCo('world'); }); await fp.locator('.wmap [data-act="wSel"][data-v="eu"]').click(); await fp.waitForTimeout(150);
+  check(`7.3.0 판매 법인 2등급이면 4등급이 막히고 이유(판매 법인 3등급부터)(${tag})`, (await fp.locator('.w-reg [data-act="wPlant"]').isDisabled()) && (await fp.locator('.w-reg .w-plant').innerText()).includes('판매 법인 3등급부터'));
+  await FG(() => { const c = window.__car, r = c.game.state.world.regions.find((x) => x.id === 'eu'); r.office = 3; r.plant.level = 4; c.goCo('world'); }); await fp.locator('.wmap [data-act="wSel"][data-v="eu"]').click(); await fp.waitForTimeout(150);
+  check(`7.3.0 현지 공장 4등급: 한 달 20,000대, 가장 높은 등급 안내(${tag})`, (await fp.locator('.w-reg .w-plant').innerText()).includes('4등급 · 한 달 20,000대') && (await fp.locator('.w-reg .w-plant').innerText()).includes('가장 높은 등급') && (await fp.locator('.w-reg [data-act="wPlant"]').count()) === 0 && await fits('.w-reg button'));
+  await shot('plant4', '.w-reg .w-plant');
+  await fctx.close();
+}
+
 // ---- 7.2.1 화면 움직임(움직임 켬): 탭 진입 클래스, 같은 화면을 다시 그릴 때는 안 붙음, 숫자 굴리기 끝 값, 빠른 탭 5번, 움직임 줄이기. 가로·세로 ----
 for (const [w, h] of [[1194, 834], [834, 1194]]) {
   const mctx = await browser.newContext({ viewport: { width: w, height: h } }); await mctx.addInitScript(() => { try { localStorage.setItem('car-company-motion', '1'); } catch { /* 저장 불가 */ } });
