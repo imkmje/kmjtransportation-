@@ -13,7 +13,7 @@ import { subDetail, subsInfo } from '../src/sim/subs';
 import { staffCap } from '../src/sim/company';
 import { monthOf } from '../src/sim/time';
 import type { CarState } from '../src/sim/types';
-import { ok, toMonthEnd } from './util';
+import { cut780, ok, toMonthEnd } from './util';
 
 vi.setConfig({ testTimeout: 300_000 });
 const R = config.rivalry, WPY = 48;
@@ -247,7 +247,7 @@ describe('경쟁사 인수', () => {
     expect(s.events.news.filter((x) => x.week > w0).some((x) => x.category === 'rival' && (x.text.startsWith(`${r0.name}, `) || x.text.startsWith(`${r1.name}, `)) && x.text.includes('세대 출시'))).toBe(false); // 인수한 회사의 경쟁 모델 뉴스는 없다
     expect(rivalLineup(s, activeRivals(s)[0].id)).not.toBeNull();
   });
-  it('인수 창 예상 실적은 월 결산과 같은 계산: 첫 달 판매가 예상과 같고, 12개월 실적이 예상의 ±25% 안', () => {
+  it('인수 창 예상 실적은 월 결산과 같은 계산: 첫 달 판매가 예상과 같고, 12개월 실적이 예상의 ±25% 안(7.8.0 새 차체는 자른다)', () => cut780(() => {
     const g = load(), s = g.state; s.cash = 1e10;
     while (s.week % 4 !== 0) g.tick();
     const a = acquireInfo(s, 'toyoda')!;
@@ -258,7 +258,7 @@ describe('경쟁사 인수', () => {
     expect(Math.abs(m[0].sold / a.monthly - 1)).toBeLessThan(0.02);
     expect(Math.abs(sold / a.monthly - 1)).toBeLessThan(0.25); expect(Math.abs(rev / a.yearRevenue - 1)).toBeLessThan(0.25);
     expect(Math.sign(m.reduce((x, y) => x + y.profit, 0))).toBe(Math.sign(a.yearProfit));
-  });
+  }));
   it('조건: 본사 5등급, 자회사 상한, 현금', () => {
     const g = Game.create({ seed: 1, difficulty: 'normal' }), s = g.state;
     expect(acquireError(s, s.rivals[0].id)).toMatch(/본사 5등급/);

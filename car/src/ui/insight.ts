@@ -23,15 +23,20 @@ export function pnlCard(s: CarState, generationId: number): string {
   const p = Q.modelPnL(s, generationId);
   if (!p) return '';
   const k = (label: string, v: string, cls = '') => `<div class="kpi"><small>${label}</small><b class="${longCls(cls, v)}">${v}</b></div>`;
+  return `<div class="card pnl-card"><p class="lbl">이 차의 손익${p.estimated ? ' <small class="hint">일부 추정</small>' : ''}</p>
+    <div class="kpis">${k('누적 매출', money(p.revenue))}${k('판매 이익', money(p.profit, true), p.profit >= 0 ? 'pos' : 'neg')}${k('개발비 합', money(p.devTotal))}${k('개발비 뺀 이익', money(p.net, true), p.net >= 0 ? 'pos' : 'neg')}</div>${pnlDetail(s, generationId)}</div>`;
+}
+/** 7.8.0 '이 차의 손익' 중 합계 숫자를 뺀 나머지(회수·원가·광고·리콜, 개발비 내역, 월별 이익, 페이스리프트, 추정 안내). 손익 이력 카드 안에 이어 붙인다(합계가 두 번 보이지 않게) */
+export function pnlDetail(s: CarState, generationId: number): string {
+  const p = Q.modelPnL(s, generationId);
+  if (!p) return '';
   const devParts = [['처음 개발', p.dev.base], ['페이스리프트', p.dev.lift], ['의무 장비', p.dev.retro], ['긴급 개선', p.dev.fix]].filter(([, v]) => (v as number) > 0).map(([n, v]) => `${n} ${money(v as number)}`).join(' · ');
   const pay = p.recovered ? `개발비를 회수했습니다${p.paybackMonths ? `(출시 ${p.paybackMonths}개월째)` : ''}.` : `개발비 회수까지 ${money(-p.net)} 남았습니다.`;
-  return `<div class="card pnl-card"><p class="lbl">이 차의 손익${p.estimated ? ' <small class="hint">일부 추정</small>' : ''}</p>
-    <div class="kpis">${k('누적 매출', money(p.revenue))}${k('판매 이익', money(p.profit, true), p.profit >= 0 ? 'pos' : 'neg')}${k('개발비 합', money(p.devTotal))}${k('개발비 뺀 이익', money(p.net, true), p.net >= 0 ? 'pos' : 'neg')}</div>
-    <p class="hint" style="margin-top:6px">${pay} 원가 ${money(p.cogs)} · 광고비 ${money(p.marketing)}${p.recall ? ` · 리콜비 ${money(p.recall)}` : ''}</p>
+  return `<p class="hint" style="margin-top:6px">${pay} 원가 ${money(p.cogs)} · 광고비 ${money(p.marketing)}${p.recall ? ` · 리콜비 ${money(p.recall)}` : ''}</p>
     ${devParts ? `<p class="hint">개발비: ${devParts}</p>` : ''}
     ${p.monthly.length ? `<p class="lbl" style="margin-top:10px">월별 이익</p>${bars(p.monthly, '월별 이익')}` : ''}
     ${p.facelift ? `<p class="hint pnl-lift" style="margin-top:6px">${esc(p.facelift.text)}</p>` : ''}
-    ${p.estimated ? '<p class="note">이전 버전에서 저장한 게임이라 매출·원가·월별 이익 일부는 판매 기록으로 추정했습니다.</p>' : ''}</div>`;
+    ${p.estimated ? '<p class="note">이전 버전에서 저장한 게임이라 매출·원가·월별 이익 일부는 판매 기록으로 추정했습니다.</p>' : ''}`;
 }
 
 /** 7.7.0 누적 이익 꺾은선(0선, 출시 달 세로선). pts: 월 번호 → 값 */
@@ -43,7 +48,7 @@ function lineChart(pts: { month: number; v: number }[], label: string, launch?: 
   return `<svg class="pnl-line" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}"><line x1="0" x2="${w}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--ink3)" stroke-dasharray="3 3"/>${launch !== undefined && launch > m0 && launch < m1 ? `<line x1="${X(launch).toFixed(1)}" x2="${X(launch).toFixed(1)}" y1="0" y2="${h - pad}" stroke="var(--line)"/>` : ''}<path d="${d}" fill="none" stroke="${last.v >= 0 ? 'var(--pos)' : 'var(--neg)'}" stroke-width="2"/><text x="2" y="${h - 2}">${esc(Q.monthLabel(m0))}</text><text x="${w - 2}" y="${h - 2}" text-anchor="end">${esc(Q.monthLabel(m1))}</text></svg>`;
 }
 /** 7.7.0 차 상세: 이 세대의 손익 이력(개발비·판매 대수·매출·원가·이익, 본전 달, 누적 이익 꺾은선)과 차종 합계(세대가 둘 이상) */
-export function historyCard(s: CarState, generationId: number): string {
+export function historyCard(s: CarState, generationId: number, extra = ''): string {
   const H = Q.pnlHistory(s, generationId), np = Q.nameplateOf(s, generationId);
   if (!H || !np) return '';
   const k = (label: string, v: string, cls = '') => `<div class="kpi"><small>${label}</small><b class="${longCls(cls, v)}">${v}</b></div>`;
@@ -56,7 +61,7 @@ export function historyCard(s: CarState, generationId: number): string {
     <div class="kpis">${k('개발비', money(H.devTotal))}${k('판매 대수', `${num(H.sold)}<span>대</span>`)}${k('매출', money(H.revenue))}${k('원가', money(H.cogs))}${k('판매 이익', money(H.profit, true), H.profit >= 0 ? 'pos' : 'neg')}${k('개발비 뺀 이익', money(H.net, true), H.net >= 0 ? 'pos' : 'neg')}</div>
     <p class="hint" style="margin-top:6px">${be}.</p>
     ${lineChart(H.line, '누적 이익', H.launchMonth)}
-    <p class="note">${H.devStart !== null ? '개발을 시작한 달부터' : '출시 달부터(개발 시작 달은 7.7.0부터 기록합니다)'} 누적 이익입니다. 점선이 0(본전)이고, 세로선이 출시 달입니다.</p>${npBlock}</div>`;
+    <p class="note">${H.devStart !== null ? '개발을 시작한 달부터' : '출시 달부터(개발 시작 달은 7.7.0부터 기록합니다)'} 누적 이익입니다. 점선이 0(본전)이고, 세로선이 출시 달입니다.</p>${extra}${npBlock}</div>`;
 }
 
 /** 기록 탭 차종 계보: 차종 손익 한 줄 */

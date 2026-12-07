@@ -293,6 +293,7 @@ export class Game {
         const x = settleGen(g, wr, uc); noteLoss(g, wr);
         revenue += x.revenue; cogs += x.cogs; g.profit += x.revenue - x.cogs - x.landed; P.rev += x.revenue; P.cogs += x.cogs + x.landed;
         row.revenue += x.revenue; row.cogs += x.cogs; if (x.sold) row.exp = { sold: x.sold, revenue: x.revenue, landed: x.landed };
+        for (const [rid, v] of Object.entries(x.by)) if (v.sold) { const t = ((ylog.ptw ??= {})[rid] ??= {}); t[g.powertrain] = (t[g.powertrain] ?? 0) + v.sold; } // 7.8.0 동력별 점유용 기록
         for (const [rid, v] of Object.entries(x.by)) { const b = (byRegion[rid] ??= { sold: 0, revenue: 0, cogs: 0, landed: 0, tariff: 0, ship: 0 }); b.sold += v.sold; b.revenue += v.revenue; b.cogs += v.cogs; b.landed += v.landed; b.tariff += v.tariff; b.ship += v.ship; if (v.loc) { b.loc = (b.loc ?? 0) + v.loc; b.saved = (b.saved ?? 0) + (v.saved ?? 0); } } // 5.5.0 현지 공장 몫
       }
       const target = Math.min(1, awarenessTarget(s.reputation, g.marketing, grade(ed.stats.Q, year)) + (s.land ? traitAdd(s, 'awDom') : 0) + (s.nemesis ? nemAw(s, m) : 0)); // 6.4.0 브랜드 체험관. 7.1.0 숙적 판매 대결 승리
@@ -1255,7 +1256,9 @@ function fillRivalCells(st: CarState): void {
     const def = RIVALS.find((x) => x.id === r.id);
     for (const body of Object.keys(def?.cells ?? {}).sort()) if (!r.models[body]) {
       r.models[body] = firstRivalModel(st.seed, ri, body, rivalBase(m) + def!.cells[body]);
+      if (config.rivals.bodies780.includes(body)) { r.models[body].start += m; continue; } // 7.8.0 칸: 옛 저장에 넣는 모델은 지금 세대 주기 안에 나온 것으로(1970년 기준이면 첫 달에 낡은 차로 팔린다). 몫은 아래에서 모든 회사의 모델을 넣은 뒤
       r.cells[body] = rivalCellA(st.rivals, st.seed, r, body, m);
     }
   });
+  for (const r of st.rivals) for (const body of config.rivals.bodies780) if (r.models[body] && r.cells[body] === undefined) r.cells[body] = rivalCellA(st.rivals, st.seed, r, body, m); // 7.8.0 기준 회사 몫(cellNorm)이 다 찬 뒤 계산
 }

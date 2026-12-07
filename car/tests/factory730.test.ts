@@ -13,7 +13,7 @@ import { chronicle } from '../src/sim/museum';
 import { crisisWeights } from '../src/sim/crisis';
 import { monthOf } from '../src/sim/time';
 import type { CarState } from '../src/sim/types';
-import { ok, toMonthEnd } from './util';
+import { cut780, ok, toMonthEnd } from './util';
 
 vi.setConfig({ testTimeout: 600_000 });
 const F = config.factory.levels, P = config.world.plant.levels;
@@ -21,7 +21,7 @@ const FIX = 'car/tests/fixtures/save-v22.json'; // 6.3.1로 만든 2024년 판: 
 const load = () => Game.fromJSON(JSON.parse(readFileSync(FIX, 'utf8')) as CarState);
 const months = (g: Game, n: number) => { for (let i = 0; i < n; i++) toMonthEnd(g); };
 // 7.7.0 기록 칸(고객층별 판매 segSold·개발 시작 주 devFrom)은 결과를 바꾸지 않으므로 빼고 7.6.0 기준값과 비교한다
-const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' ? undefined : v))).digest('hex'); };
+const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' || k === 'ptw' ? undefined : v))).digest('hex'); };
 
 describe('7.3.0 국내 공장 8~10등급', () => {
   it('등급 표: 한도·라인·유지비가 늘고 승급비가 크게 뛴다, 조건은 본사 7·7(+평판)·8등급', () => {
@@ -102,12 +102,12 @@ describe('7.3.0 옛 저장·임원 제안', () => {
 });
 
 describe('7.3.0 올리지 않으면 7.2.1과 같다', () => {
-  it('임원 없는 봇 40년(시드 2, 수출·현지 공장·자회사): 7.2.1 코드로 잰 상태 해시, 공장 7등급에서 멈춘다', () => {
+  it('임원 없는 봇 40년(시드 2, 수출·현지 공장·자회사): 7.2.1 코드로 잰 상태 해시, 공장 7등급에서 멈춘다(7.8.0 새 차체는 자른다)', () => cut780(() => {
     const g = Game.create({ seed: 2, difficulty: 'normal' }), b = steady({ best: true, world: true, world2: true, subs: true });
     for (let w = 0; w < 40 * 48 && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
     expect(g.state.factory.level).toBe(7);
     expect(hash(g)).toBe('45ebcf674021d72bf429bc967dc148b062698c11'); // 7.2.1 코드로 잰 값을 7.6.0 권역 평판 공식으로 다시 잼(임원 제안이 없는 봇이라 새 등급 제안의 영향도 없다)
-  });
+  }));
 });
 
 describe('7.3.0 10등급 봇: 마이너스 현금·파산 0', () => {

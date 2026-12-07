@@ -62,7 +62,7 @@ export function disposeCar(group: THREE.Object3D): void {
 }
 
 // 차급별 타이어 폭(m): 경차는 좁고 스포츠카·SUV는 넓다
-const TIRE_W: Record<BodyId, number> = { sedanS: .195, hatch: .2, sedanM: .215, coupe: .235, suvS: .215, suv: .235, suvL: .25, sedanL: .225, minivan: .215, kei: .155, pickup: .245, sports: .26 };
+const TIRE_W: Record<BodyId, number> = { sedanS: .195, hatch: .2, sedanM: .215, coupe: .235, suvS: .215, suv: .235, suvL: .25, sedanL: .225, minivan: .215, kei: .155, pickup: .245, sports: .26, sedanC: .205, offroader: .265, van: .215, roadster: .225, cuv: .225, super: .3 };
 
 type P2 = [number, number]; // 얼굴 평면 좌표 [가로 m(가운데 0, 모서리를 넘으면 옆으로 감김), 높이 m]
 type Outline = P2[] & { rect?: [number, number, number, number, number] };
@@ -457,7 +457,7 @@ export function buildCar(look: CarLook, M: CarMaterials): THREE.Group {
     });
   }
   // ── 7.7.0 파생 모양: 컨버터블(앞유리 틀·열린 실내·머리 받침), 택시(지붕 표시등) ──
-  if (look.variant === 'cabrio') {
+  if (look.variant === 'cabrio' || p.open) { // 7.8.0 컨버터블 차체도 같은 모양
     const xw = p.cF + p.rf * .55, yw = B.topY(xw, 0), lean = .2, hgt = .3, ww = p.W * .84, th = Math.atan2(lean, hgt);
     const ws = add(new THREE.BoxGeometry(.012, hgt, ww), M.glass, xw - lean / 2, yw + hgt / 2, 0); ws.rotation.z = th;
     const fr = add(new THREE.BoxGeometry(.03, .025, ww + .02), M.gloss, xw - lean, yw + hgt, 0); fr.rotation.z = th;
@@ -472,6 +472,10 @@ export function buildCar(look: CarLook, M: CarMaterials): THREE.Group {
     const tx = (B.cR + p.cF) / 2, ty = B.topY(tx, 0);
     add(new THREE.BoxGeometry(.16, .035, .5), M.trim, tx, ty + .018, 0);
     add(new THREE.BoxGeometry(.14, .11, .44), M.sign, tx, ty + .09, 0);
+  }
+  if (p.spare) { // 7.8.0 정통 오프로더: 뒷문의 예비 바퀴
+    const r = p.wr * .9, sy = p.clr + r + .12, sw = add(new THREE.CylinderGeometry(r, r, .2, 20), M.tire, -h - .08, sy, 0); sw.rotation.z = Math.PI / 2;
+    const hub = add(new THREE.CylinderGeometry(r * .5, r * .5, .21, 16), M.rim, -h - .085, sy, 0); hub.rotation.z = Math.PI / 2;
   }
   // ── 스포일러·배기구 ──
   if (look.sporty || p.spoiler) {

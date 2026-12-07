@@ -53,7 +53,7 @@ export const luxCritic = (md: SubModel): number => (md.car ? md.car.critic : r1(
 export function fitsIdent(md: SubModel, id: LuxIdent): boolean {
   const ch = md.car?.character;
   switch (id) {
-    case 'sport': return md.body === 'sports' || md.body === 'coupe' || ch === 'sport';
+    case 'sport': return md.body === 'sports' || md.body === 'coupe' || md.body === 'super' || md.body === 'roadster' || ch === 'sport';
     case 'comfort': return md.body === 'sedanL' || md.body === 'suvL' || ch === 'luxury';
     case 'tech': return !!md.ev || (md.car?.spec.tier ?? 0) >= 3;
     case 'craft': return luxCritic(md) >= 8;

@@ -1,6 +1,6 @@
 // 카 컴퍼니 화면(바닐라 TS + DOM, 에어 게임 방식). sim 상태는 읽기만 하고 바꿀 때는 game.command(...)만 쓴다.
 import { config } from '../config';
-import { BODIES, OPTIONS, POWERTRAINS, RIVALS, SEGMENTS, SUB_DATA, TECHS, bodyById, optionById, powertrainById, segmentById } from '../data';
+import { BODIES, OPTIONS, POWERTRAINS, REGIONS, RIVALS, SEGMENTS, SUB_DATA, TECHS, bodyById, optionById, powertrainById, segmentById } from '../data';
 import { Game, SAVE_VERSION, allGens, sellingGens } from '../sim/game';
 import * as Q from '../sim/queries';
 import * as WD from '../sim/world';
@@ -36,9 +36,10 @@ import * as NT from './notes';
 import { rmList, rmName, rmOfGen, rmStatus } from '../sim/roadmap';
 import { bodyFit, carFit, fitTable, segWeights } from '../sim/fit';
 import { loanButtons, type LoanBtn } from '../sim/finance';
+import * as PT from '../sim/ptshare';
 import type { RoadmapItem } from '../sim/types';
 
-type Screen = 'street' | 'roadmap' | 'fit' | 'unveil' | 'museum' | 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor' | 'special'; // special: 5.9.0 차 › 특별한 차 // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
+type Screen = 'pt' | 'street' | 'roadmap' | 'fit' | 'unveil' | 'museum' | 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor' | 'special'; // special: 5.9.0 차 › 특별한 차 // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
 /** 5.0.0 아래쪽 주 메뉴 7탭. 기존 화면(Screen)을 탭 아래로 묶는다(mainTab) */
 type Main = 'today' | 'car' | 'research' | 'people' | 'group' | 'market' | 'fin';
 type PlanTab = 'sum' | 'prev' | 'body' | 'look' | 'seg' | 'power' | 'opt' | 'dir' | 'budget';
@@ -1152,7 +1153,7 @@ export function startApp(): void {
     }
     isShow = false;
     const v: View = sx && screen !== 'plan' ? (screen === 'garage' ? subGarageView(sx.id) : screen === 'dev' ? subDevView(sx.id) : screen === 'records' ? subRecordsView(sx.id) : { ov: '', panel: subBar(sx) + subDetailView(sx.id), look: undefined })
-      : screen === 'today' ? todayView() : screen === 'rivals' ? { ov: '', panel: rivalsView(), look: undefined } : screen === 'motor' ? { ov: '', panel: motorView(), look: undefined } : screen === 'special' ? specialView() : screen === 'museum' ? museumView() : screen === 'street' ? streetViewUI() : screen === 'roadmap' ? roadmapView() : screen === 'fit' ? { ov: '', panel: fitView(), look: undefined }
+      : screen === 'today' ? todayView() : screen === 'rivals' ? { ov: '', panel: rivalsView(), look: undefined } : screen === 'motor' ? { ov: '', panel: motorView(), look: undefined } : screen === 'special' ? specialView() : screen === 'museum' ? museumView() : screen === 'street' ? streetViewUI() : screen === 'pt' ? { ov: '', panel: ptView(), look: undefined } : screen === 'roadmap' ? roadmapView() : screen === 'fit' ? { ov: '', panel: fitView(), look: undefined }
       : screen === 'garage' ? (garageSub && s.subs?.some((x) => x.id === garageSub!.id) ? subGarageView(garageSub.id, true) : garageView()) : screen === 'start' ? startView() : screen === 'plan' ? planView() : screen === 'lift' ? liftView() : screen === 'derive' ? deriveView()
       : screen === 'dev' ? devView() : screen === 'launch' ? launchView() : screen === 'unveil' ? unveilView()
       : { ov: '', panel: screen === 'company' ? companyView() : screen === 'research' ? researchTab() : screen === 'fin' ? finTab() : recordsView(), look: undefined };
@@ -1215,7 +1216,7 @@ export function startApp(): void {
   }
   // ---------- 5.0.0 주 메뉴 7탭 ----------
   let pSec: 'staff' | 'hire' | 'elite' = 'staff'; // 5.1.0 사람 탭 구역
-  let devFrom: 'car' | 'people' = 'car', mkLast: 'rivals' | 'world' | 'awards' | 'motor' | 'street' = 'rivals', isShow = false;
+  let devFrom: 'car' | 'people' = 'car', mkLast: 'rivals' | 'world' | 'awards' | 'motor' | 'street' | 'pt' = 'rivals', isShow = false;
   /** 지금 화면이 속한 주 메뉴 탭 */
   function mainTab(): Main {
     const sx = curSub();
@@ -1225,7 +1226,7 @@ export function startApp(): void {
       case 'dev': return devFrom;
       case 'research': return 'research';
       case 'company': return coTab === 'staff' || coTab === 'exec' ? 'people' : coTab === 'world' ? 'market' : 'group';
-      case 'rivals': case 'motor': case 'fit': case 'street': return 'market'; // fit: 7.2.0 치트 궁합 표, street: 7.4.0 거리
+      case 'rivals': case 'motor': case 'fit': case 'street': case 'pt': return 'market'; // pt: 7.8.0 동력별 점유 // fit: 7.2.0 치트 궁합 표, street: 7.4.0 거리
       case 'records': return recTab === 'awards' ? 'market' : 'fin';
       case 'fin': return 'fin';
       default: return 'car';
@@ -1243,7 +1244,7 @@ export function startApp(): void {
       case 'research': go('research'); return;
       case 'people': if (coTab !== 'staff' && coTab !== 'exec') coTab = 'staff'; go('company'); return;
       case 'group': if (!['sum', 'hq', 'factory', 'sub', 'mob', 'land', 'chron'].includes(coTab)) coTab = 'sum'; go('company'); return;
-      case 'market': if (mkLast === 'world') { coTab = 'world'; go('company'); } else if (mkLast === 'awards') { recTab = 'awards'; go('records'); } else go(mkLast === 'motor' ? 'motor' : mkLast === 'street' ? 'street' : 'rivals'); return;
+      case 'market': if (mkLast === 'world') { coTab = 'world'; go('company'); } else if (mkLast === 'awards') { recTab = 'awards'; go('records'); } else go(mkLast === 'motor' ? 'motor' : mkLast === 'street' ? 'street' : mkLast === 'pt' ? 'pt' : 'rivals'); return;
       case 'fin': go('fin'); return;
     }
   }
@@ -1251,7 +1252,7 @@ export function startApp(): void {
   const SECS: Partial<Record<Main, [string, string, string][]>> = {
     people: [['psec', 'staff', '직원'], ['psec', 'hire', '채용'], ['psec', 'elite', '직속 전담팀'], ['cotab', 'exec', '임원'], ['sec', 'office', '사무실']],
     group: [['cotab', 'sum', '그룹 종합'], ['cotab', 'hq', '본사'], ['cotab', 'factory', '공장'], ['cotab', 'sub', '자회사'], ['cotab', 'mob', '모빌리티'], ['cotab', 'land', '랜드마크'], ['cotab', 'chron', '연대기']], // 6.0.0 연대기, 6.3.0 모빌리티, 6.4.0 랜드마크
-    market: [['sec', 'rivals', '경쟁사'], ['cotab', 'world', '세계'], ['sec', 'motor', '모터스포츠'], ['rectab', 'awards', '시상식'], ['sec', 'street', '거리']], // 7.4.0 거리 // 5.6.0 모터스포츠
+    market: [['sec', 'rivals', '경쟁사'], ['cotab', 'world', '세계'], ['sec', 'pt', '동력별 점유'], ['sec', 'motor', '모터스포츠'], ['rectab', 'awards', '시상식'], ['sec', 'street', '거리']], // 7.4.0 거리 // 5.6.0 모터스포츠
     fin: [['sec', 'fin', '재무'], ['sec', 'records', '기록']],
   };
   /** 5.1.0 탭 머리: 지금 상태 한 줄 + 핵심 숫자 3~4개(사람·그룹·시장·재무) */
@@ -1883,7 +1884,7 @@ export function startApp(): void {
     const buy = fold('buy', `구매층${ib('term:구매층')}`, B && B.last.length ? esc(B.last.slice(0, 3).map((x) => `${segName(x.seg)} ${pc(x.share)}%`).join(' · ')) : '7.7.0부터 기록',
       B && (B.last.length || B.tot.length) ? `<div class="card buyers-card">${B.last.length ? `<p class="lbl buy-h">지난달 <small class="hint">국내 ${num(g.sales.at(-1) ?? 0)}대</small></p>${buyBar(B.last)}` : ''}${B.tot.length ? `<p class="lbl" style="margin-top:10px">누적 <small class="hint">${esc(Q.monthLabel(B.since))}부터 국내 ${num(B.totalUnits)}대</small></p>${buyBar(B.tot)}` : ''}<p class="note">차는 모든 고객층에 팔립니다. 겨냥 고객층 ${esc(segName(g.segment))}${g.segment2 ? `, 보조 겨냥 ${esc(segName(g.segment2))}` : ''}에서는 더 잘 알려집니다.</p></div>`
         : `<div class="card buyers-card"><p class="hint">이 차의 고객층별 판매는 7.7.0부터 기록합니다. 다음 결산부터 보입니다.</p></div>`); // 7.7.0
-    const pnl = buy + (P ? fold('pnl', '이 차의 손익', `개발비 뺀 이익 <b class="${P.net >= 0 ? 'pos' : 'neg'}">${money(P.net, true)}</b>${P.recovered ? ' · 회수함' : ''}${H && H.breakeven !== null ? ` · 본전 ${esc(Q.monthLabel(H.breakeven))}` : H?.eta ? ` · 본전 예상 ${esc(Q.monthLabel(H.eta))}` : ''}`, I.historyCard(s, g.id) + I.pnlCard(s, g.id)) : '')
+    const pnl = buy + (P ? fold('pnl', '이 차의 손익', `개발비 뺀 이익 <b class="${P.net >= 0 ? 'pos' : 'neg'}">${money(P.net, true)}</b>${P.recovered ? ' · 회수함' : ''}${H && H.breakeven !== null ? ` · 본전 ${esc(Q.monthLabel(H.breakeven))}` : H?.eta ? ` · 본전 예상 ${esc(Q.monthLabel(H.eta))}` : ''}`, (I.historyCard(s, g.id, I.pnlDetail(s, g.id)) || I.pnlCard(s, g.id))) : '')
       + fold('crit', '평론가 시승기', `평론 평균 ${score(g.reviewAvg)}`, critiqueList(g.id)) + (g.wins?.length ? fold('wins', '직원 성과', `개발 중 ${g.wins.length}건`, winsList(g.wins)) : ''); // 1.3.0
     // 키 큰 화면(1366×1024 등): 성적 카드(판매 그래프·조언)를 무대 아래로 옮겨 무대를 차에 맞는 비율로 줄이고 오른쪽 칸 스크롤을 줄인다
     const t = false && tallStage(), c1 = t ? '' : card1; // 5.0.0 무대가 화면 높이를 다 쓰고 아래 칸은 스크롤이라 성적 카드는 패널에
@@ -3152,7 +3153,7 @@ export function startApp(): void {
     const stat = p.level || p.build ? `<p class="hint">지난달 현지 생산 ${num(p.made)}대 · 누적 ${num(p.total)}대 · 누적 손익(현지 생산 차의 이익 − 건설비 − 유지비) <b class="${p.saved >= 0 ? 'pos' : 'neg'}">${money(p.saved, true)}</b></p>` : '';
     const next = n ? `<p class="hint">${n.level}등급: 건설비 ${money(n.cost)}, 월 유지비 ${money(n.upkeep)}, 한 달 ${num(n.capacity)}대, ${n.months}개월 공사. 지난달 수출 기준 월 이익이 약 ${money(n.save)} 늘어납니다(관세·운송비 절감, 국내 공장이 모자라면 더 파는 몫 포함).</p><button class="btn" data-act="wPlant" data-v="${v.id}" ${n.error ? 'disabled' : ''}>현지 공장 ${n.level}등급 건설 · ${money(n.cost)}</button>${n.error ? `<p class="hint">${esc(n.error)}</p>` : ''}` : p.build ? '' : '<p class="hint">가장 높은 등급입니다.</p>';
     const loc = (p.level || p.build) && on.length ? `<p class="lbl" style="margin-top:8px">현지 생산 차종${ib('term:현지 생산 차종')} <small class="hint">${p.auto ? '자동 · 관세·운송비가 큰 차부터' : '직접 고름'}</small></p>
-      <div class="row w-loc">${on.map((c) => `<button class="btn sm${c.local ? ' ink' : ''}" data-act="wLoc" data-k="${v.id}" data-id="${c.id}" aria-pressed="${c.local}" ${p.auto && p.cars ? 'disabled' : ''}>${esc(c.name)}${c.loc ? ` <small>${num(c.loc)}대</small>` : ''}</button>`).join('')}${p.cars ? `<button class="btn sm" data-act="wLocAuto" data-v="${v.id}">자동으로</button>` : ''}</div>${p.auto && p.cars ? '<p class="hint">위임(생산 배분·해외 운영)이 켜져 있어 자동으로 고릅니다.</p>' : ''}` : '';
+      <div class="row w-loc">${on.map((c) => `<button class="btn sm${c.local ? ' ink' : ''}" data-act="wLoc" data-k="${v.id}" data-id="${c.id}" aria-pressed="${c.local}" ${p.auto && p.cars ? 'disabled' : ''}>${esc(c.name)} <small class="w-loc-b">${esc(bodyById(c.body).name)}</small>${c.loc ? ` <small>${num(c.loc)}대</small>` : ''}</button>`).join('')}${p.cars ? `<button class="btn sm" data-act="wLocAuto" data-v="${v.id}">자동으로</button>` : ''}</div>${p.auto && p.cars ? '<p class="hint">위임(생산 배분·해외 운영)이 켜져 있어 자동으로 고릅니다.</p>' : ''}` : '';
     return `<div class="w-plant">${head}${stat}${next}${loc}</div>`;
   }
   function showPlantBuild(id: string): void {
@@ -3218,6 +3219,25 @@ export function startApp(): void {
   }
   /** 5.0.0 시장 탭 › 경쟁사: 회사별 관계·라인업(누르면 라인업·기술 제휴·인재 영입·인수 창) */
   let rivalSel: string | null = null;
+  // ---------- 7.8.0 시장 › 동력별 점유: 권역 고르기, 올해 동력별 비중(전기 강조)·연도별 추이, 내 회사, 경쟁사별 비중, 충전 인프라 ----------
+  let ptRegion = 'domestic';
+  function ptView(): string {
+    const s = game!.state, d = PT.ptShareView(s, ptRegion), EVID = config.events.charging.powertrain, ptn = (id: string) => POWERTRAINS.find((p) => p.id === id)?.name ?? id;
+    const pc = (v: number) => `${(v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0)}%`, rname = ptRegion === 'domestic' ? '국내' : WD.regionName(ptRegion), wide = todayWide();
+    const regs = [['domestic', '국내'], ...REGIONS.map((r) => [r.id, r.name])] as [string, string][];
+    const seg = `<div class="seg pt-reg" role="tablist" aria-label="권역">${regs.map(([id, n]) => `<button role="tab" data-act="ptRegion" data-v="${id}" aria-selected="${ptRegion === id}">${esc(n)}</button>`).join('')}</div>`;
+    const order = [...d.ids].sort((a, b) => Number(b === EVID) - Number(a === EVID)); // 전기를 맨 위에
+    const stack = `<div class="pt-stack" role="img" aria-label="동력별 비중">${d.ids.map((id, k) => d.share[id] > 0 ? `<i class="${V.ptCls(id, k)}" style="width:${(d.share[id] * 100).toFixed(2)}%" title="${esc(ptn(id))} ${pc(d.share[id])}"></i>` : '').join('')}</div>`;
+    const rows = `<table class="tbl st-bars pt-rows">${order.map((id) => `<tr class="${id === EVID ? 'ev' : ''}"><td>${esc(ptn(id))}</td><td class="st-bar"><i style="width:${Math.max(0.5, d.share[id] * 100).toFixed(1)}%"></i></td><td class="r">${pc(d.share[id])}</td></tr>`).join('')}</table>`;
+    const head = `<div class="card pt-card">${seg}<h3>동력별 점유 <small class="hint">${rname} · ${d.year}년${d.months < 12 ? ` ${d.months}개월` : ''} · 시장 ${num(Math.round(d.total))}대</small>${ib('term:동력별 점유')}</h3>
+      <p class="pt-head"><span>전기차 점유</span><b>${pc(d.share[EVID] ?? 0)}</b><small class="hint">충전 인프라 보급률 ${pc(d.infra)}</small></p>${stack}${rows}</div>`;
+    const trend = `<div class="card pt-card"><h3>연도별 추이 <small class="hint">${d.history[0]?.year ?? ''}~${d.year}년</small></h3>${V.ptChart(d.history, d.ids, ptn)}<p class="note">경쟁사 차의 동력은 시대 곡선으로 어림한 값입니다. 내 판매는 실제 기록입니다.</p></div>`;
+    const me = d.mine, mineCard = `<div class="card pt-card"><h3>내 회사 <small class="hint">${rname} · ${d.year}년</small></h3>${!me ? '<p class="hint">이 권역의 동력별 판매는 7.8.0부터 기록합니다. 다음 결산부터 보입니다.</p>' : !me.total ? '<p class="hint">올해 이 권역에서 판 차가 없습니다.</p>'
+      : `<div class="kpis">${kpi('내 판매 중 전기', pc(me.share[EVID] ?? 0))}${kpi('전기차 시장에서 내 몫', pc(me.evOfMarket))}${kpi('내 판매', `${num(me.total)}<span>대</span>`)}</div><table class="tbl st-bars pt-rows">${order.map((id) => `<tr class="${id === EVID ? 'ev' : ''}"><td>${esc(ptn(id))}</td><td class="st-bar"><i style="width:${Math.max(0.5, me.share[id] * 100).toFixed(1)}%"></i></td><td class="r">${pc(me.share[id])}</td></tr>`).join('')}</table>`}</div>`;
+    const tbl = `<div class="card pt-card"><h3>경쟁사별 동력 비중 <small class="hint">어림</small>${ib('term:동력별 점유')}</h3><div class="tblwrap"><table class="tbl pt-tbl"><tr><th>회사</th>${order.map((id) => `<th class="r${id === EVID ? ' ev' : ''}">${esc(ptn(id))}</th>`).join('')}</tr>
+      ${me && me.total ? `<tr><td><b>${esc(s.companyName)}</b></td>${order.map((id) => `<td class="r${id === EVID ? ' ev' : ''}">${pc(me.share[id])}</td>`).join('')}</tr>` : ''}${d.rivals.map((r) => `<tr><td>${esc(r.name)}</td>${order.map((id) => `<td class="r${id === EVID ? ' ev' : ''}">${pc(r.share[id])}</td>`).join('')}</tr>`).join('')}</table></div></div>`;
+    return wide ? `<div class="split"><div class="sp-l">${head}${mineCard}</div><section class="sp-r" aria-label="추이와 경쟁사">${trend}${tbl}</section></div>` : head + trend + mineCard + tbl;
+  }
   function rivalsView(): string {
     const s = game!.state, mine = sellingGens(s).reduce((a, g) => a + WD.madeLast(g), 0), rel = Q.rivalRelations(s), wide = todayWide();
     if (rivalSel && !Q.rivalLineup(s, rivalSel)) rivalSel = null;
@@ -3593,8 +3613,10 @@ export function startApp(): void {
     const row = (v: Q.SubModelView) => `<details class="rv-model"><summary><span class="g-th">${thumb(subLook(v), -0.65, 160, 100)}</span><span class="rv-n"><b>${esc(v.name)}</b><small>${v.bodyName} · ${v.number}세대 · ${v.year}년 출시${v.ev ? ' · 전기차' : ''}${v.keep ? ' · 본사 지시' : ''}</small></span><span class="rv-c">추정 평론 <b>${score(v.critic)}</b>${v.awards.length ? ' <small class="aw-s">수상</small>' : ''}<br>${num(v.price)}만원 · 점유 약 ${Math.round(v.share * 100)}% · 지난달 ${num(v.sold)}대</span></summary>
       <div class="row sub-mact"><button class="btn" data-act="subRenameOpen" data-id="${d.id}" data-k="${v.body}">이름 변경</button><button class="btn danger" data-act="subDrop" data-id="${d.id}" data-k="${v.body}">단종</button></div></details>`;
     const add = subPick === 'add' ? `<div class="row sub-add">${free.map((b) => `<button class="btn" data-act="subAdd" data-id="${d.id}" data-v="${b}">${bodyById(b).name}</button>`).join('') || '<p class="hint">새 모델을 낼 수 있는 차급이 없습니다. 맡을 영역에 차급을 넣거나 본사가 차급을 연구해야 합니다.</p>'}</div>` : '';
-    return `<div class="card sub-lineup"><h3>라인업 <small class="hint">모델 ${d.models.length}/${d.modelCap}개</small></h3>${d.models.length ? `<div class="rv-list">${d.models.map(row).join('')}</div>` : '<p class="hint">아직 모델이 없습니다. 첫 모델은 설립한 달 말에 나옵니다.</p>'}
-      <div class="row" style="margin-top:10px"><button class="btn ink" data-act="subAddPick" aria-pressed="${subPick === 'add'}" ${d.models.length < d.modelCap ? '' : 'disabled'}>모델 추가</button></div>${d.models.length >= d.modelCap ? `<p class="note why">자본이 모자라 모델을 더 둘 수 없습니다. 모델 하나에 자본 ${money(SUBS.capitalPerModel)}이 필요하고, 추가 투자로 늘어납니다.</p>` : ''}${add}
+    const cw = d.capWhy, capHow = !cw ? '' : cw.capital <= cw.bodies ? `추가 투자로 자본 ${money(SUBS.capitalPerModel)}마다 1개씩 늘어납니다.` : cw.locked.length ? `본사에서 ${cw.locked.map((b) => bodyById(b).name).join('·')}${josa(bodyById(cw.locked.at(-1)!).name, '을/를')} 연구하면 늘어납니다.` : '맡을 영역에 차급을 더 넣으면 늘어납니다.';
+    const capLine = cw ? `<p class="hint sub-capwhy">모델 상한 ${d.modelCap}개: 자본 기준 ${cw.capital}개 · 차급 기준 ${cw.bodies}개(맡은 ${cw.area}개 중 본사가 연 것) 가운데 작은 값${ib('term:모델 상한')}. ${capHow}</p>` : '';
+    return `<div class="card sub-lineup"><h3>라인업 <small class="hint">모델 ${d.models.length}/${d.modelCap}개</small></h3>${capLine}${d.models.length ? `<div class="rv-list">${d.models.map(row).join('')}</div>` : '<p class="hint">아직 모델이 없습니다. 첫 모델은 설립한 달 말에 나옵니다.</p>'}
+      <div class="row" style="margin-top:10px"><button class="btn ink" data-act="subAddPick" aria-pressed="${subPick === 'add'}" ${d.models.length < d.modelCap ? '' : 'disabled'}>모델 추가</button></div>${d.models.length >= d.modelCap ? `<p class="note why">모델 상한에 닿아 더 둘 수 없습니다. ${capHow}</p>` : ''}${add}
       <p class="note">모델을 누르면 이름 변경·단종을 할 수 있습니다. 추가를 지시한 모델은 전략이 줄이지 않고, 단종을 지시한 차급에는 전략이 다시 내지 않습니다(추가 지시로 풀립니다). 추정 평론${ib('term:추정 평론')}은 경쟁 모델과 같은 방식으로 어림한 값입니다.</p></div>`;
   }
   function subResultCard(d: Q.SubDetail): string {
@@ -4741,7 +4763,7 @@ export function startApp(): void {
       case 'later': { sheet.hidden = true; if (screen === 'today') { const L = todayList(), i = L.findIndex((x) => x.key === (todaySel ?? L[0]?.key)); todaySel = L[i + 1]?.key ?? ''; lastPanel = ''; } render(); return; } // 오늘 탭: 다음 일로
       // ---- 5.0.0 주 메뉴·오늘 탭·차 탭 ----
       case 'psec': pSec = v as typeof pSec; coTab = 'staff'; screen = 'company'; lastPanel = ''; render(); panel.scrollTop = 0; return;
-      case 'sec': if (v === 'office') { devFrom = 'people'; devSel = null; go('dev'); } else if (v === 'rivals') { mkLast = 'rivals'; go('rivals'); } else if (v === 'motor') { mkLast = 'motor'; go('motor'); } else if (v === 'street') { mkLast = 'street'; go('street'); } else if (v === 'fit') go('fit'); else if (v === 'records') { if (recTab === 'awards') recTab = 'cars'; go('records'); } else go('fin'); return;
+      case 'sec': if (v === 'office') { devFrom = 'people'; devSel = null; go('dev'); } else if (v === 'rivals') { mkLast = 'rivals'; go('rivals'); } else if (v === 'motor') { mkLast = 'motor'; go('motor'); } else if (v === 'street') { mkLast = 'street'; go('street'); } else if (v === 'pt') { mkLast = 'pt'; go('pt'); } else if (v === 'fit') go('fit'); else if (v === 'records') { if (recTab === 'awards') recTab = 'cars'; go('records'); } else go('fin'); return;
       case 'tdSel': { const L = todayList(), cur = todaySel === null ? L[0]?.key ?? '' : todaySel, k = el.dataset.k ?? ''; todaySel = !todayWide() && cur === k ? '' : k; lastPanel = ''; render(); return; }
       case 'tdReports': showTodo('reports'); return;
       case 'alertGo': $('#alertbar').hidden = true; showChoice(); return;
@@ -4763,6 +4785,7 @@ export function startApp(): void {
       case 'linFilter': if (v === '' || v === 'on' || v === 'off') { linView.filter = v; keep(LIN_KEY, linView); render(); } return;
       case 'hallGo': recTab = 'cars'; linView.filter = ''; lastPanel = ''; render(); document.getElementById(`np-${v}`)?.scrollIntoView({ block: 'start' }); return;
       case 'rectab': recTab = v as RecTab; if (v === 'awards') mkLast = 'awards'; screen = 'records'; lastPanel = ''; render(); panel.scrollTop = 0; return;
+      case 'ptRegion': ptRegion = v; lastPanel = ''; render(); return; // 7.8.0
       case 'statsRange': statsRange = v as Q.StatsRange; lastPanel = ''; render(); return;
       case 'pastOpen': showPastPick(v); return;
       case 'pastSort': pastSort = v === 'sold' ? 'sold' : 'recent'; showPastPick(el.dataset.k ?? ''); return;

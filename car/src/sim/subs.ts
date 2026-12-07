@@ -130,6 +130,11 @@ export const subModelDev = (s: CarState, sub: Subsidiary, md: Pick<SubModel, 'bo
 export const subCapacity = (sub: Subsidiary): number => Math.floor(sub.capital / S.capPerCar);
 /** 모델 수 상한(자본, 맡은 차급 수 이내) */
 export const subModelCap = (s: CarState, sub: Subsidiary): number => Math.max(1, Math.min(areaBodies(s, sub).length, Math.floor(sub.capital / S.capitalPerModel)));
+/** 7.8.0 모델 상한의 두 기준(화면 설명용): 자본 기준(자본 ÷ capitalPerModel), 차급 기준(맡은 차급 중 본사가 연 것), 맡은 차급 수. 상한 = max(1, 둘 중 작은 값) */
+export const subCapWhy = (s: CarState, sub: Subsidiary): { capital: number; bodies: number; area: number; locked: string[] } => {
+  const open = areaBodies(s, sub);
+  return { capital: Math.floor(sub.capital / S.capitalPerModel), bodies: open.length, area: sub.bodies.length, locked: sub.bodies.filter((b) => !open.includes(b)) };
+};
 /** 맡은 차급 중 본사가 연구로 연 것(기술·차대 공유) */
 export const areaBodies = (s: CarState, sub: Pick<Subsidiary, 'bodies'> & { from?: string }): string[] => { if (sub.from) return [...sub.bodies]; const u = new Set(unlockedBodies(s).map((b) => b.id)); return sub.bodies.filter((b) => u.has(b)); }; // 3.5.0 인수 브랜드는 자기 차대 기술이 있어 본사 연구와 무관
 const evReady = (s: CarState): boolean => unlockedPowertrains(s).some((p) => p.id === EV);
@@ -853,7 +858,7 @@ export function subDetail(s: CarState, id: number) {
     bodies: sub.bodies, areaReady: brand ? areaBodies(s, sub) : [], segment: sub.segment, bodyChoices: brand ? brandDef(sub.kind as BrandKind).bodies : [], segmentChoices: brand ? brandDef(sub.kind as BrandKind).segments : [],
     dividend: sub.dividend, payout: Math.min(1, sub.dividend / 100 * fx(sub, m, 'payout')), share: sub.share, shareName: SHARE_NAMES[sub.share],
     president: sub.president ? { id: sub.president.id, name: sub.president.name, role: sub.president.role, ability: sub.president.ability } : null,
-    capital: sub.capital, capacity: brand ? subCapacity(sub) : 0, modelCap: brand ? subModelCap(s, sub) : 0, rep: sub.rep,
+    capital: sub.capital, capacity: brand ? subCapacity(sub) : 0, modelCap: brand ? subModelCap(s, sub) : 0, capWhy: brand ? subCapWhy(s, sub) : null, rep: sub.rep,
     models: brand ? sub.models.map((md) => subModelView(s, sub, md)) : [],
     lastMonth: sub.months.at(-1) ?? null, last12: { months: last12.length, sold: sum('sold'), revenue: sum('revenue'), profit: sum('profit'), dividend: sum('dividend') }, total: { ...sub.total },
     hqEffect: sub.kind === 'parts' ? { kind: 'cost' as const, value: sub.effect, text: `본사 차 대당 원가 −${pct(sub.effect, 1)}` } : sub.kind === 'finance' ? { kind: 'sales' as const, value: sub.effect, text: `본사 판매 +${pct(sub.effect, 1)}(할부)` } : null,

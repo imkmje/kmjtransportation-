@@ -1,7 +1,7 @@
 // 테스트 공용 도우미(테스트 파일이 아니라 직접 실행되지 않는다)
 import { config } from '../src/config';
 import { Game, allGens } from '../src/sim/game';
-import { TECHS, techById } from '../src/data';
+import { BODIES, COMPAT, ERA_EVENTS, MARKET, REGIONS, RIVALS, TECHS, VARIANTS, techById } from '../src/data';
 import type { Generation, ProjectSpec } from '../src/sim/types';
 
 /** 테스트용: 기술을 연구 완료로 표시(선행 기술 포함, 이미 한 것은 건너뜀). ids를 빼면 반복 기술을 뺀 전부 */
@@ -35,11 +35,35 @@ export function toMonthEnd(g: Game): void { do g.tick(); while (g.state.week % 4
 /** 7.3.0: 새 공장 등급(국내 8~10·현지 4)을 잘라 7.2.1의 등급 표로 fn을 돌린다. 새 등급을 쓰지 않는 판은 임원의 새 등급 제안만 빼면 7.2.1과 같다는 확인용.
  *  7.5.0: 판매 법인 4등급도 자른다(임원의 판매 법인 4등급 제안이 보고에 남지 않게) */
 export function oldTiers<T>(fn: () => T): T {
-  const F = config.factory.levels, P = config.world.plant.levels, f = F.splice(7), p = P.splice(3), o = oldOffice();
-  try { return fn(); } finally { F.push(...f); P.push(...p); o(); }
+  const F = config.factory.levels, P = config.world.plant.levels, f = F.splice(7), p = P.splice(3), o = oldOffice(), b = oldBodies();
+  try { return fn(); } finally { F.push(...f); P.push(...p); o(); b(); }
+}
+/** 7.8.0: 새 차체 6종(차체·연구·시장 칸·권역·경쟁사 칸·궁합)을 잘라 7.7.0의 표로 만든다. 되돌리는 함수를 돌려준다(키는 끝에 다시 붙어 자료 순서 그대로) */
+export function oldBodies(): () => void {
+  const NEW = config.rivals.bodies780, undo: (() => void)[] = [];
+  const cutKeys = (o: Record<string, unknown>) => { const kept = NEW.filter((k) => k in o).map((k) => [k, o[k]] as const); for (const [k] of kept) delete o[k]; undo.push(() => { for (const [k, v] of kept) o[k] = v; }); };
+  const cutList = <T>(a: T[], drop: (x: T) => boolean) => { const kept = a.map((x, i) => [i, x] as const).filter(([, x]) => drop(x)); for (const [i] of [...kept].reverse()) a.splice(i, 1); undo.push(() => { for (const [i, x] of kept) a.splice(i, 0, x); }); };
+  cutList(BODIES, (b) => NEW.includes(b.id));
+  cutList(TECHS, (t) => t.effects.some((e) => e.type === 'body' && NEW.includes(e.id)));
+  cutKeys(COMPAT);
+  const M = MARKET.domestic; cutKeys(M.bodyShare); cutKeys(M.mix); if (M.trend) cutKeys(M.trend);
+  for (const R of REGIONS) { cutKeys(R.bodyShare); for (const m of R.makers ?? []) { cutKeys(m.cells); cutKeys(m.models); } }
+  for (const r of RIVALS) { cutKeys(r.cells); cutKeys(r.models); }
+  const ids = (a: string[]) => cutList(a, (x) => NEW.includes(x)); // 차급 목록 설정(자회사 영역·시상식·모터스포츠·초고급차·모빌리티·거리 택시·판 조건·첫 모델 해시 칸)
+  for (const k of Object.values(config.subs.kinds)) if ('bodies' in k && Array.isArray(k.bodies)) ids(k.bodies as string[]);
+  for (const c of config.rivalry.awards.cats) if (c.bodies) ids(c.bodies);
+  ids(config.motorsport.sports); for (const x of config.motorsport.series) ids(x.bodies);
+  ids(config.special.halo.bodies); ids(config.special.shop.hqBodies);
+  for (const b of config.mobility.biz) { ids(b.bodies); const gn = b.gain as { bodies?: string[] }; if (gn.bodies) ids(gn.bodies); }
+  for (const e of ERA_EVENTS) cutList(e.effects, (x) => x.type === 'trend' && NEW.includes(x.id)); // SUV 붐의 크로스오버·오프로더
+  for (const v of VARIANTS) ids(v.bodies);
+  ids(config.street.taxiBodies); ids(config.scenario.bigBodies); ids(config.rivals.lateCells as string[]);
+  return () => { for (const u of undo.reverse()) u(); };
 }
 /** 7.5.0: 판매 법인 4등급만 자른다(7.4.0의 판매 법인 표). 되돌리는 함수를 돌려준다 */
 export function oldOffice(): () => void {
   const O = config.world.office, C = config.world.capShare, cut = [O.cost.splice(3), O.upkeep.splice(3), O.hq.splice(3), O.rep.splice(3), O.aw.splice(4), O.rate.splice(4), C.splice(4)];
   return () => { O.cost.push(...cut[0]); O.upkeep.push(...cut[1]); O.hq.push(...cut[2]); O.rep.push(...cut[3]); O.aw.push(...cut[4]); O.rate.push(...cut[5]); C.push(...cut[6]); };
 }
+/** 7.8.0: 새 차체를 잘라 fn을 돌린다(7.7.0 해시 비교용) */
+export function cut780<T>(fn: () => T): T { const b = oldBodies(); try { return fn(); } finally { b(); } }

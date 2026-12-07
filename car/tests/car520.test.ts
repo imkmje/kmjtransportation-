@@ -14,7 +14,7 @@ const tris = (g: THREE.Object3D) => { let n = 0; g.traverse(o => { if (o instanc
 const digest = (g: THREE.Group) => { let h = 0; g.traverse((o) => { if (o instanceof THREE.Mesh) { const a = o.geometry.getAttribute('position').array; for (let i = 0; i < a.length; i += 5) h = (h * 31 + Math.round(a[i] * 1e4)) | 0; } }); return h; };
 
 describe('5.2.0 차 생성기', { timeout: 60000 }, () => {
-  it('차급 12종 × 시대 6개(1985·1995·2005·2015·2025·2035): 같은 입력 = 같은 모양, 길이·높이·휠베이스가 차대 값과 맞고, 바퀴 4개가 아치 안·땅 위, 부품 빠짐 0, 삼각형 6만 이하', () => {
+  it('차급 18종 × 시대 6개(1985·1995·2005·2015·2025·2035): 같은 입력 = 같은 모양, 길이·높이·휠베이스가 차대 값과 맞고, 바퀴 4개가 아치 안·땅 위, 부품 빠짐 0, 삼각형 6만 이하', () => {
     for (const id of BODIES) for (const era of [1985, 1995, 2005, 2015, 2025, 2035]) {
       const l = look(id, era, { chassisSeed: era % 7 + 1, faceSeed: era % 5 + 1 }), a = buildCar(l, M), b = buildCar(l, M), c = chassisOf(l);
       expect(digest(a)).toBe(digest(b));
@@ -22,7 +22,7 @@ describe('5.2.0 차 생성기', { timeout: 60000 }, () => {
       expect(tris(a), `${id} ${era} 삼각형`).toBeLessThanOrEqual(60000);
       const box = new THREE.Box3().setFromObject(body(a));
       expect(Math.abs(box.max.x - box.min.x - c.L)).toBeLessThan(.02);
-      expect(Math.abs(box.max.y - c.roof)).toBeLessThan(.06);
+      expect(Math.abs(box.max.y - c.roof)).toBeLessThan(BODY[id].open ? .1 : .06); // 7.8.0 컨버터블: 지붕 높이 = 허리선 덮개
       const wheels = a.children.filter((o): o is THREE.Group => o instanceof THREE.Group);
       expect(wheels.length).toBe(4);
       expect(new Set(wheels.map(w => w.position.x.toFixed(4)))).toEqual(new Set([(-c.wb).toFixed(4), c.wb.toFixed(4)])); // 휠베이스
@@ -38,7 +38,7 @@ describe('5.2.0 차 생성기', { timeout: 60000 }, () => {
   });
 
   it('타이어 지름 비례(표준 휠, 2010년대 이후 기본 차대): 승용 차 높이의 43~48%, SUV·픽업 43~50%, 경차·미니밴은 작게, 스포츠카는 낮은 지붕이라 크게', () => {
-    const range: Partial<Record<BodyId, [number, number]>> = { kei: [.34, .42], minivan: [.37, .45], sports: [.5, .62], coupe: [.46, .53], suvS: [.43, .5], suv: [.43, .5], suvL: [.43, .5], pickup: [.43, .5] };
+    const range: Partial<Record<BodyId, [number, number]>> = { kei: [.34, .42], minivan: [.37, .45], sports: [.5, .62], coupe: [.46, .53], suvS: [.43, .5], suv: [.43, .5], suvL: [.43, .5], pickup: [.43, .5], offroader: [.4, .5], van: [.32, .4], cuv: [.43, .5], super: [.55, .65], roadster: [.62, .72] }; // 7.8.0: 밴은 높은 지붕이라 작게, 슈퍼카는 낮아 크게, 컨버터블은 지붕이 없어(높이 = 허리선 덮개) 크게
     for (const id of BODIES) for (const era of [2015, 2025, 2035]) {
       const c = chassisOf(look(id, era)), r = 2 * c.wr / c.roof, [lo, hi] = range[id] ?? [.43, .48];
       expect(r, `${id} ${era} 타이어/높이 ${r.toFixed(3)}`).toBeGreaterThanOrEqual(lo);

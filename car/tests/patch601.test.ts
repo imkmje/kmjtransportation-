@@ -8,7 +8,7 @@ import { genSold } from '../src/sim/archive';
 import { archiveFrom, chronicle, chronicleYears, museumItems, museumRecords } from '../src/sim/museum';
 import { monthOf } from '../src/sim/time';
 import type { CarState } from '../src/sim/types';
-import { ok, toMonthEnd } from './util';
+import { cut780, ok, toMonthEnd } from './util';
 
 vi.setConfig({ testTimeout: 300_000 });
 const raw = (v: number | string) => JSON.parse(readFileSync(`car/tests/fixtures/save-v${v}.json`, 'utf8')) as CarState;
@@ -94,7 +94,7 @@ describe('6.0.1 기록이 쌓이고 박물관·연대기에 나온다', () => {
 });
 
 describe('6.0.1 균형 변화 0·결정론', () => {
-  it('같은 시드의 봇 25년이 6.0.0(= 5.9.0)과 현금·평판·판매가 같고, 그동안 기록이 쌓인다(새 판: since 없음)', () => {
+  it('같은 시드의 봇 25년이 6.0.0(= 5.9.0)과 현금·평판·판매가 같고, 그동안 기록이 쌓인다(새 판: since 없음)(7.8.0 새 차체는 자른다)', () => cut780(() => {
     const g = Game.create({ seed: 1, difficulty: 'normal' }), bot = steadyExec({ best: true, world: true, world2: true, subs: true });
     for (let w = 0; w < 25 * 48 && g.state.status === 'playing'; w++) { bot.step(g); g.tick(); }
     const s = g.state;
@@ -102,7 +102,7 @@ describe('6.0.1 균형 변화 0·결정론', () => {
     expect(s.archive!.since).toBeUndefined(); expect(archiveFrom(s)).toBeNull();
     expect(s.archive!.gens.length).toBeGreaterThan(0); expect(s.archive!.gens.every((a) => a.sold !== null)).toBe(true);
     expect(museumItems(s).filter((x) => x.kind === 'sub').every((x) => x.sold !== null)).toBe(true); // '모델별 기록 없음'이 없다
-  });
+  }));
   it('결정론: 같은 저장을 두 번 열어 2년 돌리면 기록까지 같고, 중간 저장 왕복도 같다', () => {
     const a = load(), b = load(); months(a, 12); const c = Game.fromJSON(a.toJSON()); months(a, 12); months(b, 24); months(c, 12);
     expect(JSON.stringify(a.toJSON())).toBe(JSON.stringify(b.toJSON())); expect(JSON.stringify(c.toJSON())).toBe(JSON.stringify(a.toJSON()));

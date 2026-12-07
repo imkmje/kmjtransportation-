@@ -69,6 +69,7 @@ export interface SteadyOptions {
   special?: 'concept' | 'all' | 'delegate'; // 5.9.0 측정용: concept = 콘셉트카만(24개월마다, 현금의 10% 안 가장 큰 단계), all = + 초고급차(8년마다, 현금의 15% 안, 고급 브랜드 이름·전담팀)·맞춤 제작 부서(현금의 20% 안이면 다음 등급), delegate = 기획 임원 '콘셉트카·특별 주문 자동 처리' 위임 + 부서는 all처럼(steadyExec)
   mobility?: 'big' | 'small' | 'delegate'; // 6.3.0 측정용: big = 열린 사업마다 국내·판매 법인 권역에 '크게'로 진출(진출비 + 운영비 24개월 치가 남을 때, 투입 차 자동), small = 국내만 '작게', delegate = 기획 임원 '모빌리티 사업 자동 운영' 위임(steadyExec)
   corpMax?: number; // 7.5.0 측정용: 판매 법인을 이 등급까지 키운다(조건·현금 기준은 다른 등급과 같다). 빼면 3등급에서 멈춘다(7.4.0과 같은 투자)
+  noNew780?: boolean; // 7.8.0 측정용: 7.8.0에 더한 차체 6종을 내지 않는다(연구는 그대로)
   facMax?: number; // 7.3.0 측정용: 국내 공장을 이 등급까지 키운다(8 이상이면 현지 공장도 4등급까지, 조건·현금 기준은 다른 등급과 같다). 빼면 7등급·현지 3등급에서 멈춘다(7.2.1과 같은 증설)
   hq8?: boolean; // 6.4.0 측정용: 본사를 8등급까지 키운다(현금이 승급비 × bots.hq8CashMult + 여유분 이상일 때). 빼면 7등급에서 멈춘다(6.3.1과 같은 결과)
   unveil?: 'max' | 'delegate' | 'seat'; // 7.0.0 측정용: max = 새 차종·풀체인지·파생 모델을 낼 때마다 열 수 있는 가장 큰 공개 행사(장소는 사전 계약이 가장 많이 붙는 곳), delegate = 기획 임원 '신차 공개 행사 자동 결정' 위임(steadyExec), seat = 기획 임원 자리만 채우고 위임은 끔(위임 봇의 비교 기준). 빼면 조용히 출시(6.4.0과 같은 결과)
@@ -522,7 +523,7 @@ function startProjects(g: Game, o: SteadyOptions): void {
   }
   const aged = o.successor === 'newName' ? onSale.filter((x) => age(x) >= changeAt(s, o, x) - B.leadMonths).length : 0;
   const newProjects = s.projects.filter((p) => p.kind === 'new').length;
-  const want = Math.min(linesOf(s), bodiesAt(s).length * B.modelsPerBody);
+  const want = Math.min(linesOf(s), bodiesAt(s).filter((b) => !(o.noNew780 && config.rivals.bodies780.includes(b.id))).length * B.modelsPerBody);
   if (onSale.length - aged + newProjects < Math.max(1, want)) start(g, o, null, undefined);
 }
 
@@ -549,7 +550,7 @@ function manageElite(g: Game): void {
 function start(g: Game, o: SteadyOptions, nameplateId: number | null, prev: Generation | undefined, elite?: number[]): void {
   const s = g.state, year = yearOf(s.week), team = elite ?? pickTeam(s);
   const others = sellingGens(s).filter((x) => x !== prev && x.status === 'onSale');
-  const body = bestBody(s, year, others);
+  const body = bestBody(s, year, others, o.noNew780);
   const mix = MARKET[REGION].mix[body], used = new Set(others.filter((x) => x.body === body).map((x) => x.segment));
   const segment = [...SEGMENTS].sort((a, b) => Number(used.has(a.id)) - Number(used.has(b.id)) || COMPAT[body][b.id] * mix[b.id] - COMPAT[body][a.id] * mix[a.id])[0].id;
   const options = stdOf(pickEquip(s, body, segment, 'gasoline', o.optPick)), powertrain = o.ptPick === 'gasoline' ? 'gasoline' : o.ptPick === 'newest' ? powertrainsAt(s).filter((x) => !specError(s, { name: '', body, segment, powertrain: x.id, tier: 2, options, direction: { P: 2, E: 2, U: 2, D: 2, Q: 2 }, budget: 'normal', designWeeks: config.dev.designWeeks[1] })).at(-1)!.id : bestPowertrain(s, body, segment, options, others, team);
@@ -601,8 +602,8 @@ function pickBattery(s: CarState, body: string, segment: string, options: string
 const SLOPPY_DIRS = [{ P: 2, E: 2, U: 2, D: 2, Q: 2 }, { P: 4, E: 1, U: 1, D: 4, Q: 0 }, { P: 1, E: 4, U: 4, D: 1, Q: 0 }, { P: 1, E: 1, U: 2, D: 2, Q: 4 }];
 
 /** 쓸 수 있는 차체 중 (칸 규모 × 기준가 대당 이익)이 가장 큰 것. 이미 파는 차체는 (1 + 그 차 수)^bodySpread로 나눠 본다(새 차체 활용) */
-const bestBody = (s: CarState, year: number, selling: Generation[]): string =>
-  bodiesAt(s).filter((b) => !lockReason(s, 'body', b.id)).map((b) => ({ id: b.id, v: (cellMonthly(b.id, year) * (b.basePrice - unitCost(b.id, 'gasoline', 2, []))) / (1 + selling.filter((x) => x.body === b.id).length) ** B.bodySpread }))
+const bestBody = (s: CarState, year: number, selling: Generation[], noNew = false): string =>
+  bodiesAt(s).filter((b) => !lockReason(s, 'body', b.id) && !(noNew && config.rivals.bodies780.includes(b.id))).map((b) => ({ id: b.id, v: (cellMonthly(b.id, year) * (b.basePrice - unitCost(b.id, 'gasoline', 2, []))) / (1 + selling.filter((x) => x.body === b.id).length) ** B.bodySpread }))
     .sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1))[0].id;
 
 export interface RunResult {

@@ -19,7 +19,7 @@ const FIX = 'car/tests/fixtures/save-v23.json'; // 6.4.0 코드로 형식 22 픽
 const raw = (f = FIX) => JSON.parse(readFileSync(f, 'utf8')) as CarState;
 const load = () => Game.fromJSON(raw());
 // 7.7.0 기록 칸(고객층별 판매 segSold·개발 시작 주 devFrom)은 결과를 바꾸지 않으므로 빼고 7.6.0 기준값과 비교한다
-const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' ? undefined : v)).replace(/원을 (\d+)개월에 나눠/g, '원를 $1개월에 나눠')).digest('hex'); }; // 7.1.1 랜드마크 위임 보고 글의 조사('원를' → '원을')만 바꾼 것은 옛 기준값과 비교할 때 되돌린다
+const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' || k === 'ptw' ? undefined : v)).replace(/원을 (\d+)개월에 나눠/g, '원를 $1개월에 나눠')).digest('hex'); }; // 7.1.1 랜드마크 위임 보고 글의 조사('원를' → '원을')만 바꾼 것은 옛 기준값과 비교할 때 되돌린다
 const launchCmd = (pid: number, show?: { lv: number; venue?: string }) => ({ type: 'launch' as const, projectId: pid, price: 1200, marketing: 1, color: 'red', wheels: 0 as const, ...(show ? { show } : {}) });
 /** 첫 차를 출시한 판(같은 시드면 개발까지 같다) */
 const first = (show?: { lv: number; venue?: string }) => { const { g, pid } = devReady(1, 2); const c0 = g.state.cash, r0 = g.state.reputation; ok(g.command(launchCmd(pid, show))); return { g, gen: allGens(g.state)[0], c0, r0 }; };

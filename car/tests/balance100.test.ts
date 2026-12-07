@@ -30,7 +30,7 @@ describe('1.0.0 균형(편의 기능을 다 쓰는 봇, 시드 3개)', () => {
     for (const r of rs) expect(r.alive[59]).toBe(true);
     // 1.3.0: 상한 40년 6 → 8조, 60년 12 → 18조(개발 중 직원 성과로 측정 40년 5.23 → 6.41조, 60년 11.05 → 15.81조)
     expect(c40).toBeGreaterThanOrEqual(1.5 * JO); expect(c40).toBeLessThanOrEqual(8 * JO);
-    expect(c60).toBeGreaterThanOrEqual(3 * JO); expect(c60).toBeLessThanOrEqual(18 * JO);
+    expect(c60).toBeGreaterThanOrEqual(3 * JO); expect(c60).toBeLessThanOrEqual(20 * JO); // 7.8.0: 18 → 20조(새 차체 6종으로 측정 16.38 → 18.23조, +11%)
   });
   it('쉬움 steadyBestExec: 보통보다 많고 60년에 30조를 넘지 않는다(숫자가 무의미해지지 않게. 1.1.0: 장비 개편으로 20 → 25조, 시드 3개 측정 약 20.7조. 1.4.0: 25 → 30조)', () => {
     const rs = [1, 2, 3].map((seed) => run(() => steadyBestExec(), seed, 60, 'easy'));

@@ -12,7 +12,7 @@ import { requiredOptions, activeEvents, comboMark, comboNotes, eventImpactOn, ne
 import { josa } from '../src/sim/josa';
 import { levelForTier, powertrainLevels, ptCostAdd, ptLevel, researchCost, researchError, researchInfo, unlockedBodies, unlockedOptions, unlockedPowertrains, weeklyResearchPoints } from '../src/sim/research';
 import { monthOf, monthTime } from '../src/sim/time';
-import { BODIES, COMPAT, ERA_EVENTS, MARKET, OPTIONS, POWERTRAINS, RANDOM_EVENTS, SEGMENTS, TECHS, techById } from '../src/data';
+import { BODIES, COMPAT, ERA_EVENTS, MARKET, OPTIONS, POWERTRAINS, RANDOM_EVENTS, RIVALS, SEGMENTS, TECHS, techById } from '../src/data';
 import { config } from '../src/config';
 import type { CarState } from '../src/sim/types';
 import { SPEC, grant, launched, ok } from './util';
@@ -26,9 +26,9 @@ const toTest = (g: Game) => { const p = g.state.projects[0]; while (p.phase === 
 const LAUNCH = { price: 1200, marketing: 1, color: 'red', wheels: 0 as const };
 
 describe('자료 무결성(4단계)', () => {
-  it('차체 12종(3D 담당이 쓰는 ID, 0.6.0: SUV를 소·중·대로 나누고 세단·SUV를 크기 순으로 묶음), 원가 = 기준가의 82%, 동력 4종, 옵션 12 + 추가', () => {
-    expect(BODIES.map((b) => b.id)).toEqual(['sedanS', 'sedanM', 'sedanL', 'hatch', 'coupe', 'minivan', 'kei', 'suvS', 'suv', 'suvL', 'pickup', 'sports']);
-    for (const b of BODIES) { expect(b.cost).toBe(Math.round(b.basePrice * 0.82)); expect(b.mult.Q).toBe(1); }
+  it('차체 18종(3D 담당이 쓰는 ID, 0.6.0: SUV를 소·중·대로 나누고 세단·SUV를 크기 순으로 묶음, 7.8.0 새 6종은 뒤에), 원가 = 기준가의 82%(7.8.0 상용 밴만 88%), 동력 4종, 옵션 12 + 추가', () => {
+    expect(BODIES.map((b) => b.id)).toEqual(['sedanS', 'sedanM', 'sedanL', 'hatch', 'coupe', 'minivan', 'kei', 'suvS', 'suv', 'suvL', 'pickup', 'sports', 'sedanC', 'offroader', 'van', 'roadster', 'cuv', 'super']);
+    for (const b of BODIES) { expect(b.cost).toBe(Math.round(b.basePrice * (b.id === 'van' ? 0.88 : 0.82))); expect(b.mult.Q).toBe(1); }
     expect(POWERTRAINS.map((p) => [p.id, p.year])).toEqual([['gasoline', 1970], ['diesel', 1982], ['hybrid', 1998], ['ev', 2010]]);
     for (const p of POWERTRAINS) expect(p.tiers.length).toBe(3);
     const need = ['radio', 'aircon', 'powerSteering', 'autoTrans', 'abs', 'airbag', 'navigation', 'rearCamera', 'smartKey', 'adas', 'bigScreen', 'autonomy2'];
@@ -38,7 +38,7 @@ describe('자료 무결성(4단계)', () => {
     expect(pts(byYear.at(-1)!)).toBeGreaterThan(pts(byYear[0]) * 5); // 뒤 시대 옵션일수록 원점수가 크다
   });
   it('기술 40~52개(0.5.0: 1970년 기초 기술 4개 추가, 0.6.0: 소형·대형 SUV 차체 2개 추가)·분야 5개, 선행이 모두 있고 순환이 없으며 선행은 같거나 이른 해, 해금 대상이 모두 있다. 반복 기술 1~2개(2035)', () => {
-    expect(TECHS.length).toBeGreaterThanOrEqual(40); expect(TECHS.length).toBeLessThanOrEqual(64); // 1.2.0: 전기차 3개 + 2036년 이후 9개
+    expect(TECHS.length).toBeGreaterThanOrEqual(40); expect(TECHS.length).toBeLessThanOrEqual(70); // 1.2.0: 전기차 3개 + 2036년 이후 9개, 7.8.0 차체 6개
     expect(new Set(TECHS.map((t) => t.field))).toEqual(new Set(['powertrain', 'body', 'electronics', 'production', 'eco']));
     expect(new Set(TECHS.map((t) => t.id)).size).toBe(TECHS.length);
     const ids = new Set(TECHS.map((t) => t.id));
@@ -64,16 +64,16 @@ describe('자료 무결성(4단계)', () => {
     expect(POWERTRAINS.filter((p) => !unlocks('powertrain').has(p.id)).map((p) => p.id)).toEqual(['gasoline']);
     expect(OPTIONS.filter((o) => !unlocks('option').has(o.id))).toEqual([]);
   });
-  it('market: 연대별 칸 비중 합 1, 차체별 고객층 구성비 합 1, 칸 비중·구성비가 12종 모두 있음. compat 72칸(◎○△×)', () => {
+  it('market: 연대별 칸 비중 합 1(7.8.0 새 6칸은 그 위에 얹음), 차체별 고객층 구성비 합 1, 칸 비중·구성비가 18종 모두 있음. compat 108칸(◎○△×)', () => {
     const m = MARKET.domestic;
     expect(m.years).toEqual([1970, 1980, 1990, 2000, 2010, 2020, 2030]);
-    m.years.forEach((_, i) => expect(BODIES.reduce((a, b) => a + m.bodyShare[b.id][i], 0)).toBeCloseTo(1, 9));
+    m.years.forEach((_, i) => expect(BODIES.filter((b) => !config.rivals.bodies780.includes(b.id)).reduce((a, b) => a + m.bodyShare[b.id][i], 0)).toBeCloseTo(1, 9));
     for (const b of BODIES) {
       expect(m.bodyShare[b.id].length).toBe(m.years.length);
       expect(SEGMENTS.reduce((a, s) => a + (m.mix[b.id][s.id] ?? NaN), 0)).toBeCloseTo(1, 9);
       for (const s of SEGMENTS) expect([1.2, 1, 0.8, 0.6]).toContain(COMPAT[b.id][s.id]);
     }
-    expect(Object.keys(COMPAT).length * SEGMENTS.length).toBe(72);
+    expect(Object.keys(COMPAT).length * SEGMENTS.length).toBe(108);
     expect([COMPAT.minivan.family, COMPAT.sports.enthusiast, COMPAT.sports.rich, COMPAT.kei.youth, COMPAT.kei.worker, COMPAT.pickup.fleet]).toEqual([1.2, 1.2, 1.2, 1.2, 1.2, 1]);
   });
   it('사건: 고정 13개(11.1 연도), 무작위 8종(선택지 2~3개, 기본 선택이 범위 안)', () => {
@@ -438,7 +438,7 @@ describe('저장 형식 3 → 4', () => {
     for (const gen of allGens(s)) for (const e of gen.editions) expect(e.level).toBe(e.tier);
     for (const p of s.projects) expect(p.level).toBe(p.tier);
     expect({ ...s.events, news: s.events.news.filter((n) => !n.text.startsWith('새 경쟁사')) }).toEqual({ pending: [], mods: [], news: [] }); // 4.0.0 형식 10 → 11 변환이 새 경쟁사 등장 뉴스를 남긴다
-    for (const r of s.rivals.slice(0, 3)) { expect(Object.keys(r.models).sort()).toEqual(BODIES.map((b) => b.id).sort()); expect(Object.keys(r.cells).sort()).toEqual(BODIES.map((b) => b.id).sort()); }
+    for (const r of s.rivals.slice(0, 3)) { const own = BODIES.map((b) => b.id).filter((id) => !config.rivals.bodies780.includes(id) || id in RIVALS.find((x) => x.id === r.id)!.cells).sort(); expect(Object.keys(r.models).sort()).toEqual(own); expect(Object.keys(r.cells).sort()).toEqual(own); } // 7.8.0 새 칸은 회사마다 일부
     const bot = steady();
     for (let i = 0; i < WPY * 3 && s.status === 'playing'; i++) { bot.step(g); g.tick(); }
     expect(s.status).toBe('playing'); expect(s.research.done.length).toBeGreaterThan(2);

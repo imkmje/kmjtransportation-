@@ -240,7 +240,7 @@ export const rivalCycle = (seed: number, ri: number, body: string, n: number): n
 /** 이미 있던 칸 값(base)으로 첫 모델을 만든다. 출시 달은 0 이전으로 흩어 둔다(모든 경쟁 차가 한꺼번에 낡지 않게) */
 export function firstRivalModel(seed: number, ri: number, body: string, base: number): RivalModel {
   const cycle = rivalCycle(seed, ri, body, 0);
-  return { n: 0, start: -Math.floor(hash01(seed, 2, ri, bodyKey(body)) * cycle), cycle, base };
+  return { n: 0, start: 0 - Math.floor(hash01(seed, 2, ri, bodyKey(body)) * cycle), cycle, base }; // 0 -: -0이 저장 왕복에서 0이 되어 상태 비교가 어긋나지 않게
 }
 /** 4.0.0 새로 나타나는 회사(또는 저장 변환으로 더하는 회사)의 첫 라인업: 첫 모델 출시를 m 이전 반 주기 안으로 흩는다. 강약 난수는 해시 */
 export function enterRival(seed: number, ri: number, id: string, m: number): RivalState {
