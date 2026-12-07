@@ -8,6 +8,7 @@ import { profitAlloc } from '../src/sim/execs';
 import { steadyExec } from '../src/sim/bots';
 import { budgetMult, budgetOf, limitedPlan, rivalField, seriesById } from '../src/sim/motor';
 import { myCellShare, rivalModelsIn } from '../src/sim/rivals';
+import { madeLast } from '../src/sim/world';
 import { pendingChoices } from '../src/sim/events';
 import { cellMonthly } from '../src/sim/market';
 import { monthOf, monthTime } from '../src/sim/time';
@@ -45,7 +46,7 @@ describe('5.6.1 생산 배분', () => {
       months++;
       const made = gens.reduce((a, x) => a + (x.lastDemand - x.lostSales), 0);
       if (cap - made > gens.length && gens.some((x) => x.lostSales >= 1)) free++; // 반올림(차마다 0.5대) 여유는 뺀다
-      if (gens.some((x) => x.lastDemand >= 1 && x.lastDemand - x.lostSales < 0.5)) zero++;
+      if (gens.some((x) => x.lastDemand >= 1 && x.lastDemand - x.lostSales < 0.5 && madeLast(x) < 0.5)) zero++; // 7.5.0: 수출로 만든 몫도 공장 생산(대당 이익이 큰 수출이 국내 몫을 다 가져간 달은 0대가 아니다. 판매 법인 4등급 제안으로 ID가 밀린 판에서 2달 나왔다)
     }
     expect(months).toBeGreaterThan(700);
     expect({ free, zero }).toEqual({ free: 0, zero: 0 });

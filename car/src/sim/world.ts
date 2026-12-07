@@ -111,7 +111,10 @@ export function officeError(s: CarState, rid: string): string | null {
   const r = regionOf(s, rid);
   if (!r) return '먼저 그 권역에 진출해야 합니다.';
   if (r.office >= W.office.cost.length) return '판매 법인이 이미 가장 높은 등급입니다.';
-  const c = officeCost(rid, r.office + 1);
+  const lv = r.office + 1, hq = W.office.hq[lv - 1], rep = W.office.rep[lv - 1]; // 7.5.0 4등급 조건
+  if (s.hqLevel < hq) return `판매 법인 ${lv}등급은 본사 ${hq}등급부터 세울 수 있습니다(지금 ${s.hqLevel}등급).`;
+  if (r.rep < rep) return `판매 법인 ${lv}등급은 ${regionById(rid).name} 평판 ${rep} 이상이 필요합니다(지금 ${Math.floor(r.rep)}).`;
+  const c = officeCost(rid, lv);
   if (s.cash < c) return `투자비 ${won(c)}${josa(won(c), '이/가')} 모자랍니다.`;
   return null;
 }
@@ -381,7 +384,7 @@ export function tradeAuto(_s: CarState, pc: PendingChoice): { choice: number; wh
 export interface RegionView {
   id: string; name: string; taste: string; open: boolean; since: number | null; aw: number; rep: number; office: number; auto: boolean;
   sold: number; rev: number; profit: number; share: number; total: number; totalProfit: number; tariff: number; ship: number;
-  market: number; cap: number; capShare: number; entry: number; rule: string; error: string | null; officeNext: { level: number; cost: number; upkeep: number; capShare: number; error: string | null } | null; upkeep: number;
+  market: number; cap: number; capShare: number; entry: number; rule: string; error: string | null; officeNext: { level: number; cost: number; upkeep: number; capShare: number; hq: number; rep: number; error: string | null } | null; upkeep: number; // hq·rep(7.5.0): 승급 조건(0 = 없음)
   tariffRate: number; shipCost: number; bodies: { body: string; share: number }[];
   plant: PlantView | null; trade: string[]; deal: string | null; // 5.5.0 현지 공장(판매 법인 2등급 전에는 null), 진행 중인 무역 사건, 무역 협정
 }
@@ -421,12 +424,18 @@ export function regionViews(s: CarState): RegionView[] {
       id: R.id, name: R.name, taste: R.taste, open: !!r, since: r?.since ?? null, aw: r?.aw ?? 0, rep: r?.rep ?? s.reputation * W.repCarry, office: lv, auto: r?.auto ?? true,
       sold: r?.sold ?? 0, rev: r?.rev ?? 0, profit: r?.profit ?? 0, share: r?.share ?? 0, total: r?.total ?? 0, totalProfit: r?.totalProfit ?? 0, tariff: r?.tariff ?? 0, ship: r?.ship ?? 0,
       market: size, cap: W.capShare[lv] * size, capShare: W.capShare[lv], entry: entryCost(s, R.id), rule: `본사 ${W.hqLevel}등급, 평판 ${R.rep}`, error: r ? null : openError(s, R.id),
-      officeNext: r && lv < W.office.cost.length ? { level: lv + 1, cost: officeCost(R.id, lv + 1), upkeep: officeUpkeep(R.id, lv + 1), capShare: W.capShare[lv + 1], error: officeError(s, R.id) } : null,
+      officeNext: r && lv < W.office.cost.length ? { level: lv + 1, cost: officeCost(R.id, lv + 1), upkeep: officeUpkeep(R.id, lv + 1), capShare: W.capShare[lv + 1], hq: W.office.hq[lv], rep: W.office.rep[lv], error: officeError(s, R.id) } : null,
       upkeep: officeUpkeep(R.id, lv) + plantUpkeep(R.id, plantLevel(r)), tariffRate: r ? tariffNow(s, R.id, 'sedanM', m) : interp(R.years, R.tariff, t), shipCost: R.ship, bodies,
       plant: r ? plantView(s, r) : null, trade: tradeLines(s, R.id, m),
       deal: ((d) => (d ? (m >= d.at ? `무역 협정 발효(관세 −${pctOf(d.cut)})` : `무역 협정 ${d.at - m}개월 뒤 발효(관세 −${pctOf(d.cut)})`) : null))((s.world?.deals ?? []).find((d) => d.region === R.id)),
     };
   });
+}
+/** 7.5.0 판매 법인 승급 안내: 이번 달 이 권역 주문 어림(지금 수출 차·권역 가격, 판매 상한으로 깎기 전 합). 화면 전용 */
+export function regionOrders(s: CarState, rid: string): number {
+  const r = regionOf(s, rid), m = monthOf(s.week); if (!r) return 0;
+  const cars = exportedIn(s, gensOf(s), rid, m).map((g) => regionCar(s, g, r, m));
+  return cars.reduce((a, c, k) => a + regionDemandOf(s, c, cars.filter((_, j) => j !== k), m, rid), 0) * (1 + traitAdd(s, 'abroad'));
 }
 /** 권역의 차 한 줄(수출 목록) */
 export interface RegionCarView { id: number; name: string; body: string; on: boolean; manual: boolean; price: number; base: number; sold: number; demand: number; total: number; profit: number; unit: number; tariff: number; ship: number; block: string | null; auto: boolean; dropped: boolean; loc: number; local: boolean } // loc·local(5.5.0): 지난달 현지 공장이 만든 대수, 현지 생산 차종인가

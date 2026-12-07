@@ -139,10 +139,11 @@ function regionDemand(state: CarState, car: SaleCar, others: SaleCar[], year: nu
 export const regionWeights = (w: Stats, k: Stats): Stats => { const x = { ...w }; let t = 0; for (const s of STATS) t += (x[s] *= k[s] ?? 1); for (const s of STATS) x[s] /= t; return x; };
 const pullCaches = new WeakMap<RivalState[], Map<string, number>>(); // 성능: 같은 달·같은 경쟁사 상태면 같은 값(권역 수요·가격 어림이 차마다 부른다). 7.1.0: 판(경쟁사 배열)마다 따로 둔다. 전에는 같은 시드의 다른 판이 경쟁 모델이 달라도 값을 나눠 써 불러온 순서에 따라 결과가 달라질 수 있었다
 /** 4.0.0 권역 한 차급의 경쟁 몫 Σ(경쟁 차 A × 난이도 배수)^지수 + 현지 업체 몫.
- *  7.4.0 fresh: 캐시를 읽지도 채우지도 않는다(화면 전용 호출). 캐시 키에 경쟁사 세기가 없어, 화면이 달 중간에 채운 값을 월말 정산이 그대로 써 진행이 달라졌다 */
+ *  7.4.0 fresh: 캐시를 읽지도 채우지도 않는다(화면 전용 호출). 캐시 키에 경쟁사 세기가 없어, 화면이 달 중간에 채운 값을 월말 정산이 그대로 써 진행이 달라졌다.
+ *  7.5.0 근본 원인을 고침: 키에 경쟁 모델(세대·출시 달)이 들어가 fresh 없이 불러도 진행이 바뀌지 않는다(자회사 인수 창 어림 brandMonth 등) */
 export function regionRivalPull(s: CarState, rid: string, body: string, m: number, fresh = false): number {
   let pullCache = pullCaches.get(s.rivals); if (!pullCache) pullCaches.set(s.rivals, (pullCache = new Map()));
-  const key = `${rid}:${body}:${m}:${s.rivals.length}:${s.rivalry?.out.join(',') ?? ''}:${s.difficulty ?? ''}`, c = pullCache.get(key);
+  const key = `${rid}:${body}:${m}:${s.rivals.map((r) => r.models[body] ? `${r.models[body].n}@${r.models[body].start}` : '-').join(',')}:${s.rivalry?.out.join(',') ?? ''}:${s.difficulty ?? ''}`, c = pullCache.get(key); // 7.5.0 경쟁 모델(세대·출시 달)을 키에 넣는다: 월말이 새 모델로 바꾸기 전에 화면·어림이 채운 값을 정산이 쓰지 않게
   if (c !== undefined && !fresh) return c;
   const e = config.market.shareExp, rm = diffOf(s).rivalMult, norm = cellNorm(s.rivals, s.seed, body, m);
   let v = regionById(rid).local * (rivalBase(m) * rm) ** e;
