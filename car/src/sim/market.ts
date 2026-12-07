@@ -4,7 +4,7 @@ import { COMPAT, MARKET, RIVALS, SEGMENTS, VARIANTS, bodyById, optionById, power
 import { grades, lifeFactor } from './cars';
 import { eraCostAdd, repEffect, salesFleetMult } from './company';
 import { equipOf, expectMult } from './equip';
-import { REGION, chargingInfra, eraNow, type EraNow, eraWeights, marketMult, requiredOptions, rivalHitAdd, trendOf } from './events';
+import { REGION, chargingInfra, eraNow, type EraNow, eraWeights, marketMult, ptInfraMult, requiredOptions, rivalHitAdd, trendOf } from './events';
 import { hash01, type Rng } from './rng';
 import { EV, batteryValue, evDemandMult } from './ev';
 import { diffOf } from './difficulty';
@@ -56,6 +56,8 @@ export function carBasePrice(s: CarState, car: { body: string; segment: string; 
   return basePriceOf(s, car.body, car.powertrain) * variantPrice(car.variant) + (car.powertrain === EV ? batteryValue(s, car.body, car.battery) : 0) + (car.options ?? []).reduce((a, o) => a + (req.includes(o) ? 0 : optionValue(o, car.segment, s.week / config.time.weeksPerMonth / config.time.monthsPerYear + config.time.startYear)), 0);
 }
 /** 7.7.0 파생 종류의 고객층 궁합 배수(variants.json segs, 없으면 1) */
+/** 7.9.0 동력 종류의 고객층 궁합 배수(LPG는 법인·택시에 강함, 없으면 1) */
+export const ptSeg = (powertrain: string | undefined, segment: string): number => (powertrain ? powertrainById(powertrain).segs?.[segment] ?? 1 : 1);
 export const variantSeg = (variant: string | undefined, segment: string): number => (variant ? VARIANTS.find((v) => v.id === variant)?.segs?.[segment] ?? 1 : 1);
 /** 1.3.0 파생 모델의 시장 기준가 배수(차급 기준가 몫에만, 없으면 1) */
 export const variantPrice = (variant?: string): number => (variant ? VARIANTS.find((v) => v.id === variant)?.price ?? 1 : 1);
@@ -72,7 +74,7 @@ export interface SaleCar { body: string; segment: string; segment2?: string; sta
 /** 점유 점수 A(차, 고객층) = 매력 × 가격 매력 × 인지도 × 수명. 등급은 그해 기준(소수 연도는 내림). fleetMult: 영업 직원의 법인·택시 매력 배수(9.1).
  *  w·trend: 사건이 바꾼 고객층 가중치와 유행 계수(생략하면 자료값·1) */
 export function scoreA(c: SaleCar, segment: string, year: number, fleetMult = 1, w?: Stats, trend = 1, base = bodyById(c.body).basePrice, compat?: number, epsMult = 1): number {
-  const vk = variantSeg(c.variant, segment), k = vk === 1 ? compat : (compat ?? COMPAT[c.body]?.[segment] ?? 1) * vk; // 7.7.0 파생 종류의 고객층 궁합 배수
+  const vk = variantSeg(c.variant, segment) * ptSeg(c.powertrain, segment), k = vk === 1 ? compat : (compat ?? COMPAT[c.body]?.[segment] ?? 1) * vk; // 7.7.0 파생 종류의 고객층 궁합 배수
   const attract = attractiveness(grades(c.stats, Math.floor(year)), c.body, segment, w, trend, k) * (segment === config.staff.sales.fleetSegment ? fleetMult : 1);
   const eps = SEGMENTS.find((s) => s.id === segment)!.eps * epsMult; // epsMult(4.0.0): 권역 가격 민감도
   const aw = Math.min(1, c.awareness * (segment === c.segment ? config.market.primaryBoost : segment === c.segment2 ? config.market.secondaryBoost : 1)); // 7.7.0 보조 겨냥
@@ -109,7 +111,7 @@ export function monthlyDemand(state: CarState, car: SaleCar, others: SaleCar[], 
     if (!alt.noOthers) for (const o of othersE) if (o.body === car.body) rest += scoreA(o, seg.id, year, fm, ww, tr(o), baseOf(o)) ** e;
     if (mine > 0) { const v = size * w * (mine / (mine + rest)); total += v; if (alt.bySeg) alt.bySeg[seg.id] = (alt.bySeg[seg.id] ?? 0) + v; }
   }
-  if (car.powertrain) total *= (n.pt[car.powertrain] ?? 1) * (car.powertrain === config.events.charging.powertrain && !alt.noEra ? chargingInfra(state.seed, m) : 1);
+  if (car.powertrain) total *= (n.pt[car.powertrain] ?? 1) * (alt.noEra ? 1 : ptInfraMult(state.seed, m, car.powertrain));
   if (car.powertrain === EV && !alt.noEv) total *= evDemandMult(state, car, year); // 1.2.0 주행 거리(같은 단계 표준 배터리 대비)·충전 속도
   if (subs) total *= subSalesMult(state); // 3.0.0 할부 금융
   return total;
@@ -134,7 +136,7 @@ function regionDemand(state: CarState, car: SaleCar, others: SaleCar[], year: nu
     for (const o of othersE) rest += scoreA(o.c, seg.id, year, 1, ww, o.tr, o.base, undefined, R.eps) ** e;
     if (mine > 0) total += size * w * (mine / (mine + rest));
   }
-  if (car.powertrain) total *= (n.pt[car.powertrain] ?? 1) * (R.pt[car.powertrain] ? interp(R.years, R.pt[car.powertrain], year) : 1) * (car.powertrain === config.events.charging.powertrain ? chargingInfra(state.seed, m) : 1);
+  if (car.powertrain) total *= (n.pt[car.powertrain] ?? 1) * (R.pt[car.powertrain] ? interp(R.years, R.pt[car.powertrain], year) : 1) * ptInfraMult(state.seed, m, car.powertrain);
   if (car.powertrain === EV) total *= evDemandMult(state, car, year);
   return total;
 }

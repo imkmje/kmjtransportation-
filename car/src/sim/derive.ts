@@ -55,6 +55,14 @@ export function derivativeOptions(s: CarState, generationId: number) {
       cost: ok ? p.cost : 0, weeks: v.designWeeks + config.dev.minTestWeeks, into: ok ? p.into?.id ?? null : null, powertrain: v.powertrain ?? null };
   });
 }
+/** 7.9.0 바탕 차가 단종된 파생 차종(바탕 차종에 판매 중·이번 달 단종 세대가 없음). 계속 팔 수 있고 벌칙은 없다 */
+export const baseGone = (s: CarState, n: Nameplate): boolean => n.baseOf !== undefined && !s.nameplates.find((x) => x.id === n.baseOf)?.generations.some((g) => g.status === 'onSale' || g.status === 'ending');
+/** 7.9.0 이 세대를 단종하면 바탕 차가 판매를 마치는 경우, 그 판매 중인 파생 세대들(바탕 차가 아니거나 다른 판매 중 세대가 있으면 없음) */
+export function sellingDerivs(s: CarState, genId: number): Generation[] {
+  const n = nameplateOfGen(s, genId);
+  if (!n || n.baseOf !== undefined || n.generations.some((g) => g.status === 'onSale' && g.id !== genId)) return [];
+  return s.nameplates.filter((x) => x.baseOf === n.id).flatMap((x) => x.generations.filter((g) => g.status === 'onSale'));
+}
 /** 화면용: 차종의 파생 차종 목록(바탕이면 파생들, 파생이면 바탕) */
 export function derivativesOf(s: CarState, nameplateId: number): { base: Nameplate | null; derivatives: Nameplate[] } {
   const n = s.nameplates.find((x) => x.id === nameplateId);

@@ -84,6 +84,15 @@ export function chargingInfra(seed: number, m: number): number {
   return Math.min(1, E.charging.start + (E.charging.perYear * (m - sp.start)) / MPY);
 }
 
+/** 7.9.0 동력의 충전 인프라 수요 배수: 전기 = 인프라, 플러그인 하이브리드 = (base + (1 − base) × 인프라) × 시대 감소, 나머지 1 */
+export function ptInfraMult(seed: number, m: number, pt: string): number {
+  if (pt === E.charging.powertrain) return chargingInfra(seed, m);
+  const P = E.charging.plugin;
+  if (pt !== P.powertrain) return 1;
+  const t = m / MPY + config.time.startYear, f = P.fade, i = f.years.findIndex((y) => t < y);
+  const fade = i === 0 ? f.values[0] : i < 0 ? f.values[f.values.length - 1] : f.values[i - 1] + ((f.values[i] - f.values[i - 1]) * (t - f.years[i - 1])) / (f.years[i] - f.years[i - 1]);
+  return (P.base + (1 - P.base) * chargingInfra(seed, m)) * fade;
+}
 type Regulation = Extract<EraEffect, { type: 'regulation' }>;
 /** 지금 국내에서 효력이 있는 규제(유예가 끝난 것) */
 const regCache = new Map<string, { name: string; rule: Regulation }[]>(), reqCache = new Map<string, string[]>(); // 1.0.0 성능: 판매 계산마다 불린다(시드·달이 같으면 같은 값, 호출자는 고치지 않는다)

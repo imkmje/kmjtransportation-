@@ -7,7 +7,7 @@ import { BODIES, COMPAT, OPTIONS, RIVALS, SUB_DATA, TECHS, bodyById, optionById,
 import { grade, payOf, unitCost } from './cars';
 import { costMultOf } from './company';
 import { specError, withRequired } from './dev';
-import { addNews, chargingInfra, eraNow, marketMult, requiredOptions, rivalHitAdd, trendOf } from './events';
+import { addNews, chargingInfra, eraNow, marketMult, ptInfraMult, requiredOptions, rivalHitAdd, trendOf } from './events';
 import { diffOf } from './difficulty';
 import { josa } from './josa';
 import { futureDemandMult } from './future';
@@ -120,7 +120,7 @@ function effA(sub: Subsidiary, md: SubModel, m: number): number {
 /** 한 모델의 이번 달 수요(생산 한도 전): 칸 규모(시대 사건·유행·동력) × (1 − 본사 몫) × a^지수 ÷ (경쟁 차 + 자회사 모델) × 종류·전략 물량 */
 function subDemand(s: CarState, sub: Subsidiary, md: SubModel, m: number): number {
   const t = monthTime(m), n = eraNow(s.seed, m), pt = ptOf(md), e = config.market.shareExp, rm = diffOf(s).rivalMult;
-  const size = cellMonthly(md.body, t) * (n.body[md.body] ?? 1) * marketMult(n) * trendOf(md.body, t, n) * trendOf(pt, t, n) * (n.pt[pt] ?? 1) * (pt === EV ? chargingInfra(s.seed, m) : 1);
+  const size = cellMonthly(md.body, t) * (n.body[md.body] ?? 1) * marketMult(n) * trendOf(md.body, t, n) * trendOf(pt, t, n) * (n.pt[pt] ?? 1) * ptInfraMult(s.seed, m, pt);
   const rivals = s.rivals.reduce((a, r) => a + (((r.cells[md.body] ?? 0) + rivalHitAdd(s, r.id, md.body, m)) * rm) ** e, 0), tot = rivals + subPull(s, md.body);
   return tot > 0 ? size * (1 - myCellShare(s, md.body)) * md.a ** e / tot * brandDef(sub.kind as BrandKind).vol * fx(sub, m, 'vol') * ((md.awardUntil ?? -1) > m ? 1 + config.rivalry.awards.salesBoost : 1) * luxVol(s, sub, md, m) * (s.special ? specialBrandVol(s, sub.id, m) : 1) * (s.future ? futureDemandMult(s, { body: md.body, powertrain: pt, ...(md.car ? { options: specOpts(md.car.spec) } : {}) }, m) : 1) : 0; // 5.8.0 미래 기술 과제는 자회사·고급 브랜드·인수 브랜드도 쓴다 // 3.5.0 수상 판매 보너스, 5.7.0 고급 브랜드
 }
@@ -356,7 +356,7 @@ export function subRegionAw(s: CarState, sub: Subsidiary, rid: string): number {
 /** 한 모델의 권역 월 수요(생산 한도 전). 경쟁 = 그 권역 경쟁사·현지 업체(본사 수요와 같은 값) + 같은 차급 자회사 모델 */
 function subRegionDemand(s: CarState, sub: Subsidiary, md: SubModel, rid: string, m: number, aw: number): number {
   const t = monthTime(m), n = eraNow(s.seed, m), pt = ptOf(md), e = config.market.shareExp, R = regionById(rid);
-  const size = cellMonthly(md.body, t, rid) * (n.body[md.body] ?? 1) * marketMult(n, rid) * trendOf(md.body, t, n) * trendOf(pt, t, n) * (n.pt[pt] ?? 1) * (R.pt[pt] ? interp(R.years, R.pt[pt], t) : 1) * (pt === EV ? chargingInfra(s.seed, m) : 1);
+  const size = cellMonthly(md.body, t, rid) * (n.body[md.body] ?? 1) * marketMult(n, rid) * trendOf(md.body, t, n) * trendOf(pt, t, n) * (n.pt[pt] ?? 1) * (R.pt[pt] ? interp(R.years, R.pt[pt], t) : 1) * ptInfraMult(s.seed, m, pt);
   if (size <= 0) return 0;
   const mine = (md.a * aw) ** e, tot = regionRivalPull(s, rid, md.body, m) + (s.subs ?? []).reduce((a, x) => a + (x === sub || subRegionMode(x, rid) === false ? 0 : x.models.reduce((b, y) => b + (y.body === md.body ? (y.a * subRegionAw(s, x, rid)) ** e : 0), 0)), 0) + mine;
   return size * mine / tot * brandDef(sub.kind as BrandKind).vol * fx(sub, m, 'vol') * luxVol(s, sub, md, m);

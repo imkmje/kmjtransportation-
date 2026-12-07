@@ -215,7 +215,9 @@ export const config = {
     revenueMonths: 12, // 선택지 비용의 "최근 월평균 매출" 기간
     newsMax: 120, // 뉴스 기록 보관 개수(2.0.0 60 → 120: 경쟁 모델 세대교체 뉴스가 해마다 6~7건 더해진다)
     trendMin: 0.2, // 유행 계수 하한
-    charging: { powertrain: 'ev', start: 0.05, perYear: 0.045 }, // 충전 인프라: 전기차 등장 사건부터 0.05, 해마다 +0.045(최대 1)
+    charging: { powertrain: 'ev', start: 0.05, perYear: 0.045, // 충전 인프라: 전기차 등장 사건부터 0.05, 해마다 +0.045(최대 1)
+      // 7.9.0 플러그인 하이브리드: 수요 × (base + (1 − base) × 충전 인프라) × fade(연도 표, 전기차가 주류가 되며 줄어듦). 인프라가 낮을 때 전기차(× 인프라)보다 덜 깎인다
+      plugin: { powertrain: 'phev', base: 0.75, fade: { years: [2025, 2035, 2045, 2055], values: [1, 0.85, 0.65, 0.5] } } },
   },
   autoDecide: { // 3.7.0 결정 자동 승인
     guardShare: 0.1, // 안전선: 고른 선택지의 현금 지출이 지금 현금의 10% 이상이면(또는 현금보다 크면) 자동으로 하지 않고 묻는다
@@ -718,7 +720,7 @@ export const config = {
           { name: '대량 양산 공정', cost: 560000000, demand: 0.04, critic: 0.3, ptCut: 0.07, rep: 15, rival: 2037, cap: 0.1 },
         ] },
       { id: 'h2', name: '수소 연료 전지', open: { year: 2005, hq: 5, tech: 'ec_hybrid2' }, full: 150000000,
-        target: { options: [] as string[], powertrains: ['ev', 'hybrid'] as string[], bodies: ['suvL', 'pickup', 'minivan', 'sedanL'] as string[] }, targetName: '대형 세단·대형 SUV·미니밴·픽업의 하이브리드·전기차',
+        target: { options: [] as string[], powertrains: ['ev', 'hybrid', 'phev'] as string[], bodies: ['suvL', 'pickup', 'minivan', 'sedanL'] as string[] }, targetName: '대형 세단·대형 SUV·미니밴·픽업의 하이브리드·플러그인 하이브리드·전기차',
         stages: [
           { name: '연료 전지 스택', cost: 200000000, demand: 0.03, critic: 0.2, ptCut: 0.01, rep: 4, rival: 2010, cap: 0 },
           { name: '수소 저장·충전', cost: 260000000, demand: 0.04, critic: 0.2, ptCut: 0.01, rep: 6, rival: 2016, cap: 0 },
@@ -788,18 +790,18 @@ export const config = {
     biz: [
       { id: 'lease', name: '장기 대여·리스', short: '리스', desc: '내 차를 법인과 개인에게 몇 해씩 빌려준다', open: { year: 1992, hq: 3, tech: null as string | null, auto: false },
         fleet: [3000, 8000, 16000], entry: 300000, upkeep: [5000, 12000, 25000], life: 36, rev: 0.03, op: 0.004, residual: 0.4,
-        bodies: ['sedanS', 'sedanM', 'sedanL', 'hatch', 'suvS', 'suv', 'suvL', 'minivan', 'pickup', 'sedanC', 'cuv', 'van'] as string[], w: { P: 0, E: 0.3, U: 0.3, D: 0, Q: 0.4 }, pt: { hybrid: 0.08, diesel: 0.04, ev: 0.04 } as Record<string, number>, opts: {} as Record<string, number>,
+        bodies: ['sedanS', 'sedanM', 'sedanL', 'hatch', 'suvS', 'suv', 'suvL', 'minivan', 'pickup', 'sedanC', 'cuv', 'van'] as string[], w: { P: 0, E: 0.3, U: 0.3, D: 0, Q: 0.4 }, pt: { hybrid: 0.08, diesel: 0.04, ev: 0.04, lpg: 0.08, phev: 0.06 } as Record<string, number>, opts: {} as Record<string, number>,
         fitText: '세단·SUV·크로스오버·미니밴·상용 밴·픽업 가운데 품질(내구)·연비·실용이 좋은 차',
         rebuy: 0.004, rep: 0.02, enterRep: 1, gain: { fleet: 0.1 } },
       { id: 'share', name: '차량 공유', short: '공유', desc: '도시에서 시간 단위로 빌려준다', open: { year: 2010, hq: 4, tech: null as string | null, auto: false },
         fleet: [1500, 4000, 8000], entry: 1000000, upkeep: [8000, 20000, 40000], life: 48, rev: 0.06, op: 0.025, residual: 0.25,
-        bodies: ['kei', 'hatch', 'sedanS', 'suvS'] as string[], w: { P: 0, E: 0.5, U: 0.3, D: 0, Q: 0.2 }, pt: { ev: 0.15, hybrid: 0.05 } as Record<string, number>, opts: {} as Record<string, number>,
-        fitText: '경차·해치백·소형 세단·소형 SUV 가운데 연비·실용이 좋은 차(전기차면 더 좋음)',
+        bodies: ['kei', 'hatch', 'sedanS', 'suvS'] as string[], w: { P: 0, E: 0.5, U: 0.3, D: 0, Q: 0.2 }, pt: { ev: 0.15, hybrid: 0.05, phev: 0.08 } as Record<string, number>, opts: {} as Record<string, number>,
+        fitText: '경차·해치백·소형 세단·소형 SUV 가운데 연비·실용이 좋은 차(전기차·플러그인 하이브리드면 더 좋음)',
         rebuy: 0.003, rep: 0.03, enterRep: 2, gain: { demand: 0.05, bodies: ['kei', 'hatch', 'sedanS', 'suvS'] as string[], segment: 'youth' } },
       { id: 'hail', name: '호출 서비스', short: '호출', desc: '운전기사가 있는 차를 앱으로 부른다', open: { year: 2015, hq: 4, tech: 'el_nav' as string | null, auto: false },
         fleet: [2000, 5000, 10000], entry: 3000000, upkeep: [20000, 50000, 100000], life: 48, rev: 0.098, op: 0.06, residual: 0.2,
-        bodies: ['sedanS', 'sedanM', 'sedanL', 'suv', 'minivan', 'sedanC', 'cuv'] as string[], w: { P: 0, E: 0.25, U: 0.4, D: 0, Q: 0.35 }, pt: { hybrid: 0.1, ev: 0.1 } as Record<string, number>, opts: { adas: 0.05, autonomy2: 0.05, autonomy3: 0.05, autonomy4: 0.05 } as Record<string, number>,
-        fitText: '세단·중형 SUV·크로스오버·미니밴 가운데 실용·품질이 좋은 차(하이브리드·전기차, 주행 보조 장비면 더 좋음)',
+        bodies: ['sedanS', 'sedanM', 'sedanL', 'suv', 'minivan', 'sedanC', 'cuv'] as string[], w: { P: 0, E: 0.25, U: 0.4, D: 0, Q: 0.35 }, pt: { hybrid: 0.1, ev: 0.1, lpg: 0.08, phev: 0.1 } as Record<string, number>, opts: { adas: 0.05, autonomy2: 0.05, autonomy3: 0.05, autonomy4: 0.05 } as Record<string, number>,
+        fitText: '세단·중형 SUV·크로스오버·미니밴 가운데 실용·품질이 좋은 차(LPG·하이브리드·플러그인 하이브리드·전기차, 주행 보조 장비면 더 좋음)',
         rebuy: 0.001, rep: 0.03, enterRep: 2, gain: { research: 0.15, fields: ['electronics', 'eco'] as string[], future: 0.1, projects: ['auto', 'solid'] as string[] } },
       { id: 'robo', name: '무인 택시', short: '무인', desc: '운전석 없이 달리는 택시. 차를 사지 않는 사람이 늘어나는 시대의 본업 감소를 메운다', open: { year: 0, hq: 5, tech: null as string | null, auto: true },
         fleet: [5000, 15000, 40000], entry: 20000000, upkeep: [100000, 250000, 600000], life: 60, rev: 0.07, op: 0.035, residual: 0.15,
@@ -978,8 +980,10 @@ export const config = {
       diesel: [0.01, 0.03, 0.08, 0.15, 0.24, 0.15, 0.06, 0.02, 0.01],
       hybrid: [0, 0, 0, 0.01, 0.04, 0.12, 0.16, 0.12, 0.08],
       ev: [0, 0, 0, 0, 0.12, 0.22, 0.4, 0.58, 0.7],
+      lpg: [0, 0.01, 0.06, 0.09, 0.07, 0.04, 0.02, 0.01, 0.005], // 7.9.0 국내 택시·법인 중심. 권역 배수(북미 0.05)로 해외는 작다
+      phev: [0, 0, 0, 0, 0.01, 0.05, 0.07, 0.04, 0.02], // 7.9.0 전기와 같이 충전 인프라 배수(ptInfraMult)를 곱한다
     } as Record<string, number[]>,
     gasMin: 0.02,
-    rival: { hyundae: { ev: 1.1 }, porty: { diesel: 1.2, ev: 0.85 }, toyoda: { hybrid: 1.9, ev: 0.8 }, bmv: { diesel: 1.3, ev: 1.1 }, hondi: { hybrid: 1.4 } } as Record<string, Record<string, number>>,
+    rival: { hyundae: { ev: 1.1, lpg: 1.6 }, porty: { diesel: 1.2, ev: 0.85, lpg: 0.6 }, toyoda: { hybrid: 1.9, ev: 0.8, phev: 1.2, lpg: 1.1 }, bmv: { diesel: 1.3, ev: 1.1, phev: 1.4, lpg: 0.3 }, hondi: { hybrid: 1.4, lpg: 0.8 } } as Record<string, Record<string, number>>,
   },
 };

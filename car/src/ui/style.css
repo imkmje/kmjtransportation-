@@ -838,12 +838,12 @@ body{word-break:keep-all;overflow-wrap:break-word} /* 0.5.1: 한국어가 글자
 .pcol .seg button{padding:0 2px}
 /* 차고 첫 화면: 전 차종 요약 표 */
 .gtable h3 small{font-size:12.5px}
-.gtr-w{display:flex;align-items:center;gap:4px}
+.gtr-w{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .gtr-w>.gtr{flex:1;min-width:0}
-.gtr{display:grid;grid-template-columns:88px minmax(0,1.3fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,.7fr) minmax(0,.85fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.55fr) minmax(0,1.2fr);gap:8px;align-items:center;width:100%;text-align:left;border:1.5px solid transparent;background:transparent;border-radius:12px;padding:6px 8px;min-height:68px;font-size:13px;color:var(--ink)}
+.gtr{display:grid;grid-template-columns:72px minmax(0,1.5fr) 68px minmax(0,.95fr) minmax(0,.8fr) minmax(0,.85fr) minmax(0,.9fr) minmax(0,1fr) 56px 46px minmax(116px,1fr);gap:7px;align-items:center;width:100%;text-align:left;border:1.5px solid transparent;background:transparent;border-radius:12px;padding:6px 8px;min-height:68px;font-size:13px;color:var(--ink)}
 button.gtr:hover{background:var(--soft)}
 button.gtr:active{border-color:var(--ink)}
-.gtr-w.head{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line);margin-bottom:2px}
+.gtr-w.head{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line);margin-bottom:2px;box-shadow:0 -24px 0 0 var(--card)} /* 7.9.0 머리줄 위 틈(카드 안쪽 여백)으로 윗줄이 비치지 않게 */
 .gtr-w.head .s-pick{height:0}
 .gtr.head{min-height:0;padding:0 8px;font-size:12px;font-weight:800;color:var(--ink3)}
 .gtr.head .sh{min-height:44px;min-width:44px;border:0;background:transparent;font:inherit;font-weight:800;color:inherit;padding:0;text-align:left;white-space:nowrap}
@@ -851,10 +851,25 @@ button.gtr:active{border-color:var(--ink)}
 .gtr.head .r{text-align:right}
 .g-th img,.g-th svg{width:88px;height:55px;object-fit:cover;border-radius:8px;display:block;background:radial-gradient(120% 90% at 50% 62%,var(--stage1) 0,var(--stage2) 60%,var(--stage3) 100%)}
 .g-name{min-width:0}.g-name b{display:block;font-size:15px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.g-name small,.g-when small,.g-num small{display:block;font-size:12px;color:var(--ink3);font-weight:700}
-.g-when{font-weight:700}
+.g-name small,.g-when small,.g-num small{display:block;font-size:12px;color:var(--ink3);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* 7.9.0 부제는 한 줄(전체는 title) */
+.g-when{font-weight:700;white-space:nowrap;min-width:0;font-variant-numeric:tabular-nums}
 .g-num{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.g-num small{white-space:normal}
+.g-rev b{font-size:15px;font-weight:900}.g-rev small{min-height:1em}.aw-dot{font-style:normal;font-size:11px;color:var(--gold-ink);margin-left:2px;vertical-align:top}
+.gtr .g-th img,.gtr .g-th svg{width:72px;height:45px}
+.g-st{min-width:0}.g-st .gb{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.g-more{flex:none;width:40px;min-height:36px;padding:0;border:1.5px solid var(--line);border-radius:10px;background:var(--card);font:inherit;font-size:12px;font-weight:800;color:var(--ink2)}
+span.g-more{border-color:transparent;background:transparent}.g-more.hd{min-height:0;border:0}
+button.g-more[aria-expanded="true"]{background:var(--ink);border-color:var(--ink);color:var(--on-ink,#fff)}
+.gtable{container-type:inline-size}.gtable .cmp-bar{position:relative;z-index:3} /* 7.9.0 머리줄의 덮개(그림자)가 위 막대를 가리지 않게 */
+.gtr .gb{font-size:11.5px;padding:2px 6px}
+@container (max-width:979px) and (min-width:600px){ /* 7.9.0 아이패드 가로: 대당 이익 숨김 */
+  .gtr{grid-template-columns:72px minmax(0,1.4fr) 68px minmax(0,.9fr) minmax(0,.75fr) minmax(0,.85fr) minmax(0,1fr) 56px 46px minmax(116px,1fr)}.gtr>.g-unit{display:none}
+}
+@container (max-width:860px) and (min-width:600px){ /* 세로: 썸네일·수명 막대도 숨김(차 상세에 있다) */
+  .gtr{grid-template-columns:minmax(0,1.4fr) 68px minmax(0,.9fr) minmax(0,.75fr) minmax(0,.85fr) minmax(0,1fr) 46px minmax(116px,1fr)}.gtr>.g-th,.gtr>.g-lf{display:none}
+}
+.g-st-all{flex-basis:100%;justify-content:flex-end;padding:0 8px 8px}
+.disc-ask{margin-top:8px;padding:10px;border-radius:12px;background:var(--soft)}.disc-ask .row{flex-wrap:wrap;margin-top:8px}.disc-ask .btn{min-height:44px}
 .g-life{display:flex;flex-direction:column;gap:2px}.g-life .life{display:block;height:8px;margin:0}.g-life small{font-size:12px;font-weight:700;color:var(--ink2)}
 .g-st{display:flex;flex-wrap:wrap;gap:4px}
 .gb{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 8px;background:var(--soft);color:var(--ink2);white-space:nowrap}
@@ -874,7 +889,7 @@ details.gone .g-th img{opacity:.75;filter:grayscale(.5)}
 @media (max-width:700px){
   .gtr{grid-template-columns:64px minmax(0,1fr) auto auto;row-gap:4px}
   .gtr>.g-opt{display:none}.gtr .g-st{grid-column:2/-1}.gtr.head>.g-opt{display:none}
-  .g-th img,.g-th svg{width:64px;height:40px}
+  .g-th img,.g-th svg,.gtr .g-th img,.gtr .g-th svg{width:64px;height:40px}
   .gsr{grid-template-columns:64px minmax(0,1fr) 24px}.gsr>span:nth-child(3),.gsr>span:nth-child(4){display:none}
 }
 /* 내 차 비교 */

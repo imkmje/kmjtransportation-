@@ -247,7 +247,8 @@ describe('경쟁사 인수', () => {
     expect(s.events.news.filter((x) => x.week > w0).some((x) => x.category === 'rival' && (x.text.startsWith(`${r0.name}, `) || x.text.startsWith(`${r1.name}, `)) && x.text.includes('세대 출시'))).toBe(false); // 인수한 회사의 경쟁 모델 뉴스는 없다
     expect(rivalLineup(s, activeRivals(s)[0].id)).not.toBeNull();
   });
-  it('인수 창 예상 실적은 월 결산과 같은 계산: 첫 달 판매가 예상과 같고, 12개월 실적이 예상의 ±25% 안(7.8.0 새 차체는 자른다)', () => cut780(() => {
+  // 7.9.0 새 차체를 자르지 않는다: 7.8.0의 4.2% 차이는 형식 10 변환이 비엠브이·혼디의 새 칸을 다른 회사 모델보다 먼저 세던 것(고침). 자른 판도 함께 본다
+  for (const [nm, wrap] of [['새 차체 포함', <T>(f: () => T) => f()], ['7.8.0 새 차체 자름', cut780]] as const) it(`인수 창 예상 실적은 월 결산과 같은 계산: 첫 달 판매가 예상과 같고, 12개월 실적이 예상의 ±25% 안(${nm})`, () => wrap(() => {
     const g = load(), s = g.state; s.cash = 1e10;
     while (s.week % 4 !== 0) g.tick();
     const a = acquireInfo(s, 'toyoda')!;

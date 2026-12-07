@@ -4,7 +4,7 @@ export type BodyId = 'sedanS' | 'hatch' | 'sedanM' | 'coupe' | 'suvS' | 'suv' | 
 
 export interface CarLook {
   bodyId: BodyId;
-  powertrain: 'gas' | 'diesel' | 'hybrid' | 'ev';
+  powertrain: 'gas' | 'diesel' | 'hybrid' | 'ev' | 'lpg' | 'phev'; // 7.9.0 LPG(모양은 가솔린과 같음)·플러그인 하이브리드(충전구 덮개)
   color: string; // '#rrggbb'
   wheel: 0 | 1 | 2; // 작게/표준/크게
   sporty?: boolean; // 스포일러·배기구

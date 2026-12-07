@@ -115,7 +115,7 @@ export function lookOf(v: { body: string; powertrain: string; tier: number; colo
   const gt = v.variant === 'gt', pt = v.powertrain === 'gasoline' ? 'gas' : v.powertrain === 'electric' ? 'ev' : v.powertrain;
   return {
     bodyId: (v.body in BODY ? v.body : 'sedanM') as BodyId,
-    powertrain: (['gas', 'diesel', 'hybrid', 'ev'].includes(pt) ? pt : 'gas') as CarLook['powertrain'],
+    powertrain: (['gas', 'diesel', 'hybrid', 'ev', 'lpg', 'phev'].includes(pt) ? pt : 'gas') as CarLook['powertrain'],
     color: v.color, wheel: gt || v.variant === 'offroad' ? 2 : v.wheels, sporty: gt || v.tier >= 3, ...(v.variant && SHOWN.includes(v.variant) ? { variant: v.variant as NonNullable<CarLook['variant']> } : {}), // 7.7.0 오프로드판은 큰 바퀴
     era: v.year as CarLook['era'], // 연도를 그대로 넘기면 render(eraOf)가 4시대로 나눈다
     chassisSeed: v.chassisSeed, faceSeed: v.faceSeed,

@@ -120,7 +120,7 @@ describe('7.8.0 동력별 점유', () => {
     const m = (2020 - 1970) * 12;
     expect(rivalPtMix(1, 'domestic', m, 'tesler').ev).toBe(1);
     expect(rivalPtMix(1, 'domestic', m, 'toyoda').hybrid).toBeGreaterThan(rivalPtMix(1, 'domestic', m).hybrid);
-    expect(Object.keys(rivalPtMix(1, 'eu', m))).toEqual(['gasoline', 'diesel', 'hybrid', 'ev']);
+    expect(Object.keys(rivalPtMix(1, 'eu', m))).toEqual(['gasoline', 'diesel', 'lpg', 'hybrid', 'phev', 'ev']); // 7.9.0 LPG·플러그인 하이브리드
     expect(rivalPtMix(1, 'eu', (2000 - 1970) * 12).diesel).toBeGreaterThan(rivalPtMix(1, 'na', (2000 - 1970) * 12).diesel); // 유럽 디젤
   });
 });

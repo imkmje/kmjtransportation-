@@ -18,6 +18,7 @@ export interface BodyShape {
   suv?: boolean; // SUV 계열(스키드 플레이트·클래딩·루프랙)
   open?: boolean; // 7.8.0 지붕 없는 차체(컨버터블): 컨버터블판과 같은 모양(앞유리 틀·열린 실내·머리 받침)
   spare?: boolean; // 7.8.0 뒷문에 단 예비 바퀴(정통 오프로더)
+  slope?: number; // 7.9.0 트렁크 없는 차의 뒤 유리 기울기 길이 상한(없으면 .32). 크로스오버는 지붕선이 뒤로 길게 흐른다
   blind?: number; // 7.8.0 옆 창이 시작하는 자리(객실 뒤 끝 0 → 앞 끝 1). 상용 밴은 앞좌석 창만
 }
 
@@ -36,11 +37,11 @@ export const BODY: Record<BodyId, BodyShape> = {
   pickup: { L: 5.2, W: 1.9, clr: .3, belt: 1.1, roof: 1.84, cR: -.6, cF: .7, rr: .2, rf: .55, wr: .38, wb: 1.6, deck: false, sill: .18, doors: [1.08, .05, -.66], archTrim: .07, bed: .72, nose: .1, edge: .55 },
   // 7.8.0 새 차체 6종: 준중형은 소형·중형 사이 비례, 오프로더는 각진 상자·높은 차고·예비 바퀴, 상용 밴은 창 없는 긴 상자, 컨버터블은 지붕 없는 2도어,
   // 크로스오버는 해치백을 키운 높은 차고·뒤로 눕는 지붕선, 슈퍼카는 낮고 넓은 쐐기형(앞 유리가 앞바퀴 가까이)
-  sedanC: { L: 4.35, W: 1.72, clr: .19, belt: .91, roof: 1.41, cR: -.98, cF: .52, rr: .52, rf: .68, wr: .295, wb: 1.31, deck: true, sill: .1, doors: [.88, -.23, -.88], archTrim: .03 },
+  sedanC: { L: 4.6, W: 1.74, clr: .17, belt: .89, roof: 1.39, cR: -1.0, cF: .58, rr: .58, rf: .74, wr: .3, wb: 1.38, deck: true, sill: .1, doors: [.95, -.24, -.95], archTrim: .03, pil: [.22, .6], nose: .18 }, // 7.9.0 소형 세단보다 길고 낮게, 뒤 쪽창(6라이트)·긴 트렁크
   offroader: { L: 4.3, W: 1.84, clr: .34, belt: 1.12, roof: 1.88, cR: -1.75, cF: .52, rr: .12, rf: .42, wr: .38, wb: 1.3, deck: false, sill: .2, doors: [.86, -.42, -1.3], archTrim: .09, pil: [.45], nose: .05, edge: .35, suv: true, spare: true },
   van: { L: 5.0, W: 1.9, clr: .18, belt: 1.0, roof: 1.98, cR: -2.3, cF: .9, rr: .14, rf: .72, wr: .32, wb: 1.62, deck: false, sill: .12, doors: [1.3, .35], archTrim: .04, pil: [.86], nose: .05, edge: .5, blind: .8 },
   roadster: { L: 4.1, W: 1.76, clr: .13, belt: .8, roof: 1.24, cR: -.72, cF: .25, rr: .5, rf: .7, wr: .28, wb: 1.2, deck: true, sill: .09, doors: [.7, -.55], archTrim: .03, fenders: true, open: true },
-  cuv: { L: 4.45, W: 1.84, clr: .24, belt: 1.0, roof: 1.58, cR: -1.45, cF: .55, rr: .62, rf: .66, wr: .35, wb: 1.36, deck: false, sill: .15, doors: [.9, -.5, -1.22], archTrim: .05, nose: .16, suv: true },
+  cuv: { L: 4.5, W: 1.84, clr: .21, belt: .96, roof: 1.53, cR: -1.12, cF: .58, rr: 1.0, rf: .72, wr: .35, wb: 1.38, deck: false, sill: .14, doors: [.92, -.42, -1.1], archTrim: .05, nose: .16, suv: true, slope: .85 }, // 7.9.0 소형 SUV와 구분: 차고를 낮추고 지붕선이 뒤로 길게 흐르는 패스트백형
   super: { L: 4.55, W: 2.04, clr: .09, belt: .6, roof: 1.02, cR: -.8, cF: -.1, rr: 1.0, rf: 1.15, wr: .29, wb: 1.36, deck: true, sill: .07, doors: [.7, -.62], archTrim: .03, nose: .24, spoiler: true, fenders: true },
   sports: { L: 4.4, W: 1.94, clr: .1, belt: .68, roof: 1.06, cR: -.95, cF: .06, rr: .78, rf: 1.0, wr: .285, wb: 1.32, deck: true, sill: .08, doors: [.86, -.72], archTrim: .03, nose: .26, spoiler: true, fenders: true },
 };

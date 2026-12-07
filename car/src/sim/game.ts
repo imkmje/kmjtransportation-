@@ -5,7 +5,7 @@ import { config } from '../config';
 import { NAMES, RANDOM_EVENTS, RIVALS, TECHS, bodyById, optionById, techById } from '../data';
 import { defectQMult, finalStats, grade, optionsAt, partStats, payOf, salaryOf, unitCost, zeroStats } from './cars';
 import { specError, staffOn, stepProject, withRequired } from './dev';
-import { derivativePlan, genCostMult, lineRoot, nameplateOfGen, variantById, variantStats } from './derive';
+import { derivativePlan, genCostMult, lineRoot, nameplateOfGen, sellingDerivs, variantById, variantStats } from './derive';
 import { applyWinsToGen, rollWins, winStats } from './wins';
 import { writeCritiques } from './critiques';
 import { allocate, batteryPlantError, factoryBuildMonths, hqUpkeep, capacityOf, costMultOf, devTeams, factoryExpandError, hqUpgradeError, isAway, isDevRole, linesOf, repEffect, salesAwarenessBonus, severanceOf, staffCap, staffCount, staffTrainCost, teamsUsed, trainCap, trainError, trainWeeksOf, upkeepOf } from './company';
@@ -541,6 +541,7 @@ export class Game {
         const d = config.discontinue, recent = g.sales.slice(-d.recentMonths), peak = Math.max(0, ...g.sales);
         if (recent.length && peak > 0 && mean(recent) >= peak * d.wellSelling) this.addRep(d.rep, '잘 팔리던 차의 단종'); // 잘 팔리는 차의 "아쉬운 퇴장"
         g.status = 'ending'; g.endMonth = monthOf(s.week);
+        if (cmd.derivatives !== false) for (const x of sellingDerivs(s, g.id)) { x.status = 'ending'; x.endMonth = monthOf(s.week); } // 7.9.0 바탕 차가 판매를 마치면 파생 모델도 함께(기본, 위임·봇도). 평판 감점은 바탕 차 한 번
         return OK;
       }
       case 'setPrice':
@@ -1122,6 +1123,7 @@ export class Game {
     if ((st.saveVersion as number) === 24) { st.nemesis = newNemesis(); (st as { saveVersion: number }).saveVersion = 25; } // 형식 24 → 25(7.1.0): 숙적 구도를 켠 채로 연다(숙적은 연말에 정해진다)
     if ((st.saveVersion as number) === 25) (st as { saveVersion: number }).saveVersion = 26; // 형식 25 → 26(7.2.0): 빈 로드맵(roadmap 없음과 같다)
     if ((st.saveVersion as number) === 26) (st as { saveVersion: number }).saveVersion = 27; // 형식 26 → 27(7.7.0): 보조 겨냥 없음, 고객층별 판매·개발 시작 주 기록은 비어 있다(앞으로 쌓는다)
+    fillSubAreas(st); // 7.9.0 7.8.0 전 저장의 자회사 맡을 영역에 새 차체(경쟁사 새 칸을 채우기 전에 판단)
     fillRivalCells(st); // 0.6.0 소형·대형 SUV처럼 나중에 더한 칸(저장 형식은 그대로 4)
     return new Game(st);
   }
@@ -1227,7 +1229,7 @@ function migrateV10(st: CarState): void {
   for (const a of st.rivalry?.awards ?? []) a.car = ren(a.who === 'rival' ? RIVALS.find((r) => r.name === a.company)?.id : a.who === 'sub' ? st.subs?.find((x) => x.name === a.company)?.from : undefined, a.body, a.car);
   const n0 = st.rivals.length;
   for (const d of RIVALS) if (!st.rivals.some((r) => r.id === d.id) && m >= entryMonth(st.seed, d.id)) st.rivals.push(enterRival(st.seed, st.rivals.length, d.id, m));
-  for (const r of st.rivals) for (const body of Object.keys(r.models).sort()) r.cells[body] = rivalCellA(st.rivals, st.seed, r, body, m); // 정규화(다음 월 결산부터 경쟁 2부 가감이 다시 붙는다)
+  for (const r of st.rivals) for (const body of Object.keys(r.models).sort()) if (!config.rivals.bodies780.includes(body)) r.cells[body] = rivalCellA(st.rivals, st.seed, r, body, m); // 정규화(다음 월 결산부터 경쟁 2부 가감이 다시 붙는다). 7.9.0 7.8.0 새 칸은 fillRivalCells가 모든 회사의 모델을 넣은 뒤 센다(여기서 세면 비엠브이·혼디만 칸이 있어 정규화가 커져, 불러온 첫 달 그 칸의 경쟁이 세졌다: rival350 인수 예상 4.2% 차이의 원인)
   for (const r of st.rivals.slice(n0)) addNews(st, [], enterText(r), 'rival', 'news', undefined, 'rival');
   (st as { saveVersion: number }).saveVersion = 11;
 }
@@ -1249,6 +1251,17 @@ export function noteFormer(s: CarState, x: Staff): void {
 }
 /** 4.1.0 전 직원 다시 채용비 = 월급 × feeMonths */
 export const rehireFee = (x: Staff): number => payOf({ ...x, elite: undefined }) * config.former.feeMonths;
+/** 7.9.0 7.8.0 전 저장(경쟁사에 7.8.0 새 칸 모델이 없음)의 브랜드 자회사 맡을 영역에 7.8.0 새 차체를 더한다.
+ *  고급·보급형은 그 종류의 기본 영역(7.7.0 목록)을 그대로 둔 것만, 인수 브랜드는 그 경쟁사 자료에 칸이 있는 새 차체. 7.8.0부터의 저장은 건드리지 않는다(사용자가 뺀 차급을 되살리지 않게) */
+function fillSubAreas(st: CarState): void {
+  const NEW = config.rivals.bodies780, K = config.subs.kinds;
+  if (!st.subs?.length || st.rivals.some((r) => NEW.some((b) => r.models[b]))) return;
+  for (const x of st.subs) {
+    const all = x.from ? NEW.filter((b) => RIVALS.find((r) => r.id === x.from)?.cells[b] !== undefined) : x.kind === 'premium' || x.kind === 'value' ? K[x.kind].bodies : [];
+    if (!x.from && !all.filter((b) => !NEW.includes(b)).every((b) => x.bodies.includes(b))) continue;
+    for (const b of all) if (NEW.includes(b) && !x.bodies.includes(b)) x.bodies.push(b);
+  }
+}
 /** 경쟁사 자료에 있는데 저장에 없는 칸: 지금 달 기준 첫 모델(게임 난수를 쓰지 않는다). 형식 3 변환과 0.6.0 새 차체 칸이 함께 쓴다 */
 function fillRivalCells(st: CarState): void {
   const m = monthOf(st.week);
