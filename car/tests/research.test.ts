@@ -26,10 +26,10 @@ const toTest = (g: Game) => { const p = g.state.projects[0]; while (p.phase === 
 const LAUNCH = { price: 1200, marketing: 1, color: 'red', wheels: 0 as const };
 
 describe('자료 무결성(4단계)', () => {
-  it('차체 18종(3D 담당이 쓰는 ID, 0.6.0: SUV를 소·중·대로 나누고 세단·SUV를 크기 순으로 묶음, 7.8.0 새 6종은 뒤에), 원가 = 기준가의 82%(7.8.0 상용 밴만 88%), 동력 4종, 옵션 12 + 추가', () => {
+  it('차체 18종(3D 담당이 쓰는 ID, 0.6.0: SUV를 소·중·대로 나누고 세단·SUV를 크기 순으로 묶음, 7.8.0 새 6종은 뒤에), 원가 = 기준가의 82%(7.8.0 상용 밴만 88%), 동력 6종(7.9.0), 옵션 12 + 추가', () => {
     expect(BODIES.map((b) => b.id)).toEqual(['sedanS', 'sedanM', 'sedanL', 'hatch', 'coupe', 'minivan', 'kei', 'suvS', 'suv', 'suvL', 'pickup', 'sports', 'sedanC', 'offroader', 'van', 'roadster', 'cuv', 'super']);
     for (const b of BODIES) { expect(b.cost).toBe(Math.round(b.basePrice * (b.id === 'van' ? 0.88 : 0.82))); expect(b.mult.Q).toBe(1); }
-    expect(POWERTRAINS.map((p) => [p.id, p.year])).toEqual([['gasoline', 1970], ['diesel', 1982], ['hybrid', 1998], ['ev', 2010]]);
+    expect(POWERTRAINS.map((p) => [p.id, p.year])).toEqual([['gasoline', 1970], ['diesel', 1982], ['lpg', 1982], ['hybrid', 1998], ['phev', 2012], ['ev', 2010]]); // 7.9.0 LPG·플러그인 하이브리드(목록은 비슷한 동력끼리)
     for (const p of POWERTRAINS) expect(p.tiers.length).toBe(3);
     const need = ['radio', 'aircon', 'powerSteering', 'autoTrans', 'abs', 'airbag', 'navigation', 'rearCamera', 'smartKey', 'adas', 'bigScreen', 'autonomy2'];
     for (const id of need) expect(OPTIONS.some((o) => o.id === id), id).toBe(true);

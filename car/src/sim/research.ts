@@ -45,7 +45,8 @@ export const unlockedPowertrains = (s: CarState): PowertrainDef[] => { const u =
 /** 동력 종류의 연구 단계(해금 안 됐으면 0) = 해금 단계 + 연구한 단계 */
 export function ptLevel(s: CarState, id: string): number {
   if (!unlockedIds(s, 'powertrain').has(id)) return 0;
-  return powertrainById(id).startLevel + effectsOf(s).reduce((a, e) => a + (e.type === 'ptLevel' && e.id === id ? e.amount : 0), 0);
+  const p = powertrainById(id), ids = [id, ...(p.levelWith ?? [])]; // 7.9.0 levelWith: 이 동력들의 단계 연구로 함께 오른다(LPG ← 가솔린, 플러그인 하이브리드 ← 하이브리드)
+  return p.startLevel + effectsOf(s).reduce((a, e) => a + (e.type === 'ptLevel' && ids.includes(e.id) ? e.amount : 0), 0);
 }
 /** 해금된 동력 종류별 연구 단계 */
 export const powertrainLevels = (s: CarState): Record<string, number> => Object.fromEntries(unlockedPowertrains(s).map((p) => [p.id, ptLevel(s, p.id)]));
@@ -115,13 +116,15 @@ function evCostSpan(t: TechDef, cut: number): [number, number] {
   const before = Math.max(ev.minCostAdd ?? 0, ev.costAdd - prior);
   return [Math.round(before * 100), Math.round(Math.max(ev.minCostAdd ?? 0, before - cut) * 100)];
 }
+/** 7.9.0 동력 단계 효과의 동력 이름들: 함께 오르는 동력(levelWith)을 뒤에 붙인다("가솔린·디젤·LPG") */
+const ptLevelNames = (ids: string[]): string => [...ids, ...POWERTRAINS.filter((p) => !ids.includes(p.id) && p.levelWith?.some((w) => ids.includes(w))).map((p) => p.id)].map((id) => powertrainById(id).name).join('·');
 /** 효과 한 줄(연구 카드용 짧은 말) */
 export function effectText(e: TechEffect, t?: TechDef): string {
   switch (e.type) {
     case 'body': return `${bodyById(e.id).name} 차체를 쓸 수 있음`;
     case 'option': return `${optionById(e.id).name} 옵션을 쓸 수 있음`;
     case 'powertrain': return `${powertrainById(e.id).name} 동력을 쓸 수 있음`;
-    case 'ptLevel': return `${powertrainById(e.id).name} 동력 ${e.amount === 1 ? '한' : e.amount} 단계 향상`;
+    case 'ptLevel': return `${ptLevelNames([e.id])} 동력 ${e.amount === 1 ? '한' : e.amount} 단계 향상`;
     case 'costCut': return `차 원가 ${Math.round(e.value * 100)}% 절감`;
     case 'defectCut': return `개발 중 생기는 결함 ${Math.round(e.value * 100)}% 감소`;
     case 'upkeepCut': return `공장 유지비 ${Math.round(e.value * 100)}% 절감`;
@@ -134,13 +137,13 @@ export function effectText(e: TechEffect, t?: TechDef): string {
 /** 카드용 효과 줄. 동력 단계 효과는 하나로 묶는다("가솔린·디젤 동력 한 단계 향상") */
 // shortcut: 묶을 때(여기와 unlockText) 단계 수를 1로 본다(자료가 모두 1), 2 이상인 기술이 생기면 따로 적을 것
 export function techEffectsText(t: TechDef): string {
-  const lv = t.effects.filter((e) => e.type === 'ptLevel').map((e) => powertrainById((e as { id: string }).id).name).join('·');
+  const lv = ptLevelNames(t.effects.filter((e) => e.type === 'ptLevel').map((e) => (e as { id: string }).id));
   return [...(lv ? [`${lv} 동력 한 단계 향상`] : []), ...t.effects.filter((e) => e.type !== 'ptLevel').map((e) => effectText(e, t))].join(', ');
 }
 /** 연구 완료 알림 문장: 해금은 "이제 ○○을 만들 수 있습니다.", 단계·비율 효과는 바뀐 결과를 문장으로 */
 export function unlockText(t: TechDef): string {
   const names = (type: TechEffect['type'], name: (id: string) => string) => t.effects.flatMap((e) => (e.type === type && 'id' in e ? [name(e.id)] : [])).join('·');
-  const body = names('body', (id) => bodyById(id).name), opt = names('option', (id) => optionById(id).name), pt = names('powertrain', (id) => powertrainById(id).name), lv = names('ptLevel', (id) => powertrainById(id).name);
+  const body = names('body', (id) => bodyById(id).name), opt = names('option', (id) => optionById(id).name), pt = names('powertrain', (id) => powertrainById(id).name), lvIds = t.effects.flatMap((e) => (e.type === 'ptLevel' ? [e.id] : [])), lv = lvIds.length ? ptLevelNames(lvIds) : '';
   const out: string[] = [];
   if (body) out.push(`이제 ${body}${josa(body, '을/를')} 만들 수 있습니다.`);
   if (opt) out.push(`이제 차에 ${opt}${josa(opt, '을/를')} 넣을 수 있습니다.`);

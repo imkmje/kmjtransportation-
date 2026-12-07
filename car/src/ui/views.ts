@@ -184,7 +184,8 @@ export function statsMain(s: CarState, range: Q.StatsRange, names: { pt: (id: st
     <div class="card st-card"><h3>시대별 판매 비중 <small class="hint">10년 단위</small></h3>${d.mix.length ? `<p class="lbl">동력</p>${mixTable(d.mix, 'pt', names.pt)}<p class="lbl" style="margin-top:10px">차체</p>${mixTable(d.mix, 'body', names.body)}` : '<p class="hint">차를 팔기 시작하면 나옵니다.</p>'}</div>`;
 }
 /** 7.8.0 동력별 점유: 동력 하나의 색 이름(전기는 강조색, 나머지는 자료 순서대로 차종 색) */
-export const ptCls = (id: string, i: number): string => (id === config.events.charging.powertrain ? 'pt-ev' : `cat${[6, 0, 3, 2, 5, 1][i % 6]}`);
+const PT_CAT: Record<string, number> = { gasoline: 6, diesel: 0, hybrid: 3, lpg: 2, phev: 5 }; // 7.9.0 동력마다 색 고정(자료 순서가 바뀌어도 같은 색)
+export const ptCls = (id: string, i: number): string => (id === config.events.charging.powertrain ? 'pt-ev' : `cat${PT_CAT[id] ?? [6, 0, 3, 2, 5, 1][i % 6]}`);
 /** 7.8.0 동력별 점유 연도별 추이: 동력마다 꺾은선(0~100%), 전기는 굵게 */
 export function ptChart(rows: { year: number; share: Record<string, number> }[], ids: string[], name: (id: string) => string): string {
   if (rows.length < 2) return '<p class="hint">두 해 이상 지나면 추이 그래프가 나옵니다.</p>';

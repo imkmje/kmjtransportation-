@@ -8,7 +8,7 @@ export type Stats = Record<Stat, number>;
 // ---------- 자료(JSON) ----------
 export interface BodyDef { id: string; name: string; info: string; year: number; cost: number; basePrice: number; mult: Stats }
 /** startLevel: 해금 때의 동력 단계(5.3, 연구로 오른다). minCostAdd: 연구로 줄일 수 있는 원가 가산의 바닥(전기) */
-export interface PowertrainDef { id: string; name: string; info: string; year: number; split: { P: number; E: number }; costAdd: number; startLevel: number; minCostAdd?: number; premium?: { years: number[]; values: number[] }; tiers: { name: string; costAdd: number }[] }
+export interface PowertrainDef { id: string; name: string; info: string; year: number; split: { P: number; E: number }; costAdd: number; startLevel: number; minCostAdd?: number; premium?: { years: number[]; values: number[] }; levelWith?: string[]; segs?: Record<string, number>; tiers: { name: string; costAdd: number }[] }
 export interface OptionDef { id: string; name: string; info: string; year: number; U: number; D: number; Q: number; cost: number; expect?: Record<'big' | 'mid' | 'small', [number, number]> } // expect(1.1.0): 차급별 [흔해지는 해, 기대되는 해](9999 = 그런 때가 오지 않음)
 export type EquipLevel = 'opt' | 'std'; // 1.1.0 선택 사양 / 기본 장비(없으면 안 넣음)
 export type Equip = Record<string, EquipLevel>;
@@ -535,7 +535,7 @@ export type Command =
   | { type: 'setGenAuto'; nameplateId: number; on: boolean; launch?: boolean } // 1.3.0 세대교체 위임(기획 임원). launch 생략 = 출시도 자동
   | { type: 'setNemesis'; rivalId: string } // 7.1.0 숙적 직접 지목·바꾸기(config.nemesis.pickYears년에 한 번)
   | { type: 'launch'; projectId: number; price: number; marketing: number; color: string; wheels: 0 | 1 | 2; show?: UnveilPick } // show(7.0.0): 공개 행사. 빼면 조용히 출시(기획 임원 위임이면 임원이 정한다)
-  | { type: 'discontinue'; generationId: number }
+  | { type: 'discontinue'; generationId: number; derivatives?: boolean } // derivatives(7.9.0): 바탕 차를 단종할 때 판매 중인 파생 모델도 함께 단종(없으면 함께, false면 파생은 계속 판매)
   | { type: 'setPrice'; generationId: number; price: number } // 다음 월말 정산부터 반영
   | { type: 'setMarketing'; generationId: number; marketing: number }
   | { type: 'setPricePolicy'; generationId: number; policy: PricePolicy | null } // 0.8.0 자동 가격(수동 setPrice는 정책을 끈다)

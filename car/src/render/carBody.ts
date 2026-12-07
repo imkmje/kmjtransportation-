@@ -26,7 +26,7 @@ export function carBody(p: Chassis, E: EraStyle, o: BodyOpts) {
   // 트렁크 없는 차(해치백·SUV·미니밴·경차)는 지붕·뒤 유리가 차 뒤 끝까지 온다(뒤에 턱이 남지 않게). 뒤 유리 기울기 길이는 차대 값(rr)을 따른다
   const hatchBack = !p.deck && p.bed == null;
   const xc = p.cF + p.rf, xd = hatchBack ? -h + .03 : p.cR - p.rr; // 앞유리 아래 끝(카울), 뒤 유리 아래 끝
-  const cR = hatchBack ? Math.min(p.cF - .45, xd + Math.max(.1, Math.min(p.rr, .32))) : p.cR;
+  const cR = hatchBack ? Math.min(p.cF - .45, xd + Math.max(.1, Math.min(p.rr, p.slope ?? .32))) : p.cR;
   const fenders = !!p.fenders || o.gt;
   // 끝 모양(앞 +1, 뒤 −1)
   const dArch = (s: number) => h - p.wb - ar * (s > 0 ? 1 : 1);

@@ -362,7 +362,12 @@ export function startApp(): void {
     const m = $('#main'), box = $('#toasts');
     let pad = 0;
     if (innerWidth <= 899 && box.querySelector('.toast:not(.folded), .more')) { const b = box.getBoundingClientRect(), r = m.getBoundingClientRect(); if (b.height > 0 && b.top < r.top + r.height / 2) pad = Math.ceil(b.bottom + 6 - r.top); }
-    m.style.paddingTop = pad > 12 ? `${pad}px` : '';
+    const was = parseFloat(m.style.paddingTop) || 0, now = pad > 12 ? pad : 0;
+    if (was === now) return;
+    m.style.paddingTop = now ? `${now}px` : '';
+    // 7.9.0 알림이 본문을 밀어 내리거나 다시 올릴 때 읽던 줄이 화면에서 같은 자리에 있게 안쪽 스크롤을 같은 만큼 옮긴다
+    const sc = [panel, m].find((e) => e.scrollHeight > e.clientHeight + 1 && e.scrollTop > 0);
+    if (sc) sc.scrollTop += now - was;
   }
   new ResizeObserver(padToasts).observe($('#toasts'));
 
@@ -1131,8 +1136,16 @@ export function startApp(): void {
   }
 
   // ---------- 화면 그리기 ----------
+  /** 7.9.0 다시 그리기 전후로 스크롤 자리 지키기: 창·본문(#main·#panel)·왼쪽 차 목록(통째로 바꿔 끼워 맨 위로 가던 것)·무대 아래 띠.
+   *  탭·하위 화면을 바꾼 때(go·진입)만 맨 위로 간다. 패널 안쪽 칸은 아래 INNER_SCROLL이 맡는다 */
+  const HOLD = ['#main', '#panel', '#side .cl', '#keys'];
+  function holdScroll(): () => void {
+    const at = HOLD.map((q) => { const e = document.querySelector<HTMLElement>(q); return e ? [e.scrollTop, e.scrollLeft] : null; }), wx = scrollX, wy = scrollY;
+    return () => { HOLD.forEach((q, i) => { const e = document.querySelector<HTMLElement>(q), v = at[i]; if (e && v) { if (e.scrollTop !== v[0]) e.scrollTop = v[0]; if (e.scrollLeft !== v[1]) e.scrollLeft = v[1]; } }); if (scrollX !== wx || scrollY !== wy) scrollTo(wx, wy); };
+  }
   function render(): void {
     if (!game) return;
+    const restore = holdScroll();
     watchCands();
     renderTop();
     const s = game.state;
@@ -1193,6 +1206,7 @@ export function startApp(): void {
       if (tops && !(selNew && panel.querySelector('.today.narrow'))) flip(tops); // 세로 화면에서 고른 일이 바뀌면 칸 높이가 바뀌어 미끄러짐이 겹쳐 보이므로 펼침만
       if (selNew && sel && !still()) replay(panel, 'm-sel', M.enter);
       const ro = rollOn(); for (const [q, p] of [['#panel .kpi', 'p:'], ['#keys .kpi', 'p:k']] as const) document.querySelectorAll(q).forEach((k, i) => roller.see(`${p}${i}:${k.querySelector('small')?.textContent ?? ''}`, k.querySelector('b'), ro)); }
+    if (!entered) restore();
     markMore(panel); refreshDrawer();
   }
   const INNER_SCROLL = '.td-l,.td-r,.split>.sp-l,.split>.sp-r,.tblwrap,.note-list,.sub-reports,.past-scroll';
@@ -1556,6 +1570,8 @@ export function startApp(): void {
   // 0.9.0: 판매 중인 차가 2대 이상이면 첫 화면은 전 차종 한 줄 요약 표(정렬·비교). 줄을 누르면 상세(무대 + 패널), 상세에서 [← 전 차종]
   const gSort: { k: GSort; desc: boolean } = { k: 'launch', desc: false };
   const cmpSel = new Set<number>(); // 비교 보기에 고른 세대(2~4대)
+  const gMore = new Set<number>(); // 7.9.0 전 차종 표에서 상태를 모두 펼친 행
+  let discAsk = -1; // 7.9.0 파생이 있는 바탕 차의 단종 선택을 펼친 세대
   /** 지난달 이 차의 장부 한 줄(0.9.0 전 장부면 없음) */
   const lastCarRow = (g: Generation) => game!.state.ledger.at(-1)?.cars?.find((c) => c.id === g.id);
   /** 지난달 이 차의 월 이익: 장부 값(매출 − 원가 − 광고 − 리콜). 예전 장부면 지난달 판매 × 대당 이익 − 광고비 */
@@ -1574,6 +1590,16 @@ export function startApp(): void {
   /** 1.3.0 파생 차 한 줄 설명: "왜건 · 「아리아」 2세대 바탕" */
   const derivLine = (g: Generation): string => { const s = game!.state, n = Q.nameplateOf(s, g.id), b = n?.baseOf !== undefined ? s.nameplates.find((x) => x.id === n.baseOf) : undefined, fg = g.fromGen !== undefined ? Q.generationById(s, g.fromGen) : undefined;
     return b ? `${Q.variantById(g.variant)?.name ?? '파생'} · 「${b.name}」${fg ? ` ${fg.number}세대` : ''} 바탕` : ''; };
+  /** 7.9.0 판매 중인 파생이 있는 바탕 차의 단종 선택(단추 아래에 펼침): 파생도 함께(기본) / 파생은 계속 판매 */
+  const discBox = (g: Generation): string => {
+    const s = game!.state, kids = discAsk === g.id && g.status === 'onSale' ? Q.sellingDerivs(s, g.id) : [];
+    if (!kids.length) return '';
+    const names = kids.map((x) => `「${nameOf(x)}」`).join('·');
+    return `<div class="disc-ask"><p class="hint">이 차를 바탕으로 한 파생 모델 ${names}${josa(names, '이/가')} 판매 중입니다. 이번 달 말까지만 팔고(마지막 달은 재고 처분이라 판매가 절반), 잘 팔리는 차를 단종하면 평판이 ${-config.discontinue.rep} 떨어집니다(바탕 차 기준 한 번).${ib('term:바탕 차 단종')}</p>
+      <div class="row"><button class="btn danger" data-act="discontinue" data-id="${g.id}" data-v="1">파생도 함께 단종</button><button class="btn" data-act="discontinue" data-id="${g.id}" data-v="0">파생은 계속 판매</button><button class="btn ink" data-act="discCancel">그만두기</button></div></div>`;
+  };
+  /** 7.9.0 지금 판매 화면의 파생 차 짧은 부제: 바탕 차가 단종됐으면 "전기차판 · 바탕 차 단종"(들여쓰기 없이 독립 행) */
+  const derivNow = (g: Generation): { text: string; gone: boolean } => { const s = game!.state, n = Q.nameplateOf(s, g.id); if (!n || n.baseOf === undefined) return { text: '', gone: false }; const gone = Q.baseGone(s, n); const vn = Q.variantById(g.variant)?.name ?? '파생', b = s.nameplates.find((x) => x.id === n.baseOf); return { text: gone ? `${vn} · 바탕 차 단종` : `${vn} · 「${b?.name ?? ''}」 바탕`, gone }; };
   // ----- 1.3.0 세대교체 위임(기획 임원): 한 주·명령마다 한 번 계산 -----
   let gaMemo: { g: Game; k: string; v: ReturnType<typeof Q.genAutoInfo> } | null = null;
   const gaInfo = () => { const s = game!.state, k = `${s.week}:${s.history.length}:${s.projects.length}:${s.cash}:${JSON.stringify(s.execs?.genAuto ?? {})}:${JSON.stringify(s.execs?.seats.product ?? null)}`; if (gaMemo?.g !== game || gaMemo.k !== k) gaMemo = { g: game!, k, v: Q.genAutoInfo(s) }; return gaMemo.v; };
@@ -1582,18 +1608,17 @@ export function startApp(): void {
   const gaLine = (c: ReturnType<typeof gaCar>): string => { if (!c) return ''; const w = c.waitingSince !== null ? Math.floor((game!.state.week - c.waitingSince) / config.time.weeksPerMonth) : 0;
     return !c.on ? (c.next ? `지금 할 때: ${c.next}` : '꺼짐') : !c.active ? '멈춤 · 기획 임원에게 위임할 수 없습니다' : c.next ? `다음: ${c.next}${w >= 1 ? ` · ${w}개월째 기다림${c.why ? ` · ${c.why}` : '(이유는 임원 보고)'}` : c.why ? ` · ${c.why}` : c.waitingSince !== null ? ' · 조건을 기다림' : ''}` : `지금은 할 일 없음${c.launch ? ' · 출시까지 위임' : ' · 출시는 직접'}`; };
   /** 위임 켜기/끄기 버튼(차고 요약 표·상세·임원 화면 공용) */
-  const gaBtn = (npId: number, small = false) => { const c = gaCar(npId), A = gaInfo(); if (!c) return ''; return `<button class="${small ? 'g-auto' : 'btn'}" data-act="genAuto" data-np="${npId}" data-v="${c.on ? 0 : 1}" aria-pressed="${c.on}" ${A.available || c.on ? '' : 'disabled'} aria-label="${esc(c.name)} 세대교체 위임 ${c.on ? '끄기' : '켜기'}"${small ? ` title="${esc(gaLine(c))}"` : ''}>${small ? '위임' : c.on ? '켜짐' : '꺼짐'}</button>`; };
+  const gaBtn = (npId: number, small = false) => { const c = gaCar(npId), A = gaInfo(); if (!c) return ''; return `<button class="${small ? 'g-auto' : 'btn'}" data-act="genAuto" data-np="${npId}" data-v="${c.on ? 0 : 1}" aria-pressed="${c.on}" ${A.available || c.on ? '' : 'disabled'} aria-label="${esc(c.name)} 세대교체 위임 ${c.on ? '끄기' : '켜기'}"${small ? ` title="${esc(gaLine(c))}"` : ''}>${small ? (c.on ? '위임 중' : '위임') : c.on ? '켜짐' : '꺼짐'}</button>`; };
   const gaLaunchBtn = (npId: number) => { const c = gaCar(npId); return c?.on ? `<button class="btn ga-launch" data-act="genAutoLaunch" data-np="${npId}" data-v="${c.launch ? 0 : 1}" aria-pressed="${c.launch}">${c.launch ? '출시까지 위임' : '출시는 직접'}</button>` : ''; };
   /** 그 차의 상세로(없는 ID면 전 차종 표) */
   const garageAt = (id?: number) => { const ok = id !== undefined && sellingGens(game!.state).some((g) => g.id === id); garageId = ok ? id! : -1; garageSum = !ok; go('garage'); };
   const ageText = (g: Generation) => { const m = monthOf(game!.state.week) - g.launchMonth, y = Math.floor(m / 12), mo = m % 12; return m <= 0 ? '이번 달 출시' : `${[y ? `${y}년` : '', mo ? `${mo}개월` : ''].filter(Boolean).join(' ')} 지남`; };
   const policyShort = (g: Generation) => (g.pricePolicy ? `자동 · ${g.pricePolicy.kind === 'best' ? '최고 이익' : `기준가 ${g.pricePolicy.pct}%`}` : '수동');
   /** 상태 배지(할 일 목록과 같은 판단 + 개발 중·단종 예정) */
-  function genBadges(g: Generation): string {
+  function genBadges(g: Generation): [string, string][] {
     const s = game!.state, T = new Map(todos().map((t) => [t.key, t])), np = Q.nameplateOf(s, g.id), b: [string, string][] = [];
     if (g.status === 'ending') b.push(['이번 달 단종', 'bad']);
     if (s.projects.some((p) => (p.targetId === (p.kind === 'fullchange' ? np?.id : g.id) && (p.kind === 'facelift' || p.kind === 'fullchange')) || (p.kind === 'derivative' && p.into === np?.id))) b.push(['개발 중', 'dev']);
-    if (np && gaCar(np.id)?.on) b.push(['위임', 'on']); // 1.3.0 세대교체 위임
     if (g.elite && !g.opus) b.push(['전담팀', '']); // 4.1.0 전담팀 차(수작은 평론 칸에 표시)
     if (s.projects.some((p) => p.kind === 'fix' && p.targetId === g.id)) b.push(['개선 중', 'dev']);
     if (g.clearance) b.push(['가격 인하 판매 중', 'warn']);
@@ -1603,27 +1628,32 @@ export function startApp(): void {
     if (T.has(`capacity:${g.id}`)) b.push(['생산 한도', 'warn']);
     if (T.has(`facelift:${g.id}`)) b.push(['페이스리프트 적기', 'on']);
     if (np && T.get(`full:${np.id}`)?.title.includes('권장')) b.push(['풀체인지 권장', 'on']);
-    return b.map(([t, c]) => `<span class="gb ${c}">${t}</span>`).join('');
+    const rank = ([t, c]: [string, string]) => (t === '수습 가능' ? 3 : c === 'bad' || c === 'warn' ? 0 : c === 'on' ? 1 : c === 'dev' ? 2 : 4); // 7.9.0 문제 > 권고 > 진행 > 수습 가능 > 그 밖
+    return b.map((x, i) => [x, i] as const).sort((a, z) => rank(a[0]) - rank(z[0]) || a[1] - z[1]).map(([x]) => x); // 위임은 오른쪽 위임 단추가 보여 준다
   }
+  const badgeHtml = (b: [string, string][]) => b.map(([t, c]) => `<span class="gb ${c}">${t}</span>`).join('');
+  /** 7.9.0 전 차종 표의 짧은 달 "28.12" */
+  const shortMonth = (m: number) => `${String(Q.yearOfMonth(m) % 100).padStart(2, '0')}.${(m % 12) + 1}`;
   /** 1.2.0 전기차 한 줄: 주행 거리(기대)·배터리·충전·전용 플랫폼 */
   const evLine = (g: Generation): string => { const e = Q.genEvInfo(game!.state, g.id); return e ? `<p class="hint ev-line" style="margin:-6px 0 10px">주행 거리 <b class="${e.short ? 'neg' : ''}">${num(e.rangeKm)}km</b>(이 차급 기대 ${num(e.expectedKm)}km)${ib('term:주행 거리')} · ${e.batteryName} 배터리 · 10→80% 충전 ${e.chargeMinutes}분 · 전용 플랫폼 ${e.platform ? '적용' : '미적용'}</p>` : ''; };
-  const lifeMini = (v: number) => `<span class="g-life g-opt"><i class="life"><u style="width:${(v * 100).toFixed(1)}%"></u></i><small>${Math.round(v * 100)}%</small></span>`;
+  const lifeMini = (v: number, cls = '') => `<span class="g-life g-opt${cls ? ` ${cls}` : ''}"><i class="life"><u style="width:${(v * 100).toFixed(1)}%"></u></i><small>${Math.round(v * 100)}%</small></span>`;
   /** 전 차종 한 줄 요약 표 + 개발 중·단종 구역 + 비교 줄 */
   /** 7.7.0 전 차종 비교의 '누적 이익·본전' 칸: 개발비 뺀 누적 이익과 본전 달(아직이면 예상 달) */
-  const netCell = (g: Generation): string => { const H = Q.pnlHistory(game!.state, g.id); if (!H) return '<span class="g-num g-opt"></span>'; return `<span class="g-num g-opt ${H.net >= 0 ? 'pos' : 'neg'}">${money(H.net, true)}<small>${H.breakeven !== null ? `본전 ${esc(Q.monthLabel(H.breakeven))}` : H.eta !== null ? `예상 ${esc(Q.monthLabel(H.eta))}` : '본전 전'}</small></span>`; };
+  const netCell = (g: Generation): string => { const H = Q.pnlHistory(game!.state, g.id); if (!H) return '<span class="g-num g-opt"></span>'; return `<span class="g-num g-opt ${H.net >= 0 ? 'pos' : 'neg'}">${money(H.net, true)}<small title="${H.breakeven !== null ? `본전 ${esc(Q.monthLabel(H.breakeven))}` : H.eta !== null ? `본전 예상 ${esc(Q.monthLabel(H.eta))}` : '아직 본전 전'}">${H.breakeven !== null ? `본전 ${shortMonth(H.breakeven)}` : H.eta !== null ? `예상 ${shortMonth(H.eta)}` : '본전 전'}</small></span>`; };
   function garageTable(): View {
     const s = game!.state, L = garageList(), all = allGens(s), gaCol = gaInfo().available || gaInfo().cars.some((c) => c.on); // 1.3.0 위임 칸(위임할 수 있거나 위임한 차가 있을 때)
     for (const id of cmpSel) if (!L.some((g) => g.id === id)) cmpSel.delete(id);
     const H = (k: GSort | '', label: string, cls = '') => k ? `<button class="sh${cls ? ` ${cls}` : ''}" data-act="gSort" data-v="${k}" aria-pressed="${gSort.k === k}">${label}${gSort.k === k ? `<i aria-hidden="true">${gSort.desc ? '▼' : '▲'}</i>` : ''}</button>` : `<span class="${cls}">${label}</span>`;
-    const head = `<div class="gtr-w head"><span class="s-pick"></span><div class="gtr head"><span></span>${H('name', '차종')}${H('launch', '출시', 'g-opt')}${H('price', '가격', 'r g-opt')}${H('sold', '지난달 판매', 'r')}${H('unit', '대당 이익', 'r g-opt')}${H('profit', '월 이익', 'r')}${H('net', '누적 이익·본전', 'r g-opt')}${H('life', '수명', 'g-opt')}${H('review', '평론', 'r g-opt')}${H('', '상태', 'g-opt')}</div>${gaCol ? `<span class="g-auto hd">위임${ib('term:세대교체 위임')}</span>` : ''}</div>`;
+    const head = `<div class="gtr-w head"><span class="s-pick"></span><div class="gtr head"><span class="g-th"></span>${H('name', '차종')}${H('launch', '출시', 'g-opt')}${H('price', '가격', 'r g-opt')}${H('sold', '지난달 판매', 'r')}${H('unit', '대당 이익', 'r g-opt g-unit')}${H('profit', '월 이익', 'r')}${H('net', '누적 이익·본전', 'r g-opt')}${H('life', '수명', 'g-opt g-lf')}${H('review', '평론', 'r g-opt')}${H('', '상태', 'g-opt')}</div><span class="g-more hd" aria-hidden="true"></span>${gaCol ? `<span class="g-auto hd">위임${ib('term:세대교체 위임')}</span>` : ''}</div>`;
     const row = (g: Generation) => {
       const e = currentEdition(g), up = Q.generationUnitProfit(g, s), mp = carMonthProfit(g), name = nameOf(g);
-      const dl = derivLine(g), np = Q.nameplateOf(s, g.id)!;
-      return `<div class="gtr-w${dl ? ' deriv' : ''}"><button class="s-pick" data-act="cmpPick" data-id="${g.id}" aria-pressed="${cmpSel.has(g.id)}" aria-label="${esc(name)} 비교에 넣기"></button><button class="gtr" data-act="gopen" data-id="${g.id}">
-        <span class="g-th">${thumb(genLook(g), -0.65, 160, 100)}</span><span class="g-name" title="${esc(EQ.equipLine(edEquip(e)))}"><b>${dl ? '<i class="d-mark" aria-hidden="true">↳</i>' : ''}${esc(name)}</b><small>${g.number}세대 · ${dl ? esc(dl) : bodyById(g.body).name}</small></span>
-        <span class="g-when g-opt">${Q.monthLabel(g.launchMonth)}<small>${ageText(g)}</small></span><span class="g-num g-opt">${num(e.price)}<small>${policyShort(g)}</small></span>
-        <span class="g-num">${qty(g.sales.at(-1) ?? 0)}대</span><span class="g-num g-opt ${up >= 0 ? 'pos' : 'neg'}">${money(up, true)}</span><span class="g-num ${mp >= 0 ? 'pos' : 'neg'}">${money(mp, true)}</span>${netCell(g)}
-        ${lifeMini(Q.lifeBar(s, g))}<span class="g-num g-opt">${score(g.reviewAvg)}${g.opus ? '<small class="opus-s">수작</small>' : g.masterpiece ? '<small>명차</small>' : ''}${g.awards?.length ? '<small class="aw-s">수상</small>' : ''}</span><span class="g-st">${genBadges(g)}</span></button>${gaCol ? (g.status === 'onSale' ? gaBtn(np.id, true) : '<span class="g-auto" aria-hidden="true"></span>') : ''}</div>`;
+      const dn = derivNow(g), dl = dn.text, np = Q.nameplateOf(s, g.id)!, B = genBadges(g), open = gMore.has(g.id) && B.length > 1;
+      const sub = dl ? esc(dl) : `${g.number}세대 · ${bodyById(g.body).name}`;
+      return `<div class="gtr-w${dl && !dn.gone ? ' deriv' : ''}"><button class="s-pick" data-act="cmpPick" data-id="${g.id}" aria-pressed="${cmpSel.has(g.id)}" aria-label="${esc(name)} 비교에 넣기"></button><button class="gtr" data-act="gopen" data-id="${g.id}">
+        <span class="g-th">${thumb(genLook(g), -0.65, 160, 100)}</span><span class="g-name" title="${esc(EQ.equipLine(edEquip(e)))}"><b>${dl && !dn.gone ? '<i class="d-mark" aria-hidden="true">↳</i>' : ''}${esc(name)}</b><small title="${esc(`${g.number}세대 · ${derivLine(g) || bodyById(g.body).name}`)}">${sub}</small></span>
+        <span class="g-when g-opt">${Q.yearOfMonth(g.launchMonth)}.${String((g.launchMonth % 12) + 1).padStart(2, '0')}<small title="${esc(ageText(g))}">${esc(ageText(g).replace(' 지남', ''))}</small></span><span class="g-num g-opt">${num(e.price)}<small title="가격 ${esc(policyShort(g))}">${g.pricePolicy ? `자동${g.pricePolicy.kind === 'best' ? '(최고)' : ` ${g.pricePolicy.pct}%`}` : '수동'}</small></span>
+        <span class="g-num">${qty(g.sales.at(-1) ?? 0)}대</span><span class="g-num g-opt g-unit ${up >= 0 ? 'pos' : 'neg'}">${money(up, true)}</span><span class="g-num ${mp >= 0 ? 'pos' : 'neg'}">${money(mp, true)}</span>${netCell(g)}
+        ${lifeMini(Q.lifeBar(s, g), 'g-lf')}<span class="g-num g-opt g-rev"${g.awards?.length ? ` title="수상 ${g.awards.length}회"` : ''}><b>${score(g.reviewAvg)}${g.awards?.length ? `<i class="aw-dot" aria-label="수상 ${g.awards.length}회">★</i>` : ''}</b><small>${g.opus ? '수작' : g.masterpiece ? '명차' : ''}</small></span><span class="g-st">${badgeHtml(B.slice(0, 1))}</span></button>${B.length > 1 ? `<button class="g-more" data-act="gMore" data-id="${g.id}" aria-expanded="${open}" aria-label="${esc(name)} 상태 ${B.length}개 ${open ? '접기' : '모두 보기'}">+${B.length - 1}</button>` : '<span class="g-more" aria-hidden="true"></span>'}${gaCol ? (g.status === 'onSale' ? gaBtn(np.id, true) : '<span class="g-auto" aria-hidden="true"></span>') : ''}${open ? `<div class="g-st g-st-all">${badgeHtml(B)}</div>` : ''}</div>`;
     };
     // 1.0.0 같은 네모로 비교(2~4대)와 여러 대 한 번에 바꾸기(자동 가격·광고)
     const n = cmpSel.size, every = n === L.length, bar = `<div class="cmp-bar"><span>고른 차 <small>표 왼쪽 네모로 고릅니다 · 비교는 2~4대, 1대면 경쟁 차와</small></span><b>${n}대 고름</b>
@@ -1842,7 +1872,7 @@ export function startApp(): void {
     const stLine = ending ? '이번 달 말에 단종됩니다' : `나온 지 ${ageText(g).replace(/ 지남$/, '')}${fc0.ok && !isDeriv ? ' · 세대교체할 수 있습니다' : g.lostSales >= 1 ? ' · 주문이 생산을 넘습니다' : ''}`;
     const ovh = `<div class="ov tl show-h"><div class="eyebrow"><i></i>${esc(bodyById(g.body).name)} · ${g.number}세대 · ${genYear(g)}년 출시 · ${ending ? '이번 달 말 단종' : '판매 중'}${lines >= 2 ? ` · 생산 라인 <span class="lines">${gens.length}/${lines}</span>` : ''}</div>
       <div class="model">${esc(name)}<small>${editionName(g)}</small><button class="btn rn-btn" data-act="renameOpen" data-id="${np0.id}">이름 변경</button><button class="btn rn-btn" data-act="phOpen">사진 모드</button></div>
-      <div class="show-st">${esc(stLine)}${msTag(g)}</div><div class="spec">${derivLine(g) ? `${esc(derivLine(g))} · ` : ''}${esc(specLine(g.body, g.powertrain, e.tier, g.segment))} · ${esc(paintName(e.color))}</div><div class="spec when">${esc(launchWhen(g))}</div></div>
+      <div class="show-st">${esc(stLine)}${msTag(g)}</div><div class="spec">${derivNow(g).text ? `${esc(derivNow(g).text)}${derivNow(g).gone ? ib('term:바탕 차 단종') : ''} · ` : ''}${esc(specLine(g.body, g.powertrain, e.tier, g.segment))} · ${esc(paintName(e.color))}</div><div class="spec when">${esc(launchWhen(g))}</div></div>
       <aside class="ov show-k" aria-label="이 차의 수치"><div class="sk-rv"><b>${score(g.reviewAvg)}</b><small>평론</small></div><div class="sk-g"><div><small>지난달</small><b>${lastSale === null ? '—' : `${qty(lastSale)}대`}</b></div><div><small>대당 이익</small><b>${esc(money(Q.generationUnitProfit(g, s), true))}</b></div><div><small>차급 점유</small><b>${Math.round(shr * 100)}%</b></div><div><small>가격</small><b>${num(e.price)}만원</b></div></div></aside>
       <div class="ov show-a" role="group" aria-label="이 차로 할 일">${isDeriv ? `<button class="sa-main" data-act="carJump" data-v="next">다음 세대(파생)</button>` : `<button class="sa-main" data-act="showFull" data-id="${np0.id}" ${fc0.ok ? '' : `aria-disabled="true" title="${esc(fc0.reason ?? '')}"`}>세대교체 기획</button>`}<button data-act="carJump" data-v="price">가격·광고</button><button data-act="showCmp" data-id="${g.id}">경쟁 차와 비교</button><button data-act="carJump" data-v="fac">판매 분석</button></div>`;
     const sales = g.sales.slice(-12), mx = Math.max(1, ...sales);
@@ -1867,7 +1897,7 @@ export function startApp(): void {
     const np = Q.nameplateOf(s, g.id)!, fl = elig(Q.faceliftEligibility(s, g.id)), fc = elig(Q.fullChangeEligibility(s, np.id)), rf = Q.retrofitInfo(s, g.id);
     // 1.3.0 파생 차종: 풀체인지 자리는 "다음 세대(파생)"(바탕 차의 지금 세대로 다시 만든다). 바탕 차에는 [파생 모델]
     const bnp = np.baseOf !== undefined ? s.nameplates.find((x) => x.id === np.baseOf) : undefined, bg = bnp?.generations.at(-1), busy = busyReason();
-    const dn = (() => { if (!bnp) return null; if (!bg || bg.status !== 'onSale') return { ok: false, reason: `바탕 차 「${bnp.name}」${josa(bnp.name, '이/가')} 판매 중이 아닙니다.` }; const o = Q.derivativeOptions(s, bg.id).find((x) => x.id === np.variant); return busy && o?.ok ? { ok: false, reason: busy } : { ok: !!o?.ok, reason: o?.reason ?? null }; })();
+    const dn = (() => { if (!bnp) return null; if (!bg || bg.status !== 'onSale') return { ok: false, reason: `바탕 차 「${bnp.name}」${josa(bnp.name, '이/가')} 판매 중이 아닙니다. 파생의 다음 세대는 바탕 차의 판매 중 세대로만 만듭니다(바탕 차가 풀체인지로 새 세대를 내면 다시 됩니다). 페이스리프트·가격·광고는 그대로 됩니다.` }; const o = Q.derivativeOptions(s, bg.id).find((x) => x.id === np.variant); return busy && o?.ok ? { ok: false, reason: busy } : { ok: !!o?.ok, reason: o?.reason ?? null }; })();
     const blk = Q.planEntries(s).blockedBy, why = (k: string, e: { ok: boolean; reason: string | null }) => e.ok || e.reason === blk ? '' : `<p class="note why" data-for="${k === '페이스리프트' ? 'lift' : 'full'}">${k}: ${esc(e.reason ?? '')}</p>`; // 규제로 막힌 이유는 아래 한 번만
     const rfNames = rf.options.map((o) => esc(optionById(o).name)).join('·');
     const card3 = `<div class="card next-step"><p class="lbl">이 차의 다음 단계 <span class="lblterms">페이스리프트${ib('term:페이스리프트')} 풀체인지${ib('term:풀체인지')}</span></p><div class="row"><button class="btn" data-act="goLift" data-id="${g.id}" ${fl.ok ? '' : 'disabled'}>페이스리프트</button>${dn ? `<button class="btn" data-act="goDerive" data-id="${bg?.id ?? -1}" data-v="${np.variant}" ${dn.ok ? '' : 'disabled'}>다음 세대(파생)</button>` : `<button class="btn" data-act="goFull" data-id="${np.id}" ${fc.ok ? '' : 'disabled'}>풀체인지</button><button class="btn" data-act="goDerive" data-id="${g.id}" ${g.status === 'onSale' && !busy ? '' : 'disabled'}>파생 모델</button>`}${ib('term:파생 모델')}</div>
@@ -1875,7 +1905,7 @@ export function startApp(): void {
       ${rf.needed ? `<hr><div class="retrofit"><p class="lbl">의무 장비${ib('term:유예 기간')}</p><p class="hint">규제로 의무가 된 <b>${rfNames}</b>${josa(rfNames, '을/를')} 판매 중인 이 차에 넣습니다. 한 번에 ${money(rf.cost)}, 대당 원가 +${num(rf.unitCostAdd)}만원.</p><button class="btn ink" data-act="retrofit" data-id="${g.id}" ${rf.ok ? '' : 'disabled'} style="width:100%;margin-top:8px">의무 장비 넣기</button>${rf.ok || rf.reason === blk ? '' : `<p class="note why">${esc(rf.reason ?? '')}</p>`}</div>` : ''}
       <hr><div class="toggle ga-one"><span>세대교체 위임${ib('term:세대교체 위임')}<small>${esc(gaLine(gaCar(np.id)))}</small></span><span class="ga-btns">${gaLaunchBtn(np.id)}${gaBtn(np.id)}</span></div>${!gaInfo().available && !gaCar(np.id)?.on ? `<p class="note why">${esc(gaInfo().whyNot ?? '')}</p>` : ''}
       ${I.rescueBlock(s, g.id)}
-      <hr><button class="btn danger" data-act="discontinue" data-id="${g.id}" ${ending ? 'disabled' : ''} style="width:100%">${ending ? '이번 달 말에 단종됩니다' : '단종하기'}</button></div>`;
+      <hr><button class="btn danger" data-act="discontinue" data-id="${g.id}" ${ending ? 'disabled' : ''} aria-expanded="${discAsk === g.id}" style="width:100%">${ending ? '이번 달 말에 단종됩니다' : '단종하기'}</button>${discBox(g)}</div>`;
     const planCard = canPlan() ? `<div class="card"><p class="lbl">다음 차</p><p class="hint">판매하는 동안 다음 차를 미리 개발할 수 있습니다. ${Q.hasFreeLine(s) ? `생산 라인이 ${lines - gens.length}개 비어 있어 새 차를 함께 팔 수 있습니다.` : `생산 라인 ${lines}개가 모두 차 있어, 새 차를 내려면 지금 차를 단종하거나 공장을 증설해야 합니다.`}</p><button class="go dark" data-act="plan">신차 기획</button></div>` : '';
     // 0.9.0 넓어진 패널은 두 칸: 왼쪽 가격 카드 + 판매 요인(접힘), 오른쪽 성적 + 이 차의 손익(접힘)·다음 단계(태블릿 가로에서 가격과 성적이 스크롤 없이 함께 보이게)
     const F = Q.salesFactors(s, g.id), P = Q.modelPnL(s, g.id);
@@ -2586,7 +2616,7 @@ export function startApp(): void {
           : `<button data-act="pick" data-k="powertrain" data-v="${x.id}" data-tip="pt:${x.id}" aria-pressed="${d.powertrain === x.id}">${esc(x.name)}${ib(`pt:${x.id}`, x.name)}<small>${Q.ptLevel(s, x.id)}단계까지 연구</small></button>`)
         : `<button class="locked" data-act="goResearch" data-v="${t.id}" data-lock="powertrain:${x.id}" data-tip="pt:${x.id}">${esc(x.name)}${ib(`pt:${x.id}`, x.name)}<small>연구 필요</small></button>`; }).join('')}</div>
         <p class="lbl">${esc(pt.name)} 등급${ib('term:동력 등급')}</p><div class="opts">${pt.tiers.map((t, i) => `<button class="opt" data-act="pick" data-k="tier" data-v="${i + 1}" data-tip="tier:${i + 1}" aria-pressed="${d.tier === i + 1}">${ib(`tier:${i + 1}`, t.name)}<b>${esc(t.name)}</b><small class="lv">${esc(pt.name)} ${Q.levelForTier(s, d.powertrain, i + 1)}단계</small><small>${TIER_SUB[i] ?? ''}</small><span class="cost">${t.costAdd ? `원가 +${Math.round(t.costAdd * 100)}%` : '원가 기본'}</span></button>`).join('')}</div>
-        ${add ? `<p class="hint pt-add" style="margin-top:10px">${esc(pt.name)} 동력은 차 원가가 <b>${Math.round(add * 100)}%</b> 더 듭니다.${pt.minCostAdd !== undefined ? ' 배터리를 연구하면 줄어듭니다.' : ''}</p>` : ''}${d.powertrain === EV ? batteryBox(d) + chargeBox() : ''}
+        ${add ? `<p class="hint pt-add" style="margin-top:10px">${esc(pt.name)} 동력은 차 원가가 <b>${Math.round(add * 100)}%</b> 더 듭니다.${pt.minCostAdd !== undefined ? ' 배터리를 연구하면 줄어듭니다.' : ''}</p>` : ''}${ptNote(pt)}${d.powertrain === EV ? batteryBox(d) + chargeBox() : ''}
         <p class="note">단계는 연구로 오릅니다. 등급은 연구한 가장 높은 단계(고급)에서 한두 단계 낮춘 것입니다. 고급 동력을 고르면 차에 스포일러가 붙습니다.</p>`;
     } else if (planTab === 'opt') body = equipView('plan');
     else if (planTab === 'dir') {
@@ -2695,6 +2725,16 @@ export function startApp(): void {
       <p class="hint ev-sum" style="margin-top:8px">주행 거리 <b>${num(c.rangeKm)}km</b>(이 차급의 기대 ${num(c.expectedKm)}km)${ib('term:주행 거리')} · 10→80% 충전 ${c.chargeMinutes}분 · 전용 플랫폼${ib('term:전용 플랫폼')} ${plat ? '적용' : '미적용'}</p>`;
   };
   /** 전기차 충전 인프라 안내(전기 동력을 고를 때) */
+  /** 7.9.0 동력의 시장 성격 한 줄: 고객층 궁합 배수, 시장 기준가 가감, 플러그인 하이브리드의 충전 인프라 배수 */
+  const ptNote = (pt: (typeof POWERTRAINS)[number]): string => {
+    const s = game!.state, m = Math.floor(s.week / config.time.weeksPerMonth), t = m / config.time.monthsPerYear + config.time.startYear, sg = (v: number) => `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}%`;
+    const out: string[] = [], segs = Object.entries(pt.segs ?? {}).filter(([, v]) => v !== 1).sort((a, b) => b[1] - a[1]);
+    if (segs.length) out.push(`고객층 궁합 ${segs.map(([k, v]) => `${segmentById(k).name} ${sg(v - 1)}`).join(' · ')}`);
+    const pr = Q.ptPremium(pt.id, t);
+    if (pr < 0) out.push(`시장 기준가 ${sg(pr)}`);
+    if (pt.id === config.events.charging.plugin.powertrain) out.push(`충전 인프라 ${Math.round(Q.activeEvents(s).chargingInfra * 100)}%에서 수요 ×${Q.ptInfraMult(s.seed, m, pt.id).toFixed(2)}(전기차 ×${Q.ptInfraMult(s.seed, m, EV).toFixed(2)})`);
+    return out.length ? `<p class="hint pt-note" style="margin-top:6px">${esc(out.join('. '))}.${ib(`pt:${pt.id}`, pt.name)}</p>` : '';
+  };
   const chargeBox = (): string => {
     const c = Q.activeEvents(game!.state).chargingInfra, pct = Math.round(c * 100);
     return `<div class="warnbox charge" style="margin-top:10px">${c <= 0 ? `충전 인프라 보급률이 ${pct}%여서 전기차는 거의 팔리지 않습니다. 전기차 시대가 열리면 해마다 오릅니다.` : c < 1 ? `충전 인프라 보급률이 ${pct}%여서 전기차 수요가 그만큼 제한됩니다. 보급률은 해마다 오릅니다.` : '충전 인프라가 충분히 갖춰졌습니다.'} ${ib('term:충전 인프라')}</div>`;
@@ -3614,7 +3654,9 @@ export function startApp(): void {
       <div class="row sub-mact"><button class="btn" data-act="subRenameOpen" data-id="${d.id}" data-k="${v.body}">이름 변경</button><button class="btn danger" data-act="subDrop" data-id="${d.id}" data-k="${v.body}">단종</button></div></details>`;
     const add = subPick === 'add' ? `<div class="row sub-add">${free.map((b) => `<button class="btn" data-act="subAdd" data-id="${d.id}" data-v="${b}">${bodyById(b).name}</button>`).join('') || '<p class="hint">새 모델을 낼 수 있는 차급이 없습니다. 맡을 영역에 차급을 넣거나 본사가 차급을 연구해야 합니다.</p>'}</div>` : '';
     const cw = d.capWhy, capHow = !cw ? '' : cw.capital <= cw.bodies ? `추가 투자로 자본 ${money(SUBS.capitalPerModel)}마다 1개씩 늘어납니다.` : cw.locked.length ? `본사에서 ${cw.locked.map((b) => bodyById(b).name).join('·')}${josa(bodyById(cw.locked.at(-1)!).name, '을/를')} 연구하면 늘어납니다.` : '맡을 영역에 차급을 더 넣으면 늘어납니다.';
-    const capLine = cw ? `<p class="hint sub-capwhy">모델 상한 ${d.modelCap}개: 자본 기준 ${cw.capital}개 · 차급 기준 ${cw.bodies}개(맡은 ${cw.area}개 중 본사가 연 것) 가운데 작은 값${ib('term:모델 상한')}. ${capHow}</p>` : '';
+    const rich = !!cw && cw.capital >= cw.bodies * 2 + 2; // 7.9.0 자본 기준이 차급 기준보다 훨씬 크면 숫자("자본 기준 1094개") 대신 말로
+    const capLine = !cw ? '' : rich ? `<p class="hint sub-capwhy">모델 상한 ${d.modelCap}개: 차급 기준(맡은 ${cw.area}개 중 본사가 연 것)${ib('term:모델 상한')}. 자본은 충분합니다. ${capHow}</p>`
+      : `<p class="hint sub-capwhy">모델 상한 ${d.modelCap}개: 자본 기준 ${cw.capital}개 · 차급 기준 ${cw.bodies}개(맡은 ${cw.area}개 중 본사가 연 것) 가운데 작은 값${ib('term:모델 상한')}. ${capHow}</p>`;
     return `<div class="card sub-lineup"><h3>라인업 <small class="hint">모델 ${d.models.length}/${d.modelCap}개</small></h3>${capLine}${d.models.length ? `<div class="rv-list">${d.models.map(row).join('')}</div>` : '<p class="hint">아직 모델이 없습니다. 첫 모델은 설립한 달 말에 나옵니다.</p>'}
       <div class="row" style="margin-top:10px"><button class="btn ink" data-act="subAddPick" aria-pressed="${subPick === 'add'}" ${d.models.length < d.modelCap ? '' : 'disabled'}>모델 추가</button></div>${d.models.length >= d.modelCap ? `<p class="note why">모델 상한에 닿아 더 둘 수 없습니다. ${capHow}</p>` : ''}${add}
       <p class="note">모델을 누르면 이름 변경·단종을 할 수 있습니다. 추가를 지시한 모델은 전략이 줄이지 않고, 단종을 지시한 차급에는 전략이 다시 내지 않습니다(추가 지시로 풀립니다). 추정 평론${ib('term:추정 평론')}은 경쟁 모델과 같은 방식으로 어림한 값입니다.</p></div>`;
@@ -4639,6 +4681,7 @@ export function startApp(): void {
       case 'gprev': case 'gnext': { const L = garageList(), i = L.findIndex((g) => g.id === garageId); if (L.length) garageId = L[((i < 0 ? 0 : i) + (a === 'gnext' ? 1 : -1) + L.length) % L.length].id; lastPanel = ''; render(); return; }
       case 'gopen': garageAt(Number(el.dataset.id)); return;
       case 'gsum': garageSum = true; go('garage'); return;
+      case 'gMore': { const id = Number(el.dataset.id); if (!gMore.delete(id)) gMore.add(id); lastPanel = ''; render(); return; }
       case 'gSort': { const k = v as GSort; if (gSort.k === k) gSort.desc = !gSort.desc; else { gSort.k = k; gSort.desc = k !== 'name' && k !== 'launch'; } render(); return; }
       case 'cmpPick': { const id = Number(el.dataset.id); if (!cmpSel.delete(id)) cmpSel.add(id); render(); return; }
       case 'cmpAll': if (game) { for (const g of garageList()) cmpSel.add(g.id); render(); } return;
@@ -4684,8 +4727,15 @@ export function startApp(): void {
         return;
       }
       case 'retrofit': if (game && run(game.command({ type: 'retrofit', generationId: Number(el.dataset.id) }))) { toast('의무 장비를 넣었습니다. 대당 원가가 그만큼 오릅니다.'); render(); } return;
+      case 'discCancel': discAsk = -1; lastPanel = ''; render(); return;
       case 'discontinue': {
         if (!game) return; const g = Q.generationById(game.state, Number(el.dataset.id)); if (!g) return;
+        if (el.dataset.v !== undefined) { // 7.9.0 판매 중인 파생이 있는 바탕 차: 그 자리에서 고른 쪽으로(창 없음)
+          const kids = Q.sellingDerivs(game.state, g.id).length, withD = el.dataset.v === '1'; discAsk = -1;
+          if (run(game.command({ type: 'discontinue', generationId: g.id, derivatives: withD }))) { toast(`「${nameOf(g)}」${withD ? `와 파생 ${kids}종` : ''} 단종을 정했습니다. 이번 달 말에 생산을 마칩니다.${withD ? '' : ' 파생 모델은 계속 팝니다.'}`); lastPanel = ''; render(); }
+          return;
+        }
+        if (Q.sellingDerivs(game.state, g.id).length) { discAsk = discAsk === g.id ? -1 : g.id; lastPanel = ''; render(); return; }
         if (!(await ask(`「${nameOf(g)}」${josa(nameOf(g), '을/를')} 단종할까요?\n이번 달 말까지만 팔고(마지막 달은 재고 처분이라 판매가 절반), 다음 달부터 생산 라인이 빕니다. 잘 팔리는 차를 단종하면 평판이 ${-config.discontinue.rep} 떨어집니다. 차 이름은 기록에 남습니다.`, '단종하기', true))) return;
         if (run(game.command({ type: 'discontinue', generationId: g.id }))) { toast(`「${nameOf(g)}」 단종을 정했습니다. 이번 달 말에 생산을 마칩니다.`); render(); }
         return;

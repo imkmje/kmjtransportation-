@@ -7,7 +7,7 @@ import { withRequired, devScale, designWeek, devCostPerWeek, faceliftWeekByStaff
 import { allGens, linesUsed, rehireFee, sellingGens } from './game';
 import { factoryBuildMonths, factoryUpkeep, futureCapAdd, hqUpkeep, capacityOf, conditionMult, costMultOf, factoryExpandError, hqUpgradeError, isDevRole, isResting, isTraining, linesOf, staffCap, staffCount, staffTrainCost, trainCap, trainError, trainingsThisYear, trainWeeksOf, upkeepOf } from './company';
 import { carriedEquity, compareToPrev, faceliftEligibility, faceliftRefresh, fullChangeEligibility, launchAvgGrade, nameplateById, latestGen, rebuyPerMonth, type Eligibility } from './lifecycle';
-export { basePriceOf, carBasePrice, genBasePrice, optionValue } from './market';
+export { basePriceOf, carBasePrice, genBasePrice, optionValue, ptPremium } from './market';
 import { REGION, carBasePrice, genBasePrice, awarenessStart, awarenessTarget, currentEdition, monthlyDemand, toSaleCar, lifeAge } from './market';
 import { criticScores, mean } from './reviews';
 import { diffOf } from './difficulty';
@@ -267,12 +267,12 @@ export { planEntries, retrofitInfo, type RetrofitInfo, nameplateEquity, lookCand
 
 /** 대출 남은 한도 */
 export { loanLimit, loanRate } from './finance';
-export { dateOf, dateLabel, monthLabel } from './time';
+export { dateOf, dateLabel, monthLabel, yearOfMonth } from './time';
 export { grade, grades, avgGrade, standard, unitCost, bodiesAt, powertrainsAt, optionsAt, salaryOf } from './cars';
 
 // ---------- 연구(10장)·시대 사건(11장)·조합 노트(5.5) ----------
 export { researchInfo, researchError, researchCost, researchSlots, weeklyResearchPoints, unlockedBodies, unlockedOptions, unlockedPowertrains, powertrainLevels, ptLevel, levelForTier, ptCostAdd, techEffectsText, FIELD_NAMES, type ResearchInfo, type TechRow, type TechStatus } from './research';
-export { activeEvents, eventImpactOn, pendingChoices, newsLog, upcomingEvents, regulationError, regulationBlock, requiredOptions, chargingInfra, type ActiveEvent, type RegulationDeadline } from './events';
+export { activeEvents, eventImpactOn, pendingChoices, newsLog, upcomingEvents, regulationError, regulationBlock, requiredOptions, chargingInfra, ptInfraMult, type ActiveEvent, type RegulationDeadline } from './events';
 
 /** 궁합 기호(◎ 1.2 / ○ 1.0 / △ 0.8 / × 0.6) */
 export const compatMark = (v: number): string => (v >= 1.2 ? '◎' : v >= 1 ? '○' : v >= 0.8 ? '△' : '×');
@@ -525,7 +525,7 @@ export { batteryPlantCut, batteryPlantUpkeep, batteryPlantError } from './compan
 // ---------- 1.3.0 차 만들기 ----------
 import { critiquesOf } from './critiques';
 export { critiquesOf };
-export { derivativeOptions, derivativesOf, derivativePlan, variantById, genCostMult, lineRoot } from './derive';
+export { baseGone, derivativeOptions, derivativesOf, derivativePlan, sellingDerivs, variantById, genCostMult, lineRoot } from './derive';
 export { genAutoInfo, nextGenSpec } from './execs';
 export { eventTopic, newsTopic, topicLocked, NOTIFY_TOPICS } from './notify';
 export { VARIANTS, CRITICS } from '../data';

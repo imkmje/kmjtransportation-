@@ -1,7 +1,7 @@
 // 테스트 공용 도우미(테스트 파일이 아니라 직접 실행되지 않는다)
 import { config } from '../src/config';
 import { Game, allGens } from '../src/sim/game';
-import { BODIES, COMPAT, ERA_EVENTS, MARKET, REGIONS, RIVALS, TECHS, VARIANTS, techById } from '../src/data';
+import { BODIES, COMPAT, ERA_EVENTS, MARKET, POWERTRAINS, REGIONS, RIVALS, TECHS, VARIANTS, techById } from '../src/data';
 import type { Generation, ProjectSpec } from '../src/sim/types';
 
 /** 테스트용: 기술을 연구 완료로 표시(선행 기술 포함, 이미 한 것은 건너뜀). ids를 빼면 반복 기술을 뺀 전부 */
@@ -58,8 +58,25 @@ export function oldBodies(): () => void {
   for (const e of ERA_EVENTS) cutList(e.effects, (x) => x.type === 'trend' && NEW.includes(x.id)); // SUV 붐의 크로스오버·오프로더
   for (const v of VARIANTS) ids(v.bodies);
   ids(config.street.taxiBodies); ids(config.scenario.bigBodies); ids(config.rivals.lateCells as string[]);
+  undo.push(oldPts());
   return () => { for (const u of undo.reverse()) u(); };
 }
+/** 7.9.0: 새 동력 2종(LPG·플러그인 하이브리드)을 잘라 7.8.0의 표로 만든다: 동력 목록, LPG 연구, 플러그인 하이브리드 연구의 해금 효과(단계 효과는 그대로).
+ *  나머지 자료(유행·권역 배수·점유 곡선·모빌리티·규제 목록)는 그 동력의 차가 있을 때만 읽혀 그대로 둔다. 되돌리는 함수를 돌려준다 */
+export const NEW_PT = ['lpg', 'phev'];
+export function oldPts(): () => void {
+  const undo: (() => void)[] = [];
+  const cutList = <T>(a: T[], drop: (x: T) => boolean) => { const kept = a.map((x, i) => [i, x] as const).filter(([, x]) => drop(x)); for (const [i] of [...kept].reverse()) a.splice(i, 1); undo.push(() => { for (const [i, x] of kept) a.splice(i, 0, x); }); };
+  cutList(POWERTRAINS, (p) => NEW_PT.includes(p.id));
+  cutList(TECHS, (t) => t.effects.length > 0 && t.effects.every((e) => e.type === 'powertrain' && NEW_PT.includes(e.id)));
+  for (const t of TECHS) cutList(t.effects, (e) => e.type === 'powertrain' && NEW_PT.includes(e.id));
+  for (const e of ERA_EVENTS) for (const x of e.effects) if (x.type === 'regulation' && x.powertrains?.some((p) => NEW_PT.includes(p))) { // 유럽 내연기관 금지: 목록과 뉴스 문장(뉴스는 해시에 들어간다)
+    const d = e as unknown as { start: string }, st = d.start; cutList(x.powertrains, (p) => NEW_PT.includes(p)); d.start = st.replaceAll('·LPG', ''); undo.push(() => { d.start = st; });
+  }
+  return () => { for (const u of undo.reverse()) u(); };
+}
+/** 7.9.0: 새 동력을 잘라 fn을 돌린다(7.8.0 해시 비교용) */
+export function cut790<T>(fn: () => T): T { const b = oldPts(); try { return fn(); } finally { b(); } }
 /** 7.5.0: 판매 법인 4등급만 자른다(7.4.0의 판매 법인 표). 되돌리는 함수를 돌려준다 */
 export function oldOffice(): () => void {
   const O = config.world.office, C = config.world.capShare, cut = [O.cost.splice(3), O.upkeep.splice(3), O.hq.splice(3), O.rep.splice(3), O.aw.splice(4), O.rate.splice(4), C.splice(4)];
