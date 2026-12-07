@@ -119,7 +119,7 @@ describe('6.0.0 회사 연대기', () => {
 describe('6.0.0 균형 변화 0·결정론', () => {
   it('같은 시드의 봇 25년(해마다 박물관·연대기를 읽음)이 5.9.0과 현금·평판·판매가 같다', () => {
     // 5.9.0 커밋(a0972a9) 작업 트리에서 같은 봇으로 잰 값
-    const want: Record<number, { cash: number; rep: number; sold12: number }> = { 1: { cash: 205810505, rep: 250.6, sold12: 159075 }, 3: { cash: 180035260, rep: 199.8, sold12: 133975 } };
+    const want: Record<number, { cash: number; rep: number; sold12: number }> = { 1: { cash: 254171878, rep: 245.3, sold12: 160774 }, 3: { cash: 191295187, rep: 198.4, sold12: 133381 } }; // 7.6.0 권역 평판 공식으로 다시 잼
     for (const seed of [1, 3]) {
       const g = Game.create({ seed, difficulty: 'normal' }), bot = steadyExec({ best: true, world: true, world2: true, subs: true });
       for (let w = 0; w < 25 * 48 && g.state.status === 'playing'; w++) { bot.step(g); g.tick(); if (w % 48 === 47) { museumRecords(g.state); chronicleYears(g.state); } }

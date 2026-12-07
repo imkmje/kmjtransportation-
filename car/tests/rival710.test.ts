@@ -226,10 +226,10 @@ describe('7.1.0 끔 = 7.0.0, 경쟁사 사건과 겹치지 않음', () => {
     const a = Game.create({ seed: 2, difficulty: 'normal' }), ba = steadyExec({ best: true, world: true, world2: true, subs: true });
     expect(a.state.nemesis).toBeUndefined();
     for (let w = 0; w < 8 * 48; w++) { ba.step(a); a.tick(); }
-    expect(hash(a)).toBe('5361da629af59dd1b808ce10c6a730eb35388573'); // 7.0.0 코드로 잰 값
+    expect(hash(a)).toBe('e072626ec085f7e9da8f0729f540da185ea44c70'); // 7.0.0 코드로 잰 값(7.6.0 권역 평판 공식으로 다시 잼)
     const g = load(); delete g.state.nemesis; const b = steadyExec({ best: true, world: true, world2: true, subs: true });
     for (let w = 0; w < 3 * 48; w++) { b.step(g); g.tick(); }
-    expect(hash(g)).toBe('02f0b0bbc37a450e250da8baa110817e4c3fed8a'); // 7.0.0 코드로 잰 값
+    expect(hash(g)).toBe('9988557e5353f4f9871de5a01fca58864be557c4'); // 7.0.0 코드로 잰 값(7.6.0 권역 평판 공식으로 다시 잼)
   }));
   it('끈 판은 결정 자동 승인 "모두"에 숙적 결정이 들어가지 않고, 켠 판에는 들어간다', () => {
     const a = Game.create({ seed: 1 }), b = Game.create({ seed: 1, nemesis: true });

@@ -128,7 +128,7 @@ describe('6.1.0 설정', () => {
   it("끔(또는 설정 없음)이면 변화 0: 봇 25년이 6.0.1과 같은 값, 위기·경쟁사 사건·대비 비용 없음", () => {
     for (const mode of [undefined, 'off'] as const) {
       const { g } = run(1, mode, 25), s = g.state;
-      expect({ cash: Math.round(s.cash), rep: Math.round(s.reputation * 10) / 10, sold12: s.ledger.slice(-12).reduce((a, e) => a + e.sold, 0) }).toEqual({ cash: 205810505, rep: 250.6, sold12: 159075 }); // patch601·museum600과 같은 값
+      expect({ cash: Math.round(s.cash), rep: Math.round(s.reputation * 10) / 10, sold12: s.ledger.slice(-12).reduce((a, e) => a + e.sold, 0) }).toEqual({ cash: 254171878, rep: 245.3, sold12: 160774 }); // patch601·museum600과 같은 값(7.6.0 권역 평판 공식으로 다시 잼)
       expect(s.crisis?.cur).toBeUndefined(); expect(s.crisis?.rv ?? []).toEqual([]); expect(s.ledger.every((e) => !e.crisis)).toBe(true);
     }
   });

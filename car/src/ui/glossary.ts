@@ -94,6 +94,7 @@ export const TERMS: Record<string, string> = {
   '판매 법인': `권역에 세우는 판매 회사(1~${config.world.office.cost.length}등급). 투자비를 한 번 내고 매달 유지비를 낸다. 등급이 오를수록 그 권역의 판매 상한이 풀리고(수출만 할 때 그 권역 시장의 ${config.world.capShare.map((x, i) => `${i ? `${i}등급 ` : ''}${Math.round(x * 100)}%`).join(' → ')}), 브랜드 인지도가 더 높이·더 빨리 오른다. ${config.world.office.cost.length}등급은 본사 ${config.world.office.hq.at(-1)}등급과 그 권역 평판 ${config.world.office.rep.at(-1)} 이상이 필요하다.`,
   '판매 상한': '한 권역에서 한 달에 팔 수 있는 대수의 한도. 그 권역 시장 규모에 판매 법인 등급별 비율을 곱한다. 수출 차들의 주문 합이 상한을 넘으면 같은 비율로 줄인다.',
   '권역 평판': `해외 권역에서의 회사 평판. 국내 평판과 따로 움직인다. 진출할 때 국내 평판의 ${Math.round(config.world.repCarry * 100)}%로 시작해 그 권역에서 팔린 만큼 오른다. 권역 브랜드 인지도의 목표를 올린다.`,
+  '권역 평판 성장': `권역 평판은 그 권역에서 팔린 만큼 오른다. 한 해 판매 ${config.world.repSoldDiv.toLocaleString()}대마다 +1, 판매로 오르는 몫은 한 해 +${config.world.repYearMax}까지. 여기에 곱하는 가산: 그 권역에서 팔린 차의 평론 평균이 ${config.world.repCritBase}을 넘는 1점마다 +${Math.round(config.world.repCrit * 100)}%, 판매 법인 ${config.world.repOffice.map((x, i) => (i ? `${i}등급 +${Math.round(x * 100)}%` : '')).filter(Boolean).join('·')}, 현지 공장 등급마다 +${Math.round(config.world.plant.rep * 100)}%. 해외 플래그십 전시관(랜드마크)은 따로 한 해 +3. '한 해 최대'는 지금 판매 법인·현지 공장·지난달 평론으로 센 값.`,
   '권역 인지도': '해외 권역에서 회사 이름이 알려진 정도(0~100%). 그 권역에서 차의 인지도는 국내 인지도에 이 값을 곱한다. 권역 평판과 판매 법인 등급에 따라 매달 목표로 다가간다.',
   '국내 우선': '생산 한도가 모자랄 때 그 차를 국내에 먼저 배정하는 선택. 켜지 않으면 국내와 수출 권역 가운데 대당 이익이 큰 곳부터 채운다.',
   '기타 현지 업체': '그 권역 안에서만 파는 업체들 가운데 이름을 따로 보이지 않는 나머지를 한데 묶어 본 몫. 경쟁사 순위에 한 줄로 보인다.',

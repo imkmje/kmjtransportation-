@@ -18,7 +18,10 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 // 5.7.0 기다림 한도 30 → 60초(이 환경에서 저장 파일 불러오기가 5.6.1 코드로도 약 28초라 30초에 걸려 멈췄다)
 // 7.2.1 화면 움직임도 기본으로 끄고(car-company-motion = '0', 움직임 줄이기 켬) 끝의 움직임 점검에서만 켠다
 // 1.0.0 출시 공개 장면(약 5초)은 기본으로 끄고(기기 저장소 car-company-reveal = '0'), 공개 장면 점검에서만 켠다
-{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); c.setDefaultTimeout(60000); await c.addInitScript(() => { try { if (localStorage.getItem('car-company-reveal') === null) localStorage.setItem('car-company-reveal', '0'); if (localStorage.getItem('car-company-motion') === null) localStorage.setItem('car-company-motion', '0'); } catch { /* 저장 불가 */ } }); return c; }; }
+// 7.6.0 알림 종류는 기본으로 '모두 화면에 띄움'(7.5.0까지의 기본값)으로 두어 옛 묶음이 알림 내용을 그대로 본다. 새 기본값(월 결산·경쟁사 등 기록함만)은 notify760 묶음이 본다(newContext({ notifyDefault: true })).
+// 연 보고서 자동 열기는 새 기본값(끔) 그대로다
+const NOTE_ALL = JSON.stringify({ cats: Object.fromEntries(['training', 'hiring', 'research', 'dev', 'launch', 'exec', 'finance', 'market', 'rival', 'factory', 'sub', 'auto', 'world', 'warning', 'pause', 'act', 'year'].map((k) => [k, true])), yearOpen: false });
+{ const nc = browser.newContext.bind(browser); browser.newContext = async (o = {}) => { const { notifyDefault, ...oo } = o; const c = await nc(oo); c.setDefaultTimeout(60000); await c.addInitScript((na) => { try { if (localStorage.getItem('car-company-reveal') === null) localStorage.setItem('car-company-reveal', '0'); if (localStorage.getItem('car-company-motion') === null) localStorage.setItem('car-company-motion', '0'); if (na && localStorage.getItem('car-company-notify2') === null) localStorage.setItem('car-company-notify2', na); } catch { /* 저장 불가 */ } }, notifyDefault ? '' : NOTE_ALL); return c; }; }
 const ctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
 const page = await ctx.newPage();
 const URL0 = `http://localhost:${PORT}/car/`;
@@ -1126,7 +1129,7 @@ await openMenu();
 check('1.0.0 메뉴: 저장·불러오기·내보내기·설정·되돌리기·처음 화면만(설정 항목은 설정 화면으로)', (await page.locator('#sheet [data-act="settings"]').count()) === 1 && (await page.locator('#sheet [data-act="autoPause"], #sheet [data-act="snd"], #sheet [data-act="debug"], #sheet [data-act="saveEvery"]').count()) === 0 && (await page.locator('#sheet [data-act="undo"], #sheet [data-act="home"], #sheet [data-act="export"]').count()) === 3);
 await act('settings'); await act('setTab', '[data-v="time"]');
 check('1.0.0 설정 화면: 묶음 7개(시간·알림·결정(3.7.0)·소리·저장·화면·치트(7.2.0))', (await page.locator('#sheet [data-act="setTab"]').allInnerTexts()).join() === '시간,알림,결정,소리,저장,화면,치트');
-check('설정 시간: 자동 멈춤 4항목(후보·출시 대기·결정 사건·연 보고서), 기본 켬', (await page.locator('#sheet [data-act="autoPause"]').count()) === 4 && (await page.locator('#sheet [data-act="autoPause"][aria-pressed="true"]').count()) === 4);
+check('설정 시간: 자동 멈춤 3항목(후보·출시 대기·결정 사건, 7.6.0 연 보고서는 설정 › 알림으로), 기본 켬', (await page.locator('#sheet [data-act="autoPause"]').count()) === 3 && (await page.locator('#sheet [data-act="autoPause"][aria-pressed="true"]').count()) === 3);
 await act('autoPause', '[data-v="cands"]'); await page.locator('#sheet [data-act="autoPause"][data-v="cands"][aria-pressed="false"]').waitFor({ timeout: 3000 }).catch(() => {});
 check('자동 멈춤 끄기: 버튼 꺼짐·기기 저장소에 저장', (await page.locator('#sheet [data-act="autoPause"][data-v="cands"]').getAttribute('aria-pressed')) === 'false' && (await G(() => JSON.parse(localStorage.getItem('car-company-autopause')).cands)) === false);
 await act('autoPause', '[data-v="cands"]'); await page.locator('#sheet [data-act="autoPause"][data-v="cands"][aria-pressed="true"]').waitFor({ timeout: 3000 }).catch(() => {});
@@ -1418,14 +1421,14 @@ if (on('staff080')) { const cctx = await browser.newContext({ viewport: { width:
   await cp.waitForTimeout(1200); await CG(() => window.__car.tick(1)); await cp.waitForTimeout(1200);
   check('자동 저장 실패 → "자동 저장에 실패" 알림 한 번', (await cp.locator('#toasts .toast', { hasText: '자동 저장에 실패' }).count()) === 1);
   await cp.reload(); await cp.waitForSelector('#title:not([hidden])');
-  // 연 보고서: 11월 말까지 진행 → [다음 일까지]가 12월 결산 뒤 연 보고서 창에서 멈춤
+  // 연 보고서(7.6.0): 12월 결산 뒤 창을 자동으로 열지 않고 "나왔습니다 · 보기" 알림 → [보기]로 연다
   await cp.click('[data-act="continue"]'); await cp.waitForFunction(() => window.__car.game && document.getElementById('title').hidden); await CG(() => window.__car.setSpeed(0));
-  await CG(() => { const c = window.__car; c.tick(44 - c.game.state.week); });
-  for (let i = 0; i < 8 && !(await cp.locator('#sheet .yr').isVisible()) && (await CG(() => window.__car.game.state.week)) < 52; i++) {
-    await closeAny(); await cp.click('#skipbtn'); await cp.waitForFunction(() => !window.__car.skip, null, { timeout: 60000 }); await cp.waitForTimeout(100);
-  }
+  await CG(() => { const c = window.__car; c.tick(44 - c.game.state.week); document.getElementById('toasts').innerHTML = ''; c.tick(4, true); });
+  const yrT = cp.locator('#toasts .toast:not(.out)', { hasText: '연 보고서가 나왔습니다' });
+  check('7.6.0 12월 결산 뒤 연 보고서 창이 자동으로 열리지 않고 "연 보고서 · 보기" 알림', !(await cp.locator('#sheet .yr').isVisible()) && (await yrT.count()) === 1 && (await yrT.locator('.open').innerText()) === '보기');
+  await yrT.locator('.open').click();
   const yr = await cp.locator('#sheet .yr').innerText().catch(() => '');
-  check('[다음 일까지] → 12월 결산 뒤 "1970년 연 보고서" 창에서 멈춤(연 매출·이익·현금·평판·직원·내년에 볼 것)', yr.includes('1970년 연 보고서') && ['연 매출', '연 이익', '연말 현금', '평판 변화', '직원'].every((w) => yr.includes(w)) && (await CG(() => window.__car.speed)) === 0, yr.replace(/\s+/g, ' ').slice(0, 160));
+  check('알림 [보기] → "1970년 연 보고서" 창(연 매출·이익·현금·평판·직원·내년에 볼 것)', yr.includes('1970년 연 보고서') && ['연 매출', '연 이익', '연말 현금', '평판 변화', '직원'].every((w) => yr.includes(w)), yr.replace(/\s+/g, ' ').slice(0, 160));
   await cshot('year-report-1366x1024');
   await cp.setViewportSize({ width: 1024, height: 768 }); await cp.waitForTimeout(200); await cshot('year-report-1024x768');
   check('연 보고서(1024×768): 창 가로 넘침 없음', await CG(() => { const b = document.getElementById('sheet-body'); return b.scrollWidth <= b.clientWidth + 1; }));
@@ -1499,8 +1502,10 @@ if (on('info0100')) { const ictx = await browser.newContext({ viewport: { width:
   check('0.10.0 직원 상세: 경력(입사·능력 꺾은선·참여한 차)', (await ip.locator('#staff-card .career').innerText()).includes('입사') && (await ip.locator('#staff-card .career-cars').innerText()).includes('수습카'));
   await tab5(ip, 'fin', 'rectab', 'cars');
   check('0.10.0 기록 탭 차종 계보: 차종 손익 한 줄', (await ip.locator('#panel .np-pnl').count()) === 1);
-  await IG(() => { window.__car.game.state.week = 9 * 48 + 11 * 4; window.__car.tick(4, true); }); // 1979년 12월 결산
-  check('0.10.0 1979년 12월 결산 뒤 10년 회고 신문 창(자동 멈춤 연 보고서·10년 회고)', (await ip.locator('#sheet .decade-paper').isVisible()) && (await ip.locator('#sheet .decade-paper h3').innerText()).includes('1970년대'));
+  await IG(() => { window.__car.game.state.week = 9 * 48 + 11 * 4; document.getElementById('toasts').innerHTML = ''; window.__car.tick(4, true); }); // 1979년 12월 결산
+  { const dt = ip.locator('#toasts .toast:not(.out)', { hasText: '10년 회고 신문이 나왔습니다' }); if (await ip.locator('#toasts .more').isVisible()) await ip.click('#toasts .more');
+    check('7.6.0 1979년 12월 결산 뒤 10년 회고 신문은 자동으로 열리지 않고 알림 [보기]', !(await ip.locator('#sheet .decade-paper').isVisible()) && (await dt.count()) === 1); await dt.locator('.open').click(); }
+  check('0.10.0 알림 [보기] → 10년 회고 신문 창', (await ip.locator('#sheet .decade-paper').isVisible()) && (await ip.locator('#sheet .decade-paper h3').innerText()).includes('1970년대'));
   await ip.waitForTimeout(500); await ishot('insight-decade-1366x1024');
   await iclose(); await tab5(ip, 'fin', 'rectab', 'years'); await ip.click('[data-act="decadeOpen"][data-v="1970"]');
   check('0.10.0 기록 탭에서 10년 회고 다시 보기', await ip.locator('#sheet .decade-paper').isVisible());
@@ -1644,14 +1649,14 @@ if (on('ui090')) { const gctx = await browser.newContext({ viewport: { width: 13
   await GG(() => { for (const g of window.__car.game.state.nameplates.flatMap((n) => n.generations)) delete g.clearance; document.getElementById('toasts').innerHTML = ''; window.__car.render(); });
   // U3 설정 화면 · U2 알림 종류 켜고 끄기, 묶기, 기록함
   await openSave(gp); await gp.click('#sheet [data-act="settings"]'); await gp.click('#sheet [data-act="setTab"][data-v="note"]');
-  check('1.3.0 설정 알림: 유형 14개(2.0.0 경쟁사 신차, 3.0.0 자회사, 3.7.0 자동 승인, 4.0.0 세계 시장) + 그 밖 3개, 경고·결정 대기는 끌 수 없음', (await gp.locator('#sheet .note-topics [data-act="noteCat"]').count()) === 14 && (await gp.locator('#sheet [data-act="noteCat"]').count()) === 17 && (await gp.locator('#sheet [data-act="noteCat"]:disabled').count()) === 2);
+  check('1.3.0 설정 알림: 유형 14개(2.0.0 경쟁사 신차, 3.0.0 자회사, 3.7.0 자동 승인, 4.0.0 세계 시장) + 그 밖 4개(7.6.0 연 보고서 안내), 경고·결정 대기는 끌 수 없음', (await gp.locator('#sheet .note-topics [data-act="noteCat"]').count()) === 14 && (await gp.locator('#sheet [data-act="noteCat"]').count()) === 18 && (await gp.locator('#sheet [data-act="noteCat"]:disabled').count()) === 2);
   await mshot('settings-note-1180x820');
   await gp.click('#sheet [data-act="noteCat"][data-v="launch"]');
-  check('1.0.0 알림 종류 끄기(출시·평론) → 기기 저장소', (await GG(() => JSON.parse(localStorage.getItem('car-company-notify')).launch)) === false && (await gp.locator('#sheet [data-act="noteCat"][data-v="launch"]').getAttribute('aria-pressed')) === 'false');
+  check('1.0.0 알림 종류 끄기(출시·평론) → 기기 저장소', (await GG(() => JSON.parse(localStorage.getItem('car-company-notify2')).cats.launch)) === false && (await gp.locator('#sheet [data-act="noteCat"][data-v="launch"]').getAttribute('aria-pressed')) === 'false');
   await gp.click('#sheet [data-act="closeSheet"]');
   await GG(() => window.__car.toast('점검 평판 변화', '', '평판', 5000, '', undefined, 'launch'));
   check('1.0.0 꺼 둔 종류는 띄우지 않음', (await gp.locator('#toasts .toast', { hasText: '점검 평판 변화' }).count()) === 0);
-  await GG(() => { localStorage.removeItem('car-company-notify'); });
+  await GG(() => { localStorage.removeItem('car-company-notify2'); });
   await openSave(gp); await gp.click('#sheet [data-act="settings"]'); await gp.click('#sheet [data-act="noteCat"][data-v="launch"]'); await gp.click('#sheet [data-act="closeSheet"]');
   await GG(() => { for (let i = 1; i <= 3; i++) window.__car.toast(`평판 묶음 ${i}`, '', '평판', 5000, '', undefined, 'launch'); });
   const grp = await GG(() => [...document.querySelectorAll('#toasts .toast[data-cat="launch"]:not(.out)')].map((x) => x.innerText));
@@ -1953,13 +1958,13 @@ if (on('make130')) { const mctx = await browser.newContext({ viewport: { width: 
   await openSave(mp); await mp.click('#sheet [data-act="settings"]'); await mp.click('#sheet [data-act="setTab"][data-v="note"]');
   check('1.3.0 알림 설정: 유형 14종(2.0.0 경쟁사 신차, 3.0.0 자회사, 3.7.0 자동 승인, 4.0.0 세계 시장 포함), 경고는 끌 수 없음', (await mp.locator('#sheet .note-topics [data-act="noteCat"]').count()) === 14 && (await mp.locator('#sheet [data-act="noteCat"][data-v="world"]').count()) === 1 && (await mp.locator('#sheet [data-act="noteCat"][data-v="sub"]').count()) === 1 && (await mp.locator('#sheet [data-act="noteCat"][data-v="rival"]').count()) === 1 && (await mp.locator('#sheet [data-act="noteCat"][data-v="warning"]').isDisabled()));
   await mp.click('#sheet [data-act="noteCat"][data-v="training"]');
-  check('1.3.0 교육 알림 끄기 → 기기 저장소', (await MG(() => JSON.parse(localStorage.getItem('car-company-notify')).training)) === false);
+  check('1.3.0 교육 알림 끄기 → 기기 저장소', (await MG(() => JSON.parse(localStorage.getItem('car-company-notify2')).cats.training)) === false);
   await mshot3('settings-notify-1366x1024');
   await mp.click('#sheet [data-act="closeSheet"]');
   await MG(() => { document.getElementById('toasts').innerHTML = ''; window.__car.goTarget({ tab: 'company', sub: 'staff' }); });
   const sid = await MG(() => { const c = window.__car, s = c.game.state; s.cash = 1e9; const x = c.Q.staffInfo(s).find((y) => y.canTrain); return x?.id ?? -1; });
   await mp.click(`[data-act="staffSel"][data-id="${sid}"]`); await mp.click(`[data-act="train"][data-id="${sid}"]`); await mp.waitForTimeout(200);
-  check('1.3.0 교육 알림을 끄면 교육 보내기 알림이 뜨지 않음', (await MG((id) => window.__car.game.state.staff.find((x) => x.id === id).trainings.length, sid)) > 0 && (await mp.locator('#toasts .toast:not(.out)', { hasText: '교육' }).count()) === 0);
+  check('7.6.0 교육 알림을 기록함만으로 둬도 내가 방금 한 교육 보내기의 결과는 뜬다', (await MG((id) => window.__car.game.state.staff.find((x) => x.id === id).trainings.length, sid)) > 0 && (await mp.locator('#toasts .toast:not(.out)', { hasText: '교육' }).count()) >= 1);
   await menuItem(mp, '#todobtn'); await mp.click('#drawer [data-act="todoTab"][data-v="notes"]');
   check('1.3.0 알림 기록에는 남고 유형 칩·[알림 설정]', (await mp.locator('#drawer .note-list').innerText()).includes('교육을 보냈습니다') && (await mp.locator('#drawer [data-act="noteTopic"][data-v="training"]').count()) === 1 && (await mp.locator('#drawer [data-act="noteSettings"]').count()) === 1);
   await mp.click('#drawer [data-act="noteTopic"][data-v="training"]');
@@ -4038,6 +4043,7 @@ if (on('rival710')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 7.2.0 라인업 로드맵·치트 '잘 맞는 차종·고객층 보기'·대출 단추(형식 26): 7.1.1로 만든 판(형식 25) → 빈 로드맵 → 항목 추가(이름 입력)·고치기·지우기 → 연표(가로)/연도별 목록(세로) → 개발 시작 화면 '로드맵에서 고르기' → 이름이 채워짐 → 치트 켬/끔 → 대출 단추(한도까지·갚기) ----
+if (!want || ['roadmap720', 'names760', 'notify760'].some((g) => want.has(g))) await page.click('#tabs button[data-tab="today"]').catch(() => {}); // 7.6.0 corp750과 같은 까닭: 첫 page가 차고 3D를 계속 그리면 큰 저장 불러오기가 120초를 넘긴다
 if (on('roadmap720')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const rctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const rp = await rctx.newPage(); rp.on('pageerror', (e) => errors.push(String(e))); rp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -4245,6 +4251,117 @@ if (on('street')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   check(`7.4.0 움직임 줄이기 켬: 차가 멈춘 정지 화면(${tag})`, (await SG(() => window.__car.street.scene.still)) && JSON.stringify(q0) === JSON.stringify(q1));
   check(`7.4.0 거리 점검 중 콘솔 오류 0건(${tag})`, se.length === 0, se.slice(0, 2).join(' | '));
   await sctx.close();
+}
+
+// ---- 7.6.0 차 이름 묶음: 7.1.1로 만든 판(형식 25) → 로드맵 계획 추가·기획 화면에서 주제 고르기 → 단추 → 이름 칸, 차급에 맞는 이름 먼저·유래 줄, 쓴 이름 제외, 문자+숫자 (CAR_SMOKE_760=폴더면 캡처) ----
+if (on('names760')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+  const nctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
+  const np = await nctx.newPage(); np.on('pageerror', (e) => errors.push(String(e))); np.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const NG = (fn, a) => np.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S760 = process.env.CAR_SMOKE_760 ?? '';
+  const shot = async (n, q) => { if (S760) { await NG((sel) => { document.getElementById('toasts').innerHTML = ''; if (sel) document.querySelector(sel)?.scrollIntoView({ block: 'center' }); }, q); await np.waitForTimeout(400); await np.screenshot({ path: `${S760}/${tag}-${n}.png` }); } };
+  const fits = (q) => NG((sel) => [...document.querySelectorAll(sel)].every((b) => !b.offsetParent || b.getBoundingClientRect().height >= 44) && document.documentElement.scrollWidth <= innerWidth, q);
+  const names = () => NG(() => [...document.querySelectorAll('#panel .np-names [data-act="npName"]')].map((b) => b.dataset.v));
+  await np.goto(URL0); await np.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([np.waitForEvent('filechooser'), np.locator('[data-act="import"]').click()]); await ch.setFiles('car/tests/fixtures/save-v25.json'); }
+  await np.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await NG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; if (c.game.state.crisis) c.game.state.crisis.rv = []; c.render(); });
+  await np.click('#tabs button[data-tab="car"]'); await np.locator('#side [data-act="rmOpen"]').click(); await np.waitForSelector('#rm-name');
+  await np.selectOption('#rm-body', 'sedanL');
+  await np.click('#panel [data-act="npOpen"]'); await np.click('#panel [data-act="npTheme"][data-v="element"]');
+  const el = await names();
+  check(`7.6.0 로드맵: [이름 묶음에서 고르기] → 주제 '원소' → 이름 단추, 대형 세단에 어울리는 이름이 먼저(${tag})`, el.length === 18 && el.slice(0, 3).join() === '오스미아,플라테아,아우레아' && (await np.locator('#panel .np-names .good').count()) === 3, el.slice(0, 5).join());
+  check(`7.6.0 이름 묶음: 주제 7칸(6주제 + 문자+숫자)·단추 44px·가로 넘침 없음(${tag})`, (await np.locator('#panel [data-act="npTheme"]').count()) === 7 && await fits('#panel .npk button'));
+  await np.click('#panel [data-act="npName"][data-v="플라테아"]');
+  check(`7.6.0 단추를 누르면 이름 칸에 들어가고 유래 한 줄이 보임(${tag})`, (await np.inputValue('#rm-name')) === '플라테아' && (await np.locator('#panel .np-from').innerText()).includes('백금') && (await np.locator('#panel .np-from').innerText()).includes('대형 세단'));
+  await shot('roadmap-theme', '#panel .npk');
+  await np.fill('#rm-name', '플라테아 GT'); await np.click('[data-act="rmSave"]'); await np.waitForTimeout(150);
+  check(`7.6.0 넣은 이름을 고쳐 쓴 뒤 저장(${tag})`, (await NG(() => window.__car.game.state.roadmap.items.map((x) => x.name).join())) === '플라테아 GT');
+  await NG(() => { const c = window.__car; c.game.command({ type: 'roadmapAdd', kind: 'new', name: '오스미아' }); c.game.state.nameplates.find((n) => n.generations.some((g) => g.status === 'onSale')).name = '티타노'; c.render(); });
+  await np.click('#panel [data-act="npTheme"][data-v="element"]');
+  const el2 = await names();
+  check(`7.6.0 쓴 이름(로드맵의 다른 계획·판매 중인 차)은 보이지 않음(${tag})`, !el2.includes('오스미아') && !el2.includes('티타노') && el2.includes('플라테아'), el2.slice(0, 4).join());
+  await np.click('#panel [data-act="npTheme"][data-v="letter"]');
+  const lt = await names();
+  check(`7.6.0 문자+숫자: 글자 칩 6개, 차급 없으면 1·3·5·7·9 후보, 실제 모델명 조합(N7) 없음(${tag})`, (await np.locator('#panel [data-act="npLetter"]').count()) === 6 && lt.join() === 'N1,N3,N5,N9', lt.join());
+  await np.selectOption('#rm-body', 'kei'); await np.click('#panel [data-act="npLetter"][data-v="W"]');
+  const lt2 = await names();
+  check(`7.6.0 문자+숫자: 경차면 작은 숫자부터(W1)(${tag})`, lt2[0] === 'W1', lt2.join());
+  await np.click('#panel [data-act="npName"][data-v="W1"]');
+  check(`7.6.0 문자+숫자 단추 → 이름 칸·유래 줄(${tag})`, (await np.inputValue('#rm-name')) === 'W1' && (await np.locator('#panel .np-from').innerText()).includes('숫자가 클수록 큰 차'));
+  await shot('roadmap-letter', '#panel .npk');
+  // 기획 화면(새 차종)
+  await NG(() => { const c = window.__car; for (const p of [...c.game.state.projects]) c.game.command({ type: 'cancelProject', projectId: p.id }); c.render(); });
+  await np.locator('[data-act="rmGo"]').first().click(); await np.waitForTimeout(200);
+  check(`7.6.0 기획 화면에도 같은 이름 묶음(펼친 채)(${tag})`, (await NG(() => window.__car.screen)) === 'plan' && (await np.locator('#panel .npk').count()) === 1);
+  await np.click('#panel [data-act="npTheme"][data-v="music"]');
+  const mu = await names(), body = await NG(() => window.__car.draft.body);
+  await np.locator('#panel [data-act="npName"]').nth(1).click();
+  const pn = await NG(() => window.__car.draft.name);
+  check(`7.6.0 기획 화면: 주제 '음악 용어' → 단추 → 이름 칸·기획 이름(${tag})`, mu.length >= 15 && pn === mu[1] && (await np.inputValue('#pname')) === pn && (await np.locator('#panel .np-from').innerText()).includes(pn), `${body} ${pn}`);
+  await shot('plan-theme', '#panel .npk');
+  await nctx.close();
+}
+
+// ---- 7.6.0 알림 줄이기(새 기본값): 월 결산은 화면에 안 뜨고 위쪽 '새 소식' 숫자, 경고는 뜸, 연 보고서는 '보기' 알림, 설정 › 알림 스위치, 알림이 주요 단추를 가리지 않음 (CAR_SMOKE_760=폴더면 캡처) ----
+if (on('notify760')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+  const nctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true, notifyDefault: true });
+  const np = await nctx.newPage(); np.on('pageerror', (e) => errors.push(String(e))); np.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const NG = (fn, a) => np.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S760 = process.env.CAR_SMOKE_760 ?? '';
+  const shot = async (n) => { if (S760) { await np.waitForTimeout(400); await np.screenshot({ path: `${S760}/${tag}-${n}.png` }); } };
+  const live = (t) => np.locator('#toasts .toast:not(.out)', { hasText: t });
+  await np.goto(URL0); await np.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([np.waitForEvent('filechooser'), np.locator('[data-act="import"]').click()]); await ch.setFiles('car/tests/fixtures/save-v25.json'); }
+  await np.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await NG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; if (c.game.state.crisis) c.game.state.crisis.rv = []; c.render(); });
+  await np.click('#tabs button[data-tab="today"]');
+  check(`7.6.0 새 기본값: 월 결산·경쟁사는 기록함만, 연 보고서 자동 열기 끔, 처음에는 새 소식 단추 없음(${tag})`, (await NG(() => [window.__car.noteSet.finance, window.__car.noteSet.rival, window.__car.noteSet.warning, window.__car.noteCfg.yearOpen].join())) === 'false,false,true,false' && (await np.locator('#newsbtn').isHidden()));
+  await NG(() => { const c = window.__car, s = c.game.state; document.getElementById('toasts').innerHTML = ''; c.tick(4 - (s.week % 4) + (Math.floor(s.week / 4) % 12 === 10 ? 4 : 0), true); s.events.pending.length = 0; c.render(); }); // 12월 결산은 피한다
+  const n1 = Number(await np.locator('#news-n').innerText());
+  const logged = await NG(() => window.__car.noteLog.filter((x) => x.cat === 'finance' && x.quiet).length);
+  check(`7.6.0 월 결산은 화면에 뜨지 않고 기록함에 쌓이며 위쪽 '새 소식 n건'이 늘어남(${tag})`, (await live('결산').count()) === 0 && logged >= 1 && n1 >= 1 && !(await np.locator('#newsbtn').isHidden()), `새 소식 ${n1}`);
+  await shot('newsbtn');
+  await NG(() => window.__car.events([{ kind: 'cashWarning', text: '점검: 현금이 3개월 안에 바닥납니다.' }]));
+  check(`7.6.0 경고(현금 부족)는 화면에 뜸(${tag})`, (await live('점검: 현금이').count()) === 1);
+  // 알림이 주요 단추 줄(아래 탭·위쪽 빠르기·다음 일까지·메뉴·새 소식)을 가리지 않음: 오늘·차·시장 탭
+  for (const t of ['today', 'car', 'market']) {
+    await np.click(`#tabs button[data-tab="${t}"]`); await np.waitForTimeout(150);
+    await NG(() => { document.getElementById('toasts').innerHTML = ''; const c = window.__car; c.toast('가림 점검 경고 하나', 'bad', '현금 경고', 20000); c.toast('가림 점검 알림 둘', 'alert', '설계 끝', 20000); }); await np.waitForTimeout(400);
+    const ov = await NG(() => { const T = [...document.querySelectorAll('#toasts .toast:not(.out)')].filter((x) => getComputedStyle(x).display !== 'none').map((x) => x.getBoundingClientRect());
+      const keys = ['#tabs', '#speeds', '#skipbtn', '#menubtn', '#newsbtn', '#decbtn'].map((q) => document.querySelector(q)).filter((x) => x && x.offsetParent).map((x) => [x.id, x.getBoundingClientRect()]);
+      const hit = []; for (const a of T) for (const [id, b] of keys) { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 1 && h > 1) hit.push(id); }
+      return { n: T.length, hit }; });
+    check(`7.6.0 알림 2개가 아래 탭·위쪽 단추 줄을 가리지 않음(${t}, ${tag})`, ov.n === 2 && !ov.hit.length, JSON.stringify(ov));
+    if (t === 'today') await shot('toasts-today');
+  }
+  await NG(() => { document.getElementById('toasts').innerHTML = ''; });
+  // 연 보고서: 12월 결산 뒤 창을 열지 않고 알림 [보기]
+  await NG(() => { const c = window.__car, s = c.game.state; c.tick(((11 - Math.floor(s.week / 4) % 12 + 12) % 12) * 4 + 4 - (s.week % 4), true); s.events.pending.length = 0; c.render(); });
+  const yrT = live('연 보고서가 나왔습니다');
+  check(`7.6.0 12월 결산 뒤 연 보고서가 자동으로 열리지 않고 '보기' 알림, 시간은 멈추지 않음(${tag})`, (await np.locator('#sheet').isHidden()) && (await yrT.count()) === 1);
+  await shot('year-toast');
+  await yrT.locator('.open').click();
+  check(`7.6.0 알림 [보기] → 연 보고서(${tag})`, (await np.locator('#sheet .yr').count()) === 1 && (await np.locator('#sheet .yr h2').innerText()).includes('연 보고서'));
+  await np.locator('#sheet [data-act="closeSheet"]').first().click();
+  // 위쪽 단추 줄은 한 줄(세로 화면에서 [정할 일]이 보이면 새 소식은 오늘 탭에서만)
+  const bar = await NG(() => { const t = (q) => { const e = document.querySelector(q); return e && e.offsetParent ? Math.round(e.getBoundingClientRect().top) : -1; }; return { dec: t('#decbtn'), news: t('#newsbtn'), menu: t('#menubtn'), speeds: t('#speeds') }; });
+  check(`7.6.0 위쪽 단추 줄이 한 줄(시장 탭, ${tag})`, bar.menu >= 0 && Math.abs(bar.menu - bar.speeds) < 12 && (vw > 899 || bar.dec < 0 || bar.news < 0), JSON.stringify(bar));
+  await np.click('#tabs button[data-tab="today"]'); await np.waitForTimeout(150);
+  // 새 소식 → 기록함(열면 읽음)
+  await np.click('#newsbtn'); await np.waitForSelector('#drawer:not([hidden]) .note-list');
+  check(`7.6.0 [새 소식] → 할 일 창의 알림 탭(기록함)에 월 결산(${tag})`, (await np.locator('#drawer [data-act="todoTab"][data-v="notes"]').getAttribute('aria-selected')) === 'true' && (await np.locator('#drawer .note-list').innerText()).includes('결산'));
+  await shot('drawer-notes');
+  await np.keyboard.press('Escape'); await np.click('#tabs button[data-tab="today"]'); await np.waitForTimeout(150);
+  check(`7.6.0 열면 읽음: 새 소식 단추가 사라짐(${tag})`, await np.locator('#newsbtn').isHidden());
+  // 설정 › 알림
+  await np.click('#menubtn'); await np.click('#menusave'); await np.click('#sheet [data-act="settings"]'); await np.click('#sheet [data-act="setTab"][data-v="note"]');
+  check(`7.6.0 설정 › 알림: 종류마다 '화면에 띄움/기록함만', 경고는 바꿀 수 없음, 연 보고서 자동 열기 스위치(${tag})`, (await np.locator('#sheet [data-act="noteCat"][data-v="finance"]').innerText()) === '기록함만' && (await np.locator('#sheet [data-act="noteCat"][data-v="research"]').innerText()) === '화면에 띄움' && (await np.locator('#sheet [data-act="noteCat"][data-v="warning"]').isDisabled()) && (await np.locator('#sheet [data-act="yearAuto"]').getAttribute('aria-pressed')) === 'false');
+  await shot('settings-note');
+  await np.click('#sheet [data-act="noteCat"][data-v="finance"]'); await np.click('#sheet [data-act="yearAuto"]');
+  check(`7.6.0 스위치 → 기기 저장소(${tag})`, (await NG(() => { const o = JSON.parse(localStorage.getItem('car-company-notify2')); return [o.cats.finance, o.yearOpen].join(); })) === 'true,true' && (await np.locator('#sheet [data-act="noteCat"][data-v="finance"]').innerText()) === '화면에 띄움');
+  await np.click('#sheet [data-act="closeSheet"]');
+  await NG(() => { const c = window.__car, s = c.game.state; document.getElementById('toasts').innerHTML = ''; c.tick(4 - (s.week % 4), true); s.events.pending.length = 0; c.render(); });
+  check(`7.6.0 재무·결산을 '화면에 띄움'으로 바꾸면 월 결산 알림이 뜸(${tag})`, (await live('결산').count()) >= 1);
+  await nctx.close();
 }
 
 // ---- 7.2.1 화면 움직임(움직임 켬): 탭 진입 클래스, 같은 화면을 다시 그릴 때는 안 붙음, 숫자 굴리기 끝 값, 빠른 탭 5번, 움직임 줄이기. 가로·세로 ----

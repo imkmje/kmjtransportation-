@@ -98,7 +98,7 @@ describe('6.0.1 균형 변화 0·결정론', () => {
     const g = Game.create({ seed: 1, difficulty: 'normal' }), bot = steadyExec({ best: true, world: true, world2: true, subs: true });
     for (let w = 0; w < 25 * 48 && g.state.status === 'playing'; w++) { bot.step(g); g.tick(); }
     const s = g.state;
-    expect({ cash: Math.round(s.cash), rep: Math.round(s.reputation * 10) / 10, sold12: s.ledger.slice(-12).reduce((a, e) => a + e.sold, 0) }).toEqual({ cash: 205810505, rep: 250.6, sold12: 159075 }); // museum600 테스트와 같은 값
+    expect({ cash: Math.round(s.cash), rep: Math.round(s.reputation * 10) / 10, sold12: s.ledger.slice(-12).reduce((a, e) => a + e.sold, 0) }).toEqual({ cash: 254171878, rep: 245.3, sold12: 160774 }); // museum600 테스트와 같은 값 // 7.6.0 권역 평판 공식으로 다시 잼
     expect(s.archive!.since).toBeUndefined(); expect(archiveFrom(s)).toBeNull();
     expect(s.archive!.gens.length).toBeGreaterThan(0); expect(s.archive!.gens.every((a) => a.sold !== null)).toBe(true);
     expect(museumItems(s).filter((x) => x.kind === 'sub').every((x) => x.sold !== null)).toBe(true); // '모델별 기록 없음'이 없다

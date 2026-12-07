@@ -70,7 +70,7 @@ export function landMonth(s: CarState, ev: GameEvent[], m: number, avail: number
     out.spend += d.upkeep;
     if (d.repYear) out.rep.push({ value: d.repYear / config.time.monthsPerYear, reason: `랜드마크 「${d.name}」` });
     const r = d.region && b.region ? s.world?.regions.find((x) => x.id === b.region) : undefined;
-    if (r && d.region) r.rep += d.region.rep / config.time.monthsPerYear;
+    if (r && d.region) { r.rep += d.region.rep / config.time.monthsPerYear; if (r.rh?.length) r.rh[r.rh.length - 1] += d.region.rep / config.time.monthsPerYear; } // 7.6.0 '지난 12개월'에도 센다
   }
   for (const d of LAND) {
     const b = st.b[d.id]; if (!b || b.left <= 0) continue;

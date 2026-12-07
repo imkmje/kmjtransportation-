@@ -31,6 +31,8 @@ import { testCut } from '../sim/dev';
 import * as I from './insight';
 import * as V from './views';
 import * as EQ from './equip';
+import * as NM from './names';
+import * as NT from './notes';
 import { rmList, rmName, rmOfGen, rmStatus } from '../sim/roadmap';
 import { bodyFit, carFit, fitTable, segWeights } from '../sim/fit';
 import { loanButtons, type LoanBtn } from '../sim/finance';
@@ -54,7 +56,7 @@ interface DeriveSet { genId: number; variant: string | null; name: string; team:
 
 const WEEK_MS = 3000; // 보통(1배): 1주 = 3초. 0.4.2 사용자 불만(너무 빠름)으로 1.5초 → 3초. 빠름 2배 1.5초, 아주 빠름 4배 0.75초
 const PAUSE_KEY = 'car-company-autopause'; // 자동 멈춤 설정(기기 저장소, 디버그 표시와 같은 방식)
-const PAUSE_ITEMS = [['cands', '채용 후보가 왔을 때'], ['ready', '개발한 차가 출시 대기가 됐을 때'], ['choice', '결정할 사건이 생겼을 때(선택 창을 띄움)'], ['yearReport', '12월 결산 뒤 연 보고서·10년 회고(창을 띄움)']] as const;
+const PAUSE_ITEMS = [['cands', '채용 후보가 왔을 때'], ['ready', '개발한 차가 출시 대기가 됐을 때'], ['choice', '결정할 사건이 생겼을 때(선택 창을 띄움)']] as const; // 7.6.0 연 보고서 자동 열기는 설정 › 알림으로(기본 끔)
 // 0.8.0 자동 저장 설정(기기 저장소): 간격, 큰 결정 뒤 저장
 const SAVE_SET_KEY = 'car-company-autosave';
 const SAVE_EVERY = [['week', '매주'], ['month', '매달'], ['quarter', '석 달마다'], ['off', '끔']] as const;
@@ -70,10 +72,9 @@ type StaffFilter = typeof STAFF_FILTERS[number][0];
 type PauseKey = typeof PAUSE_ITEMS[number][0];
 // 1.3.0 알림 유형(기기 저장소, 1.0.0과 같은 키): sim의 10종(경고는 끌 수 없음) + 화면 쪽 안내. [키, 설정 화면 이름, 'fixed'면 끌 수 없음, 알림·기록함에 쓰는 짧은 이름]
 // 끈 유형은 화면에 뜨는 알림과 그 효과음만 빠지고 알림 기록에는 남는다. 시간 멈춤(자동 멈춤)은 시간 설정에서 따로 정한다
-const NOTE_KEY = 'car-company-notify';
-type NoteCat = NotifyTopic | 'pause' | 'act' | 'pauseStop' | 'choice';
+type NoteCat = NotifyTopic | 'pause' | 'act' | 'pauseStop' | 'choice' | 'year';
 const NOTE_CATS: [NoteCat, string, '' | 'fixed', string][] = [...Q.NOTIFY_TOPICS.map((t): [NoteCat, string, '' | 'fixed', string] => [t.id, t.name, t.locked ? 'fixed' : '', t.name.replace(/\(.*\)$/, '')]),
-  ['pause', '자동 멈춤을 꺼 둔 항목의 안내(채용 후보·출시 대기)', '', '자동 멈춤'], ['act', '조작 직후 [되돌리기] 안내', '', '조작'],
+  ['pause', '자동 멈춤을 꺼 둔 항목의 안내(채용 후보·출시 대기)', '', '자동 멈춤'], ['act', '조작 직후 [되돌리기] 안내', '', '조작'], ['year', '연 보고서·10년 회고가 나왔다는 안내', '', '연 보고서'],
   ['pauseStop', '자동 멈춤(시간을 멈춘 때)', 'fixed', '자동 멈춤'], ['choice', '결정 대기', 'fixed', '결정 대기']];
 const TOPIC_N = Q.NOTIFY_TOPICS.length;
 /** 같은 종류가 연달아 오면 한 알림으로 묶는 종류 */
@@ -236,14 +237,14 @@ export function startApp(): void {
   /** 키로 띄운 알림을 닫는다(그 알림이 가리키던 일을 이미 한 경우) */
   const dropToast = (key: string) => { const t = keyed.get(key); if (t?.isConnected) closers.get(t)?.(); };
   // ----- 1.0.0 알림 종류: 켜고 끄기(경고·결정 대기·시간을 멈춘 자동 멈춤은 늘 띄움), 기록함(최근 100건), 같은 종류 묶기 -----
-  const noteSet = ((): Record<string, boolean> => { // 기본 모두 켬. 깨진 값은 켬
-    let o: Record<string, unknown> = {}; try { o = JSON.parse(localStorage.getItem(NOTE_KEY) ?? '{}') ?? {}; } catch { /* 저장 불가 */ }
-    return Object.fromEntries(NOTE_CATS.map(([k]) => [k, o[k] !== false]));
-  })();
+  const noteCfg = ((): { cats: Record<string, boolean>; yearOpen: boolean } => { // 7.6.0 종류별 화면에 띄움/기록함만(기본값은 data/notify.json screen)·연 보고서 자동 열기
+    const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+    return NT.readNoteSet(get(NT.NOTE_KEY), get(NT.NOTE_KEY_OLD), NOTE_CATS.map(([k]) => k));
+  })(), noteSet = noteCfg.cats;
   const noteFixed = (c: NoteCat) => NOTE_CATS.find(([k]) => k === c)![2] === 'fixed';
   const noteOn = (c: NoteCat) => noteFixed(c) || noteSet[c] !== false;
   const catName = (c: NoteCat) => NOTE_CATS.find(([k]) => k === c)![3];
-  interface NoteLog { id: number; week: number; cat: NoteCat; head: string; text: string; open?: { label: string; fn: () => void } }
+  interface NoteLog { id: number; week: number; cat: NoteCat; head: string; text: string; open?: { label: string; fn: () => void }; quiet?: boolean } // quiet(7.6.0): 화면에 띄우지 않고 기록함에만 둔 알림('새 소식'으로 센다)
   let noteLog: NoteLog[] = [], noteId = 0, noteSeen = 0; // noteSeen: 기록함을 마지막으로 연 때의 id
   const toastTimers = new WeakMap<HTMLElement, number>();
   // ----- 3.6.0 알림 묶기: 같은 주(빠른 배속이면 한 화면 갱신에 지나간 여러 주)에 같은 유형 알림이 2개 이상이면 "경쟁사 신차·동향 3건" 하나로.
@@ -279,8 +280,10 @@ export function startApp(): void {
    *  cat(1.0.0): 알림 종류. 주면 기록함에 남고, 꺼 둔 종류는 띄우지 않으며, 같은 종류가 떠 있는 동안 또 오면 "평판 변화 3건"으로 묶는다 */
   function toast(text: string, kind: '' | 'alert' | 'bad' = '', head = '', ms = kind ? 9000 : 4000, key = '', open?: { label: string; fn: () => void }, cat?: NoteCat): void {
     if (!cat && kind !== 'bad' && actHist >= 0) cat = ACT_TOPIC[curAct]; // 1.3.0 교육 보내기·채용 같은 조작 직후 알림도 유형을 따른다
-    if (cat && game && cat !== 'act' && !relay) { noteLog.unshift({ id: ++noteId, week: game.state.week, cat, head: head || catName(cat), text, open }); if (noteLog.length > 100) noteLog.length = 100; }
-    if (cat && !noteOn(cat)) { if (actHist >= 0) undoShown = true; return; } // 끈 유형: 조작 직후라도 따로 [되돌리기] 한 줄을 띄우지 않는다(메뉴의 되돌리기는 그대로)
+    const shown = !cat || NT.noteShown(noteFixed(cat), actHist >= 0 && !ticking, noteOn(cat)); // 7.6.0 기록함만인 종류도 내가 방금 한 조작의 결과는 띄운다
+    if (cat && game && cat !== 'act' && !relay) { noteLog.unshift({ id: ++noteId, week: game.state.week, cat, head: head || catName(cat), text, open, ...(shown ? {} : { quiet: true }) }); if (noteLog.length > 100) noteLog.length = 100; }
+    if (!shown) return; // 기록함만: 위쪽 '새 소식' 숫자만 바뀐다(다음 화면 갱신)
+    ms = NT.noteMs(cat, ms, config.notify.dailyMs);
     if (batchQ && cat && !relay && !key && kind !== 'bad' && !noteFixed(cat) && cat !== 'act' && cat !== 'pause') { batchQ.push({ text, kind, head, ms, open, cat }); return; } // 3.6.0 알림 묶기: 시간 진행 중의 알림은 모았다가 한 번에
     const box = $('#toasts');
     setVar(box, '--tt', `${Math.round($('#top').getBoundingClientRect().bottom + 8)}px`); // 폰: 상단바 바로 아래
@@ -554,7 +557,9 @@ export function startApp(): void {
   let weekFresh = false; // 한 주에 여러 프로젝트의 주간 기록이 오면 모두 모은다
   let weekReports = 0; // 이번 주(월 결산)에 새로 온 임원 보고 수
   function tickOnce(): GameEvent[] { return batched(tickRaw); }
-  function tickRaw(): GameEvent[] {
+  let ticking = false; // 7.6.0 시간 진행 중(조작 안의 1년 건너뛰기 포함)의 알림은 조작 결과가 아니다
+  function tickRaw(): GameEvent[] { ticking = true; try { return tickBody(); } finally { ticking = false; } }
+  function tickBody(): GameEvent[] {
     if (!game) return [];
     const eds = new Set(allGens(game.state).flatMap((g) => g.editions.map((x) => x.id))); // 1.3.0 위임한 차의 자동 출시를 알아보려고
     const ev = game.tick();
@@ -696,13 +701,15 @@ export function startApp(): void {
   function yearReportDue(y: number): void {
     if (skipping) return; // 개발자 메뉴 1년 건너뛰기 중에는 띄우지 않는다
     const dec = (y + 1) % 10 === 0 ? y - 9 : null; // 0.10.0 10년 회고: 1979·1989·… 12월 결산 뒤(신문을 먼저, 연 보고서는 알림으로)
-    if (pauseOn.yearReport && !quietChoice && sheet.hidden && $('#ask').hidden && title.hidden) {
+    if (noteCfg.yearOpen && !quietChoice && sheet.hidden && $('#ask').hidden && title.hidden) { // 7.6.0 설정 › 알림에서 켠 때만 창을 연다(기본은 알림만, 시간도 멈추지 않는다)
       if (skip) endSkip('');
-      if (dec !== null) { showDecade(dec); toast(`${y}년 연 보고서도 나왔습니다.`, 'alert', '연 보고서', 9000, 'year', { label: '보기', fn: () => showYearReport(y) }, 'finance'); } else showYearReport(y);
+      if (dec !== null) { showDecade(dec); toast(`${y}년 연 보고서도 나왔습니다.`, 'alert', '연 보고서', 9000, 'year', { label: '보기', fn: () => showYearReport(y) }, 'year'); } else showYearReport(y);
       return;
     }
-    if (dec !== null) toast(`${dec}년대 10년 회고 신문이 나왔습니다. 기록 탭에서도 볼 수 있습니다.`, 'alert', '10년 회고', 9000, 'decade', { label: '보기', fn: () => showDecade(dec) }, 'finance');
-    toast(`${y}년 연 보고서가 나왔습니다. 기록 탭에서도 볼 수 있습니다.`, 'alert', '연 보고서', 9000, 'year', { label: '보기', fn: () => showYearReport(y) }, 'finance');
+    queueMicrotask(() => { // 7.6.0 같은 주의 다른 알림(한 번에 2개)에 밀려 바로 사라지지 않게 그 주 알림 뒤에 띄운다
+      if (dec !== null) toast(`${dec}년대 10년 회고 신문이 나왔습니다. 기록 탭에서도 볼 수 있습니다.`, 'alert', '10년 회고', 9000, 'decade', { label: '보기', fn: () => showDecade(dec) }, 'year');
+      toast(`${y}년 연 보고서가 나왔습니다. 기록 탭에서도 볼 수 있습니다.`, 'alert', '연 보고서', 9000, 'year', { label: '보기', fn: () => showYearReport(y) }, 'year');
+    });
   }
   const pctDiff = (a: number, b: number | null | undefined) => (b === null || b === undefined || !b ? '' : ` <small class="${a >= b ? 'pos' : 'neg'}">전년 대비 ${a >= b ? '+' : '−'}${Math.abs(Math.round(((a - b) / Math.abs(b)) * 100))}%</small>`);
   const amtDiff = (a: number, b: number | null | undefined) => (b === null || b === undefined ? '' : ` <small class="${a >= b ? 'pos' : 'neg'}">전년 대비 ${money(a - b, true)}</small>`);
@@ -951,11 +958,11 @@ export function startApp(): void {
     if (!noteLog.length) return `<p class="todo-empty">아직 지난 알림이 없습니다. 월 결산·평판 변화·사건 같은 알림이 여기 쌓입니다.</p><div class="row end">${setBtn}</div>`;
     const cats = NOTE_CATS.map(([k]) => k).filter((k) => noteLog.some((x) => x.cat === k));
     if (noteTopic && !cats.includes(noteTopic)) noteTopic = '';
-    const chips = `<div class="note-bar"><div class="s-chips note-cats" role="group" aria-label="알림 유형으로 거르기">${[['', '전체'] as [NoteCat | '', string], ...cats.map((k): [NoteCat | '', string] => [k, catName(k)])].map(([k, n]) => `<button class="s-chip" data-act="noteTopic" data-v="${k}" aria-pressed="${noteTopic === k}">${esc(n)}${k && !noteOn(k) ? '<small>끔</small>' : `<small>${noteLog.filter((x) => !k || x.cat === k).length}</small>`}</button>`).join('')}</div>${setBtn}</div>`;
+    const chips = `<div class="note-bar"><div class="s-chips note-cats" role="group" aria-label="알림 유형으로 거르기">${[['', '전체'] as [NoteCat | '', string], ...cats.map((k): [NoteCat | '', string] => [k, catName(k)])].map(([k, n]) => `<button class="s-chip" data-act="noteTopic" data-v="${k}" aria-pressed="${noteTopic === k}">${esc(n)}${k && !noteOn(k) ? `<small>기록함 ${noteLog.filter((x) => x.cat === k).length}</small>` : `<small>${noteLog.filter((x) => !k || x.cat === k).length}</small>`}</button>`).join('')}</div>${setBtn}</div>`;
     const row = (x: NoteLog) => { const go = !!x.open, tag = `<span class="chip n-${x.cat}">${esc(catName(x.cat))}</span>`, body = `<span class="nt-t"><b>${esc(x.head)}</b><small>${esc(x.text)}</small></span>`;
       return go ? `<button class="note-it${x.id > noteSeen ? ' new' : ''}" data-act="noteGo" data-v="${x.id}"><small class="nd">${esc(Q.dateLabel(x.week))}</small>${tag}${body}<span class="ng">${esc(x.open!.label)} →</span></button>`
         : `<div class="note-it${x.id > noteSeen ? ' new' : ''}"><small class="nd">${esc(Q.dateLabel(x.week))}</small>${tag}${body}<span class="ng"></span></div>`; };
-    return `${chips}<div class="note-list">${noteLog.filter((x) => !noteTopic || x.cat === noteTopic).map(row).join('')}</div><p class="note">최근 ${noteLog.length}건(최대 100건)입니다. 끈 유형의 알림도 여기에는 남습니다. 알림 유형은 [알림 설정](메뉴 → 설정 → 알림)에서 켜고 끕니다. 게임을 불러오면 비워집니다.</p>`;
+    return `${chips}<div class="note-list">${noteLog.filter((x) => !noteTopic || x.cat === noteTopic).map(row).join('')}</div><p class="note">최근 ${noteLog.length}건(최대 100건)입니다. '기록함만'인 종류의 알림은 여기에만 쌓입니다. 종류마다 화면에 띄울지는 [알림 설정](메뉴 → 설정 → 알림)에서 정합니다. 게임을 불러오면 비워집니다.</p>`;
   }
   function showTodo(t: 'todo' | 'reports' | 'notes' = todoTab): void {
     if (!game) return;
@@ -1098,6 +1105,7 @@ export function startApp(): void {
         else tb.classList.remove('ind', 'ind-go'); } }
     if (tab === 'today' || !Q.pendingChoices(s).length) $('#alertbar').hidden = true;
     { const cb = document.querySelector<HTMLElement>('#tabs button[data-tab="car"]')!, on = !!(draft || lift); cb.classList.toggle('has-draft', on); if (on) cb.title = '기획 중인 차가 있습니다'; else cb.removeAttribute('title'); }
+    { const nb = $('#newsbtn'), nn = noteLog.filter((x) => x.quiet && x.id > noteSeen).length; nb.hidden = !nn || !drawer.hidden; put($('#news-n'), String(nn)); nb.setAttribute('aria-label', `기록함에 쌓인 새 소식 ${nn}건 보기`); } // 7.6.0 기록함만인 알림 수
     { const db = $('#decbtn'), L = todayList(); db.hidden = tab === 'today' || !L.length || !!sx; put($('#dec-n'), String(L.length)); db.classList.toggle('urgent', L.some((x) => x.urgent)); db.setAttribute('aria-label', `정할 일 ${L.length}건 보기(오늘 탭)`); } // 5.0.0 오늘 탭이 아닐 때 정할 일
     { // 0.9.0 큰 메뉴 점 하나: 연구(빈 연구 칸·규제 필수 미연구), 재무(현금 마이너스). 할 일 목록과 같은 판단
       const T = todos(), dot = (t: string, on: boolean, why: string) => { const el = document.querySelector<HTMLElement>(`#tabs button[data-tab="${t}"]`)!; el.classList.toggle('has-dot', on); if (on) el.title = why; else el.removeAttribute('title'); };
@@ -1885,6 +1893,28 @@ export function startApp(): void {
     if (!L.length) return '';
     return `<div class="rm-pick"><p class="lbl">로드맵에서 고르기</p><div class="rm-chips">${L.map((x) => `<button class="btn" data-act="${act}" data-id="${x.id}" aria-pressed="${cur === x.name}">${esc(x.name)}<small>${x.year ? `${x.year}년` : '연도 미정'}${x.body ? ` · ${esc(bodyById(x.body).name)}` : ''}</small></button>`).join('')}</div></div>`;
   }
+  // ----- 7.6.0 차 이름 묶음: 주제를 고르면 이름 단추, 누르면 이름 칸에(펼치는 구역, 창 아님). 판매·평론과 무관 -----
+  let npOpen = false, npTheme = '', npLetter = NM.LETTERS.set[0];
+  const fitText = (fit: string[]) => (fit.length ? fit.map((b) => bodyById(b).name).join('·') : '어느 차에나');
+  function namePick(target: 'rm' | 'plan' | 'deriv', cur: string, body: string, self = ''): string {
+    if (!npOpen) return `<button class="btn np-open" data-act="npOpen" aria-expanded="false">이름 묶음에서 고르기</button>`;
+    const s = game!.state, themes: [string, string][] = [...NM.NAME_THEMES.map((t): [string, string] => [t.id, t.name]), [NM.LETTER_THEME, '문자+숫자']];
+    const chips = `<div class="s-chips np-themes" role="group" aria-label="이름 주제">${themes.map(([k, n]) => `<button class="s-chip" data-act="npTheme" data-v="${k}" aria-pressed="${npTheme === k}">${esc(n)}</button>`).join('')}</div>`;
+    const nb = (n: string, sub: string, good: boolean) => `<button class="btn np-nm${good ? ' good' : ''}" data-act="npName" data-t="${target}" data-v="${esc(n)}" aria-pressed="${cur === n}"><b>${esc(n)}</b><small>${esc(sub)}</small></button>`;
+    let list = '';
+    if (npTheme === NM.LETTER_THEME) {
+      const ns = NM.letterNames(s, npLetter, body, self);
+      list = `<div class="s-chips np-letters" role="group" aria-label="글자">${NM.LETTERS.set.map((L) => `<button class="s-chip" data-act="npLetter" data-v="${L}" aria-pressed="${npLetter === L}">${L}</button>`).join('')}</div>
+        <div class="np-names">${ns.map((n) => nb(n, body ? bodyById(body).name : fitText(NM.nameOrigin(n)!.fit), !!body)).join('') || '<p class="hint">쓸 수 있는 이름이 없습니다.</p>'}</div>
+        <p class="note">${body ? `${esc(bodyById(body).name)}에 맞는 숫자부터 보입니다.` : '차급을 정하면 그 차급 숫자부터 보입니다.'} 숫자가 클수록 큰 차(경차 1 … 대형 9). 실제 차 이름과 같은 조합은 뺐습니다.</p>`;
+    } else if (npTheme) {
+      const ns = NM.themeNames(s, npTheme, body, self);
+      list = `<div class="np-names">${ns.map((x) => nb(x.n, fitText(x.fit), x.good)).join('') || '<p class="hint">쓸 수 있는 이름이 없습니다.</p>'}</div>${body ? `<p class="note">${esc(bodyById(body).name)}에 어울리는 이름이 먼저 보입니다(노란 테두리).</p>` : ''}`;
+    }
+    const o = cur ? NM.nameOrigin(cur) : null;
+    const from = o ? `<p class="np-from"><b>${esc(cur)}</b> · ${esc(o.from)} · 어울리는 차: ${esc(fitText(o.fit))}</p>` : '';
+    return `<div class="npk"><div class="np-h"><p class="lbl">이름 묶음</p><button class="btn" data-act="npOpen" aria-expanded="true">접기</button></div>${chips}${list}${from}<p class="note">누르면 이름 칸에 들어갑니다(고쳐 쓸 수 있습니다). 이미 쓰는 이름(내 차·개발 중·계획·자회사·경쟁사)은 보이지 않습니다. 이름은 판매·평론에 영향을 주지 않습니다.</p></div>`;
+  }
   /** 풀체인지 기획 화면: 이어질 다음 세대 계획 한 줄 */
   const rmNextLine = (npId: number): string => { const s = game!.state, it = rmList(s).find((x) => x.kind === 'next' && x.np === npId && x.sub === undefined && rmStatus(s, x) === 'plan'); return it ? `<p class="hint rm-link">로드맵의 다음 세대 계획(${it.year ? `${it.year}년` : '연도 미정'}${it.memo ? ` · ${esc(it.memo)}` : ''})과 연결됩니다.</p>` : ''; };
   const rmGenLine = (g: Generation): string => { const it = rmOfGen(game!.state, g.id); return it ? ` · 로드맵에서 계획(${it.made}년)` : ''; };
@@ -1952,7 +1982,7 @@ export function startApp(): void {
     const brand = f.kind === 'new' && subs.length ? `<p class="lbl">브랜드</p><div class="seg rm-brand" role="group" aria-label="브랜드"><button data-act="rmSub" data-v="" aria-pressed="${!f.sub}" ${locked ? 'disabled' : ''}>본사</button>${subs.map((x) => `<button data-act="rmSub" data-v="${x.id}" aria-pressed="${f.sub === String(x.id)}" ${locked ? 'disabled' : ''}>${esc(x.name)}</button>`).join('')}</div>` : '';
     const np = f.kind === 'next' ? `<label class="lbl" for="rm-np">차종</label><select id="rm-np" data-rm="np" ${locked ? 'disabled' : ''}>${opt('', '고르세요', f.np)}${nps.map((n) => opt(String(n.id), `${n.name} (${n.generations.at(-1)!.number}세대${n.generations.at(-1)!.status === 'discontinued' ? ', 단종' : ''})`, f.np)).join('')}</select><p class="note">세대교체 때 이름은 차종 이름을 그대로 잇습니다(이름은 출시 뒤 차 화면에서 바꿉니다).</p>`
       : f.kind === 'deriv' ? `<label class="lbl" for="rm-np">바탕 차종(선택)</label><select id="rm-np" data-rm="np">${opt('', '정하지 않음', f.np)}${nps.filter((n) => n.baseOf === undefined).map((n) => opt(String(n.id), n.name, f.np)).join('')}</select>` : '';
-    const name = f.kind === 'next' ? '' : `<label class="lbl" for="rm-name">이름</label><input class="namein" id="rm-name" type="text" maxlength="${config.nameMax}" value="${esc(f.name)}" autocomplete="off" ${locked ? 'disabled' : ''}>`;
+    const name = f.kind === 'next' ? '' : `<label class="lbl" for="rm-name">이름</label><input class="namein" id="rm-name" type="text" maxlength="${config.nameMax}" value="${esc(f.name)}" autocomplete="off" ${locked ? 'disabled' : ''}>${locked ? '' : namePick('rm', f.name.trim(), f.body, it?.name ?? '')}`;
     const body = `<label class="lbl" for="rm-body">차급(선택)</label><select id="rm-body" data-rm="body">${opt('', '정하지 않음', f.body)}${BODIES.map((b) => opt(b.id, `${b.name}${bodyOpen(b.id) ? '' : ' (아직 열리지 않음)'}`, f.body)).join('')}</select>`;
     const years = Array.from({ length: R.yearsAhead + 1 }, (_, i) => y + i), cy = f.year && !years.includes(Number(f.year)) ? [Number(f.year)] : [];
     const year = `<label class="lbl" for="rm-year">목표 출시 연도(선택)</label><select id="rm-year" data-rm="year">${opt('', '정하지 않음', f.year)}${[...cy, ...years].map((v) => opt(String(v), `${v}년`, f.year)).join('')}</select>`;
@@ -2548,7 +2578,7 @@ export function startApp(): void {
       <p class="lbl" style="margin-top:14px">설계 기간</p><div class="opts">${config.dev.designWeeks.map((w, i) => `<button class="opt" data-act="pick" data-k="designWeeks" data-v="${w}" aria-pressed="${d.designWeeks === w}"><b>${w}주</b><small>${['빠르지만 점수가 적음', '보통', '오래 걸리지만 점수가 많음'][i] ?? ''}</small></button>`).join('')}</div>${bodyWarn}${sub ? `<div class="okbox" style="margin-top:14px">개발은 ${esc(sub.name)}의 가상 개발팀(${steam.length}명, 능력 ${steam[0]?.ability ?? 0})이 합니다. 자회사에는 자체 직원이 없어 본사 개발 직원 평균 능력으로 계산하고, 사장이 있으면 능력이 조금 오릅니다. 본사 직원은 빠지지 않습니다.</div>` : teamPicker(d.team, 'teamPick', d)}`;
     const ti = tabs.findIndex(([k]) => k === planTab), last = ti === tabs.length - 1 && !sumMode, left = dirLeft(d), dirNo = tabs.findIndex(([k]) => k === 'dir') + 1;
     const nameBox = full ? `<p class="lbl">차 이름(이어받음)</p><p class="namefix">${esc(name)} <small>${(prev?.number ?? 0) + 1}세대</small></p>${rmNextLine(d.nameplateId)}`
-      : `<p class="lbl">차 이름</p><div class="name-row"><input class="namein" id="pname" type="text" maxlength="${config.nameMax}" value="${esc(d.name)}" placeholder="${esc(defaultName())}" aria-label="차 이름">${pastBtn('pname')}</div>${rmPicker(d.subId, 'rmPick', d.name.trim())}`;
+      : `<p class="lbl">차 이름</p><div class="name-row"><input class="namein" id="pname" type="text" maxlength="${config.nameMax}" value="${esc(d.name)}" placeholder="${esc(defaultName())}" aria-label="차 이름">${pastBtn('pname')}</div>${rmPicker(d.subId, 'rmPick', d.name.trim())}${namePick('plan', d.name.trim(), d.body)}`;
     const card1 = `<div class="card">${nameBox}
       ${onSum ? '' : `<div class="seg steps" role="tablist" style="margin-top:12px">${sumMode ? '<button role="tab" data-act="ptab" data-v="sum" aria-selected="false">≡<small>요약</small></button>' : ''}${tabs.map(([k, l], i) => `<button role="tab" data-act="ptab" data-v="${k}" aria-selected="${planTab === k}">${i + 1}<small>${l}</small></button>`).join('')}</div>`}
       ${noteBox()}${regBox(d)}${onSum ? '' : `<h3>${tabs[ti][1]}</h3>`}${body}
@@ -2738,7 +2768,7 @@ export function startApp(): void {
       <p class="note">바탕 차(「${esc(np.name)}」 ${g.number}세대)의 차대·장비를 그대로 쓰고 일부만 바꿔 짧게 개발합니다. 별도 차종으로 팔리며 바탕 차와 생산 라인을 함께 씁니다.</p></div>`;
     if (!o) return { ov: ovh, panel: card1 + `<div class="card"><div class="row"><button class="btn" data-act="dvCancel">그만두기</button></div></div>`, look };
     const spec = deriveSpec(D), into = o.into !== null ? s.nameplates.find((n) => n.id === o.into) : undefined;
-    const nameBox = into ? `<p class="hint">「${esc(into.name)}」의 다음 세대로 개발합니다(이름은 그대로).</p>` : `<label class="lbl" for="dname">이름</label><div class="name-row"><input class="namein" id="dname" type="text" maxlength="16" value="${esc(D.name)}" placeholder="${esc(o.defaultName)}" autocomplete="off">${pastBtn('dname')}</div>${rmPicker(undefined, 'rmDPick', D.name.trim(), 'deriv')}<p class="note">비우면 「${esc(o.defaultName)}」${josa(o.defaultName, '으로/로')} 합니다.</p>`;
+    const nameBox = into ? `<p class="hint">「${esc(into.name)}」의 다음 세대로 개발합니다(이름은 그대로).</p>` : `<label class="lbl" for="dname">이름</label><div class="name-row"><input class="namein" id="dname" type="text" maxlength="16" value="${esc(D.name)}" placeholder="${esc(o.defaultName)}" autocomplete="off">${pastBtn('dname')}</div>${rmPicker(undefined, 'rmDPick', D.name.trim(), 'deriv')}${namePick('deriv', D.name.trim(), o.id === 'coupe' ? 'coupe' : g.body)}<p class="note">비우면 「${esc(o.defaultName)}」${josa(o.defaultName, '으로/로')} 합니다.</p>`;
     const bat = o.powertrain === 'ev' ? batteryBox({ body: g.body, powertrain: 'ev', tier: currentEdition(g).tier, battery: D.battery }, 'dvBattery') : '';
     const busy = busyReason();
     const card2 = `<div class="card dv-go"><p class="lbl">2. ${into ? '다음 세대' : '이름'}</p>${nameBox}${bat}
@@ -3054,7 +3084,7 @@ export function startApp(): void {
       <div class="kpis">${kpi('진출 조건', esc(v.rule))}${kpi('진출비', money(v.entry))}${kpi('시작 권역 평판', String(Math.round(v.rep)))}</div>
       ${v.error ? `<div class="badbox">${esc(v.error)}</div>` : ''}<button class="go" data-act="wOpen" data-v="${v.id}" ${v.error ? 'disabled' : ''}>${esc(v.name)} 진출 · ${money(v.entry)}</button></div>`;
     const cars = WD.regionCars(s, v.id), nx = v.officeNext;
-    const kp = `<div class="kpis">${kpi('지난달 판매', `${num(v.sold)}<span>대</span>`)}${kpi(`판매 상한${ib('term:판매 상한')}`, `${num(v.cap)}<span>대</span>`)}${kpi('점유', `${(v.share * 100).toFixed(1)}<span>%</span>`)}${kpi('지난달 이익', money(v.profit, true), v.profit >= 0 ? 'pos' : 'neg')}${kpi(`권역 인지도${ib('term:권역 인지도')}`, `${Math.round(v.aw * 100)}<span>%</span>`)}${kpi(`권역 평판${ib('term:권역 평판')}`, String(Math.round(v.rep)))}</div>`;
+    const kp = `<div class="kpis">${kpi('지난달 판매', `${num(v.sold)}<span>대</span>`)}${kpi(`판매 상한${ib('term:판매 상한')}`, `${num(v.cap)}<span>대</span>`)}${kpi('점유', `${(v.share * 100).toFixed(1)}<span>%</span>`)}${kpi('지난달 이익', money(v.profit, true), v.profit >= 0 ? 'pos' : 'neg')}${kpi(`권역 인지도${ib('term:권역 인지도')}`, `${Math.round(v.aw * 100)}<span>%</span>`)}${kpi(`권역 평판${ib('term:권역 평판')}`, String(Math.round(v.rep)))}</div><p class="hint w-rep">권역 평판 지난 12개월 +${v.rep12.toFixed(1)} · 지금 조건의 한 해 최대 +${v.repMax.toFixed(1)}${ib('term:권역 평판 성장')}</p>`; // 7.6.0
     const steps = `<ol class="lv5 w-steps">${config.world.capShare.map((c, i) => `<li class="${i < v.office ? 'done' : i === v.office ? 'on' : ''}"><b>${i}</b><small>${i ? '' : '수출 '}${Math.round(c * 100)}%</small></li>`).join('')}</ol>`; // 7.5.0 등급 줄(0 = 수출만, 판매 상한 = 시장의 몫)
     const need = nx && (nx.hq || nx.rep) ? ` 조건: 본사 ${nx.hq}등급(지금 ${s.hqLevel}), ${esc(v.name)} 평판 ${nx.rep}(지금 ${Math.floor(v.rep)}).` : '';
     const use = nx ? `<p class="hint w-use">이번 달 이 권역 주문 약 ${num(WD.regionOrders(s, v.id))}대 · 지금 상한 ${num(v.cap)}대 · 승급 뒤 상한 ${num(v.market * nx.capShare)}대</p>` : ''; // 7.5.0 실제 값 안내(기록된 지난달 주문은 상한으로 깎인 값이라 지금 차·가격으로 다시 어림)
@@ -4251,6 +4281,7 @@ export function startApp(): void {
   type SetTab = typeof SET_TABS[number][0];
   let setTab: SetTab = 'time';
   const onOff = (act: string, v: string, label: string, on: boolean, sub = '', dis = false) => `<div class="toggle"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><button class="btn" data-act="${act}" data-v="${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${on ? '켜짐' : '꺼짐'}</button></div>`;
+  const scrOff = (k: NoteCat, n: string, f: string) => `<div class="toggle"><span>${n}${f ? '<small>끌 수 없습니다</small>' : ''}</span><button class="btn" data-act="noteCat" data-v="${k}" aria-pressed="${noteOn(k)}" ${f ? 'disabled' : ''}>${noteOn(k) ? '화면에 띄움' : '기록함만'}</button></div>`; // 7.6.0
   const revealOn = () => { try { return localStorage.getItem(REVEAL_KEY) !== '0'; } catch { return true; } };
   function showSettings(t: SetTab = setTab): void {
     if (!game) return;
@@ -4258,9 +4289,9 @@ export function startApp(): void {
     const auto = lastAuto !== null ? Q.monthLabel(monthOf(lastAuto)) : '아직 없음';
     const body = t === 'time' ? `<p class="lbl">자동 멈춤</p><div class="set-list">${PAUSE_ITEMS.map(([k, n]) => onOff('autoPause', k, n, pauseOn[k])).join('')}</div>
         <p class="note">켜 둔 항목이 생기면 시간을 멈추고 알림을 띄웁니다. 끄면 알림만 띄우고 시간은 계속 흐릅니다. [다음 일까지]도 켜 둔 항목에서 멈춥니다.</p>`
-      : t === 'note' ? `<p class="lbl">알림 유형</p><div class="set-list note-topics">${NOTE_CATS.slice(0, TOPIC_N).map(([k, n, f]) => onOff('noteCat', k, n, noteOn(k), f ? '끌 수 없습니다' : '', !!f)).join('')}</div>
-        <p class="lbl">그 밖의 안내</p><div class="set-list">${NOTE_CATS.slice(TOPIC_N).filter(([k]) => k !== 'pauseStop').map(([k, n, f]) => onOff('noteCat', k, n, noteOn(k), f ? '끌 수 없습니다' : '', !!f)).join('')}</div>
-        <p class="note">끈 유형은 화면에 뜨는 알림과 그 효과음만 나오지 않고, 상단 '할 일' 창의 알림 탭(지난 알림 기록)과 기록 탭에는 그대로 남습니다. 같은 주(빠른 배속이면 한꺼번에 지나간 여러 주)에 같은 유형 알림이 2개 이상 오면 "경쟁사 신차·동향 3건"처럼 한 알림으로 묶고, [펼쳐 보기]를 누르면 그 유형의 지난 알림 기록이 열립니다. 경고·결정 대기·시간을 멈춘 알림은 묶지 않습니다. 시간 멈춤은 시간 설정의 자동 멈춤으로 따로 정하며, 시간을 멈춘 때의 알림은 늘 띄웁니다.</p>
+      : t === 'note' ? `<p class="lbl">알림 종류<small class="hint"> · 화면에 띄움 / 기록함만</small></p><div class="set-list note-topics">${NOTE_CATS.slice(0, TOPIC_N).map(([k, n, f]) => scrOff(k, n, f)).join('')}</div>
+        <p class="lbl">그 밖의 안내</p><div class="set-list">${NOTE_CATS.slice(TOPIC_N).filter(([k]) => k !== 'pauseStop').map(([k, n, f]) => scrOff(k, n, f)).join('')}${onOff('yearAuto', '', '연 보고서·10년 회고를 자동으로 열기', noteCfg.yearOpen, '12월 결산 뒤 창을 열고 [다음 일까지]를 멈춥니다. 끄면 "나왔습니다 · 보기" 알림만 띄웁니다')}</div>
+        <p class="note">'기록함만'인 종류는 화면에 띄우지 않고 위쪽 [새 소식 n건]과 할 일 창의 알림 탭(지난 알림 기록)에 쌓입니다. 열면 읽음이 됩니다. 경고·결정 대기·시간을 멈춘 알림, 내가 방금 한 조작의 결과(되돌리기·할 수 없다는 안내 포함)는 늘 띄웁니다. 기본으로 기록함만인 일상 알림을 화면에 띄우면 짧게(${config.notify.dailyMs / 1000}초) 떠 있습니다. 같은 주에 같은 종류 알림이 2개 이상 오면 "경쟁사 신차·동향 3건"처럼 한 알림으로 묶고, [펼쳐 보기]를 누르면 그 종류의 지난 알림 기록이 열립니다. 시간 멈춤은 시간 설정의 자동 멈춤으로 따로 정합니다.</p>
         <p class="lbl">할 일에서 다시 알리지 않는 종류</p>${todoMute.size ? `<div class="set-list todo-muted">${[...todoMute].map((k) => `<div class="toggle"><span>${esc(TODO_KIND_NAME[k as Q.TodoKind] ?? k)}</span><button class="btn" data-act="todoUnmute" data-v="${esc(k)}">다시 알리기</button></div>`).join('')}</div>` : '<p class="hint">없습니다. 할 일 서랍의 [다시 알리지 않기]로 종류별로 끌 수 있습니다.</p>'}`
       : t === 'decide' ? decideSet()
       : t === 'cheat' ? `<p class="lbl">치트</p><div class="set-list">${onOff('cheatFit', '', '잘 맞는 차종·고객층 보기', cheatOn, '시장 탭의 궁합 표, 개발 화면·차 화면·라인업 로드맵에 판매 계산이 쓰는 궁합·손님 비중을 보여 줍니다. 보기만 바뀌고 게임 결과는 그대로입니다')}</div>`
@@ -4983,7 +5014,8 @@ export function startApp(): void {
       case 'monthOpen': showMonth(Number(v)); return;
       case 'decadeOpen': showDecade(Number(v)); return;
       case 'autoPause': { const k = v as PauseKey; if (!(k in pauseOn)) return; pauseOn[k] = !pauseOn[k]; try { localStorage.setItem(PAUSE_KEY, JSON.stringify(pauseOn)); } catch { /* 저장 불가 */ } showSettings(); return; }
-      case 'noteCat': { const k = v as NoteCat; if (!NOTE_CATS.some(([c]) => c === k) || noteFixed(k)) return; noteSet[k] = !noteOn(k); keep(NOTE_KEY, noteSet); showSettings(); return; }
+      case 'noteCat': { const k = v as NoteCat; if (!NOTE_CATS.some(([c]) => c === k) || noteFixed(k)) return; noteSet[k] = !noteOn(k); keep(NT.NOTE_KEY, noteCfg); showSettings(); return; }
+      case 'yearAuto': noteCfg.yearOpen = !noteCfg.yearOpen; keep(NT.NOTE_KEY, noteCfg); showSettings(); return; // 7.6.0
       case 'settings': showSettings(); return;
       case 'autoSettings': closeDrawer(); showSettings('decide'); return;
       case 'motion': motionPref = motionPref === '0' ? '1' : '0'; try { localStorage.setItem(MOTION_KEY, motionPref); } catch { /* 저장 불가 */ } applyMotion(); showSettings(); return; // 7.2.1
@@ -5044,6 +5076,10 @@ export function startApp(): void {
         if (!(await dropDraft())) return;
         draft = newDraft(); fill(); planTab = draft.mode === 'step' ? 'body' : 'sum'; devFrom = 'car'; go('plan'); return;
       }
+      case 'npOpen': npOpen = !npOpen; lastPanel = ''; render(); return; // 7.6.0 이름 묶음
+      case 'npTheme': npTheme = v; lastPanel = ''; render(); return;
+      case 'npLetter': npLetter = v; lastPanel = ''; render(); return;
+      case 'npName': { const t = el.dataset.t; if (t === 'rm') rmForm.name = v; else if (t === 'plan' && draft) draft.name = v; else if (t === 'deriv' && derive) derive.name = v; lastPanel = ''; render(); return; }
       case 'rmDPick': { const it = s?.roadmap?.items.find((x) => x.id === Number(el.dataset.id)); if (derive && it) { derive.name = it.name; lastPanel = ''; render(); } return; }
       case 'fitRegion': fitRegion = v; lastPanel = ''; render(); return;
       case 'cheatFit': cheatOn = !cheatOn; try { localStorage.setItem(CHEAT_KEY, cheatOn ? '1' : '0'); } catch { /* 저장 불가 */ } if (!cheatOn && screen === 'fit') screen = 'rivals'; showSettings('cheat'); lastPanel = ''; render(); return;
@@ -5170,6 +5206,7 @@ export function startApp(): void {
   topMenu.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && b.id !== 'mutebtn' && b.id !== 'mylogo') setTopMenu(false); });
   document.addEventListener('pointerdown', (e) => { const t = e.target as Element; if (!topMenu.hidden && !t.closest('#topmenu, #menubtn, #tip')) setTopMenu(false); }, true);
   $('#decbtn').addEventListener('click', () => { if (game) { todaySel = null; go('today'); } });
+  $('#newsbtn').addEventListener('click', () => { if (game) { noteTopic = ''; showTodo('notes'); } }); // 7.6.0 새 소식 → 기록함(열면 읽음)
   addEventListener('resize', () => { if (game && screen === 'today') { lastPanel = ''; render(); } else setVar($('#main'), '--mainh', `${$('#main').clientHeight}px`); });
   $('#mutebtn').addEventListener('click', () => { sound.set({ muted: !sound.settings().muted }); renderMute(); });
   { let lastTap = -1e9; $('#mylogo').addEventListener('click', (e) => { if (e.timeStamp - lastTap < 550) { lastTap = -1e9; showDevMenu(); } else lastTap = e.timeStamp; }); } // 두 번 톡(확대 막기는 dblclick 기본 동작만 막으므로 click 두 번은 그대로 온다)
@@ -5220,6 +5257,7 @@ export function startApp(): void {
     get skip() { return !!skip; }, todos: () => (game ? todos() : []), Q,
     get garageId() { return garageId; }, get coTab() { return coTab; }, get recTab() { return recTab; }, get mainTab() { return mainTab(); }, get todaySel() { return todaySel; }, get garageSum() { return garageSum; }, goTarget, showMonth, goCo, showYearReport, showSettings, showReview: (id: number) => { const g = game && Q.generationById(game.state, id); if (g) showReview(g); }, // goCo(4.0.0 점검용), 5.5.1 탭 안 전체 구역 점검용
     get noteSet() { return noteSet; }, get photo() { return photo; }, savePhoto, // 6.0.0 점검용
+    get noteLog() { return noteLog; }, get noteCfg() { return noteCfg; }, // 7.6.0 점검용
     get motion() { return { off: still(), rolling: roller.busy }; }, // 7.2.1 점검용
     get street() { return { on: !!street, view: stView, pick: stPick, stats: streetStats, q: stQ, region: stRegion, scene: street }; }, saveStreet, // 7.4.0 점검용
     // 1.3.0 점검용: 알림 유형 켜고 끄기(기기 저장소에는 쓰지 않음)
