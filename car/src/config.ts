@@ -1,4 +1,5 @@
 /** 카 컴퍼니의 모든 튜닝 수치(설계서 docs/car/design.md의 초기 후보값, 봇 측정으로 조정). 금액 단위는 만원 */
+import type { RegionReg } from './sim/types';
 export const config = {
   time: { startYear: 1970, weeksPerMonth: 4, monthsPerYear: 12 }, // 4장: 1 tick = 1주, 4주 = 1개월, 48주 = 1년
   start: { cash: 300000, reputation: 10, roles: ['designer', 'engineer', 'engineer', 'tester'] as const, abilityMin: 25, abilityMax: 35, potentialMin: 50, potentialMax: 75 }, // 현금 30억(설계자 결정 2026-11-20, 9.4의 15억에서 변경), 평판 10, 직원 4명(능력 25~35)
@@ -589,6 +590,30 @@ export const config = {
     sub: { inherit: 0.6, minSales: 15 },
     // 해외 담당 임원(exec 'world'): 권역 인지도 수렴 + awRate × 능력/100
     exec: { awRate: 0.02 },
+    // ---------- 7.11.0 세계 시장 확장 2부(계산은 sim/world.ts). on: false면 7.10.0과 같은 판(테스트 도구 cut7110) ----------
+    // payback: 판매 법인 승급이 이득인 등급 = 지금 주문·대당 이익으로 월 이익(판매 − 유지비) − 쌓인 승급 투자비 ÷ payback이 가장 큰 등급(화면 안내, 봇·해외 임원은 그 등급까지만 올린다).
+    // lateMult(7.10.0)는 투자비(판매 법인 2등급부터·현지 공장 건설비)에만 곱하고 유지비에는 곱하지 않는다(옛 저장의 유지비가 갑자기 오르지 않게). highTariff: 관세가 이 이상이면 '관세 높은 권역'(현지 생산 안내, 봇·임원의 합작 진입)
+    p2: { on: true, payback: 120, highTariff: 0.2,
+      // 합작 법인: 진출 전(또는 수출만 하고 현지 공장이 없는) 권역에 세운다. 투자비 = (진출비(진출 전일 때) + 판매 법인 1등급 투자비) × cost, 판매 법인 1등급으로 시작.
+      // 상대 회사 공장에서 만들어 관세·운송비가 없고 국내 공장 한도를 쓰지 않는다(대당 원가 × 현지 공장 costMult, 판매 상한 안). 권역 손익(유지비 뺀 뒤)의 share를 상대가 가져간다(적자도 나눈다).
+      // 합작 중 판매 법인 승급 투자비는 (1 − share)만 낸다. 지분 인수: 값 = share × max(쌓인 투자 가치, 최근 12개월 권역 이익(나누기 전) × buyYears), 인수하면 합작 공장이 내 현지 공장 plant등급이 된다
+      jv: { share: 0.5, cost: 0.6, buyYears: 4, plant: 2, botYears: 5 }, // botYears: 봇·임원은 인수 값이 최근 12개월 상대 몫의 이만큼 이하면 산다
+      // 현지 전략 모델: 판매 중인 차를 한 권역 취향에 맞춘 판. 판매 법인 office등급(또는 합작)부터, 개발비 = 그 세대 개발비 × share(최소 min), months개월(현지 연구소 speed만큼 짧게).
+      // 나오면 그 권역에서 그 차 수요 × (1 + sales), 그 권역 평판 성장 × (1 + rep × 전략형 판매 몫). 세대가 바뀌면 새로 만든다
+      lm: { office: 2, share: 0.3, min: 50000, months: 6, sales: 0.15, rep: 0.3 },
+      // 현지 연구소·디자인 센터 1~3등급: 판매 법인 office등급부터. 투자비·월 유지비 × 권역 officeMult(투자비는 lateMult도), 권역 수요 + demand, 권역 평판 성장 × (1 + rep), 전략 모델 개발 기간 − speed
+      lab: { office: 2, cost: [50000000, 120000000, 300000000], upkeep: [300000, 800000, 1800000], demand: [0.05, 0.1, 0.15], rep: [0.1, 0.2, 0.35], speed: [0.2, 0.35, 0.5] },
+      // 환율: 권역별로 천천히 오르내리는 판매 대금 배수(시드로 위상만 다른 두 사인파 합, 장기 평균 0). from년부터 ramp년에 걸쳐 커진다. 폭 amp(권역별, 없으면 base), 현지 생산(현지 공장·합작)이 있으면 × (1 − local)
+      fx: { from: 1980, ramp: 5, base: 0.05, amp: { sea: 0.07, ind: 0.08, sa: 0.1, mea: 0.06 } as Record<string, number>, periods: [97, 41], w: [0.65, 0.35], local: 0.5 },
+      // 권역 규제: 국내 규제를 regLead년 당겨 따르는 것·유럽 내연기관 규제(시대 사건)와 함께 한 체계(sim/world.ts regionRules). notice년 앞서 화면·뉴스로 알린다.
+      // list: 그 권역만의 규제(게임용 가정). 장비가 없거나 금지 동력인 차는 그 권역에서 못 팔 뿐 벌금은 없다
+      reg: { notice: 3, list: {
+        na: [{ name: '후방 시야 기준', year: 2018, month: 5, options: ['rearCamera'] }],
+        eu: [{ name: '유럽 안전 기준 강화', year: 2022, month: 7, options: ['adas'] }],
+        ea: [{ name: '동아시아 배출 기준 강화', year: 2030, month: 1, powertrains: ['diesel'] }],
+        oc: [{ name: '오세아니아 안전 기준 강화', year: 2025, month: 1, options: ['adas'] }],
+      } as Record<string, RegionReg[]> },
+    },
   },
   // 5.6.0 모터스포츠(설계서 9.11, 계산은 sim/motor.ts). 금액 단위 만원. 시즌은 1년: 2월 말에 그해 계획을 확정하고, 3~12월 월 결산마다 경기 한 번(10경기), 12월 결산에 최종 순위와 보상.
   // 팀 전력 = 예산 단계 점수 × (낸 예산 ÷ 낼 예산) + 관련 연구 점수 × (그해까지 나온 관련 기술 중 완료한 몫) + 출전 차 점수 × 평론 비율((평론 − carRef[0]) ÷ (carRef[1] − carRef[0]), 0~1)

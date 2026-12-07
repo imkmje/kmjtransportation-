@@ -16,7 +16,9 @@ export interface SegmentDef { id: string; name: string; info: string; w: Stats; 
 export interface RegionMarket { name: string; years: number[]; annual: number[]; bodyShare: Record<string, number[]>; mix: Record<string, Record<string, number>>; trend?: Record<string, number[]> } // trend: 차체·동력의 연대별 유행 계수(없으면 1)
 /** 4.0.0 해외 권역(regions.json, 게임용 가정): 시장 규모·차체 비중(market.json과 같은 꼴), 능력치 가중치 배수 w, 가격 민감도 배수 eps, 시장 가격 수준 priceMult, 동력 수요 배수(연도 표),
  *  관세율(연도 표, 대당 원가에 곱함)과 차체별 예외, 운송비(만원/대), 기타 현지 업체 몫(local, 경쟁 차 기본 A 몇 대 분), 규제 앞섬(regLead년, 국내 의무 장비가 이만큼 먼저), 진출 평판 조건·진출비, 판매 법인 비용 배수 */
-export interface RegionDef { id: string; name: string; taste: string; years: number[]; annual: number[]; bodyShare: Record<string, number[]>; w: Stats; eps: number; priceMult: number; pt: Record<string, number[]>; tariff: number[]; tariffBody: Record<string, number>; ship: number; local: number; regLead: number; rep: number; entry: number; officeMult: number; plantMult: number; makers: LocalMaker[]; from?: number; infra?: number[]; lateMult?: number } // from·infra·lateMult(7.10.0): 진출할 수 있는 첫해(없으면 처음부터), 충전 인프라 배수(연도 표, 전국 보급률에 곱하고 1에서 자른다. 없으면 1), 판매 법인 2등급부터와 현지 공장의 비용·유지비에 더 곱하는 배수(없으면 1). plantMult·makers(5.5.0): 현지 공장 비용 배수, 그 권역에서만 강한 현지 경쟁사
+export interface RegionDef { id: string; name: string; taste: string; years: number[]; annual: number[]; bodyShare: Record<string, number[]>; w: Stats; eps: number; priceMult: number; pt: Record<string, number[]>; tariff: number[]; tariffBody: Record<string, number>; ship: number; local: number; regLead: number; rep: number; entry: number; officeMult: number; plantMult: number; makers: LocalMaker[]; from?: number; infra?: number[]; lateMult?: number }
+/** 7.11.0 권역 규제(config.world.p2.reg.list): year년 month월부터 options가 없거나 powertrains인 차는 그 권역에서 팔 수 없다 */
+export interface RegionReg { name: string; year: number; month: number; options?: string[]; powertrains?: string[] } // from·infra·lateMult(7.10.0): 진출할 수 있는 첫해(없으면 처음부터), 충전 인프라 배수(연도 표, 전국 보급률에 곱하고 1에서 자른다. 없으면 1), 판매 법인 2등급부터와 현지 공장의 비용·유지비에 더 곱하는 배수(없으면 1). plantMult·makers(5.5.0): 현지 공장 비용 배수, 그 권역에서만 강한 현지 경쟁사
 /** 5.5.0 현지 경쟁사(regions.json makers, 그 권역에서만 판다): 기타 현지 업체 몫(local)의 share를 차급별 강약(cells, (1 + 강약)^지수 가중)으로 나눠 가진다. 국내에는 등장하지 않고 인수·제휴 대상이 아니다 */
 export interface LocalMaker { id: string; name: string; trait: string; desc: string; color: string; share: number; cells: Record<string, number>; models: Record<string, string> }
 export interface RivalDef { id: string; name: string; trait: string; cells: Record<string, number>; desc: string; shape: Stats; models: Record<string, string>; color: string; field: TechField; segment: string; legacy?: string[]; regions: Record<string, number>; from?: number; noise?: number; ev?: true; premium?: number } // 4.0.0: models 차체 → 모델 이름(실제 대표 차 이름을 비튼 것), legacy 3.7.1까지의 이름 목록(저장 변환용, 있으면 처음부터 있던 3곳), regions 권역별 세기 배수, from 등장 연도(없으면 처음부터), noise 강약 난수 폭(없으면 config), ev 전기차 전문(충전 인프라만큼 세진다), premium 표시 가격 웃돈 // color·field·segment(3.5.0): 로고 색, 앞선 연구 분야(기술 제휴), 인수 브랜드의 기본 고객층 // desc·shape·models(2.0.0): 한 줄 성격, 능력치 모양(등급 가감), 모델 이름 목록(차체 수 이상)
@@ -160,18 +162,20 @@ export interface Edition {
 }
 /** 세대: 차체·동력 종류·고객층이 같은 한 묶음 */
 /** 4.0.0 세대의 권역 수출: on 수출 목록에 있음, price 수동 권역 가격(없으면 자동), ap·apAt·apEd 자동 가격과 셈한 달·판 수, sold·demand 지난달 판매·주문, total·profit 누적 판매·이익(관세·운송비 뺀 값), no 자동 수출이 적자로 뺀 차(다시 넣지 않음) */
-export interface GenWorld { on: boolean; price?: number; ap?: number; apAt?: number; apEd?: number; sold: number; demand: number; total: number; rev: number; profit: number; no?: true; nl?: true; ls?: number; loc?: number } // ls: 연속 적자 개월, loc(5.5.0): 지난달 판매 중 현지 공장에서 만든 대수
+export interface GenWorld { on: boolean; price?: number; ap?: number; apAt?: number; apEd?: number; sold: number; demand: number; total: number; rev: number; profit: number; no?: true; nl?: true; ls?: number; loc?: number; lm?: number } // ls: 연속 적자 개월, loc(5.5.0): 지난달 판매 중 현지 공장에서 만든 대수, lm(7.11.0): 현지 전략 모델이 나오는 달(그 전은 개발 중)
 /** 4.0.0 진출한 권역: since 진출 달, aw 브랜드 인지도(0~1, 차 인지도에 곱한다), rep 권역 평판, office 판매 법인 등급(0~4, 7.5.0 4등급), auto 자동 수출, 지난달 sold·rev·profit·share(권역 시장 점유), 누적 total·totalProfit, blocked 규제로 못 판 차 수 */
-export interface WorldRegion { id: string; since: number; aw: number; rep: number; office: number; auto: boolean; sold: number; rev: number; profit: number; share: number; total: number; totalProfit: number; tariff: number; ship: number; plant?: LocalPlant; rh?: number[] } // rh(7.6.0): 지난 12개월 권역 평판 성장(판매로 오른 몫, 화면 '지난 12개월')
+export interface WorldRegion { id: string; since: number; aw: number; rep: number; office: number; auto: boolean; sold: number; rev: number; profit: number; share: number; total: number; totalProfit: number; tariff: number; ship: number; plant?: LocalPlant; rh?: number[]; jv?: JointVenture; lab?: number } // jv·lab(7.11.0): 합작 법인, 현지 연구소·디자인 센터 등급. rh(7.6.0): 지난 12개월 권역 평판 성장(판매로 오른 몫, 화면 '지난 12개월')
+/** 7.11.0 합작 법인: share 상대 지분(권역 손익을 그만큼 가져간다), since 설립 달, basis 쌓인 투자 가치(양쪽 몫 합, 지분 인수 값의 바닥) */
+export interface JointVenture { share: number; since: number; basis: number }
 /** 5.5.0 현지 공장(판매 법인 2등급부터, 1~3등급): build 공사 중인 다음 등급, cars 현지 생산 차종(없으면 자동: 관세·운송비가 큰 차부터), made 지난달 만든 대수, saved 누적 손익(현지 생산 차의 이익 − 건설비 − 유지비), total 누적 생산, since 첫 완공 달 */
 export interface LocalPlant { level: number; build: { level: number; doneMonth: number } | null; cars?: number[]; made: number; saved: number; total: number; since?: number }
 /** 5.5.0 무역 사건의 기간 효과: 관세 인상(add, 관세율에 더함)·인하(mult)·환율(mult, 권역 판매가로 받는 돈)·수입 규제(mult, 현지 공장이 없으면 판매 상한). until: 이 달부터 효과 없음 */
 export interface TradeMod { kind: 'tariffUp' | 'tariffDown' | 'fxUp' | 'fxDown' | 'quota'; region: string; value: number; until: number }
 /** 5.5.0 무역 협정: at 달부터 그 권역 관세 × (1 − cut)(영구) */
 export interface TradeDeal { region: string; at: number; cut: number; lobby: boolean }
-export interface WorldState { regions: WorldRegion[]; trade?: TradeMod[]; deals?: TradeDeal[]; lastTrade?: Record<string, number> } // 진출 순. trade·deals·lastTrade(5.5.0): 무역 사건(lastTrade: 권역별 마지막 사건이 끝나는 달)
+export interface WorldState { regions: WorldRegion[]; trade?: TradeMod[]; deals?: TradeDeal[]; lastTrade?: Record<string, number>; regFrom?: number } // 진출 순. regFrom(7.11.0): 형식 28에서 옮긴 판을 연 달(권역 자료 규제는 그 뒤 3년부터). trade·deals·lastTrade(5.5.0): 무역 사건(lastTrade: 권역별 마지막 사건이 끝나는 달)
 /** 장부의 권역 한 줄(4.0.0) */
-export interface LedgerWorld { sold: number; revenue: number; cogs: number; tariff: number; ship: number; upkeep: number; profit: number }
+export interface LedgerWorld { sold: number; revenue: number; cogs: number; tariff: number; ship: number; upkeep: number; profit: number; jv?: number } // jv(7.11.0): 합작 상대 몫(profit은 뺀 뒤)
 export interface Generation {
   id: number; number: number; body: string; segment: string; powertrain: string;
   launchWeek: number; launchMonth: number; // launchMonth: 월 번호(0 = 1970년 1월)
@@ -243,7 +247,7 @@ export interface LedgerEntry {
   crisis?: number; // 6.1.0 위기 대비 유지비(profit에서 뺌). 대응 비용은 oneOff
   oneOff: number; // 일회성 지출(채용 공고·교육·퇴직금·본사 승급·공장 건설). 명령 때 현금에서 바로 나가고, 장부에는 그달 지출로 적는다
   profit: number; cash: number; sold: number;
-  world?: Record<string, LedgerWorld>; tariff?: number; ship?: number; worldUpkeep?: number; worldInv?: number; // 4.0.0 권역별 몫(revenue·cogs에 들어 있음), 관세·운송비·판매 법인 유지비(profit에서 뺌), 진출비·법인 투자(oneOff에 들어 있음). 해외가 없던 달에는 없다
+  world?: Record<string, LedgerWorld>; tariff?: number; ship?: number; worldUpkeep?: number; worldInv?: number; jv?: number; // jv(7.11.0): 합작 상대가 가져간 몫(profit에서 뺌, 적자면 음수). // 4.0.0 권역별 몫(revenue·cogs에 들어 있음), 관세·운송비·판매 법인 유지비(profit에서 뺌), 진출비·법인 투자(oneOff에 들어 있음). 해외가 없던 달에는 없다
   subDiv?: number; subInv?: number; // 3.0.0 자회사 배당(profit에 더한다)·자회사 설립·투자(oneOff에 들어 있음). 자회사가 없던 달에는 없다
   future?: number; // 5.8.0 미래 기술 과제 투자 + 연구소 유지비(profit에서 뺌). 쓰지 않은 달에는 없다
   land?: number; // 6.4.0 랜드마크 공사비(달마다 나눠 냄) + 유지비(profit에서 뺌). 쓰지 않은 달에는 없다
@@ -461,7 +465,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 28;
+  saveVersion: 29;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -622,6 +626,10 @@ export type Command =
   | { type: 'investOffice'; region: string } // 판매 법인 다음 등급
   | { type: 'setRegionAuto'; region: string; on: boolean }
   | { type: 'setDomFirst'; generationId: number; on: boolean }
+  | { type: 'formJV'; region: string } // 7.11.0 합작 법인 설립
+  | { type: 'buyoutJV'; region: string } // 7.11.0 합작 상대 지분 인수
+  | { type: 'investLab'; region: string } // 7.11.0 현지 연구소·디자인 센터 다음 등급
+  | { type: 'startLocalModel'; generationId: number; region: string } // 7.11.0 현지 전략 모델 개발
   // ---------- 4.1.0 직속 전담팀·전 직원 ----------
   | { type: 'hireElite'; key: string } // 전용 후보 영입(key: eliteCands의 키)
   | { type: 'setElite'; staffId: number; on: boolean } // 기존 직원을 전담팀으로 옮기기(on)·빼기

@@ -24,7 +24,7 @@ function sumRows(rows: LedgerEntry[]) {
   for (const e of rows) {
     const res = e.research ?? 0;
     t.revenue += e.revenue; t.cogs += e.cogs; t.dev += e.dev + res; t.profit += e.profit; t.oneOff += e.oneOff || 0;
-    t.sga += e.marketing + e.salaries + e.upkeep + e.interest + e.recall + (e.oneOff || 0) - res + (e.tariff ?? 0) + (e.ship ?? 0) + (e.worldUpkeep ?? 0); // 4.0.0 관세·운송비·판매 법인 유지비
+    t.sga += e.marketing + e.salaries + e.upkeep + e.interest + e.recall + (e.oneOff || 0) - res + (e.tariff ?? 0) + (e.ship ?? 0) + (e.worldUpkeep ?? 0) + (e.jv ?? 0); // 7.11.0 합작 상대 몫. 4.0.0 관세·운송비·판매 법인 유지비
     for (const c of e.cars ?? []) t.cars[c.id] = (t.cars[c.id] ?? 0) + carProfit(c);
   }
   return t;
@@ -121,7 +121,7 @@ export function companySummary(s: CarState): string {
   const rows = Q.staffInfo(s), h = Q.hiringInfo(s), e = Q.execInfo(s), hq = Q.hqInfo(s), f = Q.factoryInfo(s);
   const byRole = (['designer', 'engineer', 'tester', 'sales'] as const).map((r) => `${ROLE_NAME[r]} ${rows.filter((x) => x.role === r).length}`).join(' · ');
   const pay = rows.reduce((a, x) => a + x.salary, 0), xpay = e.roles.reduce((a, r) => a + (r.holder?.pay ?? 0), 0), interest = Math.round(s.loan.balance * Q.loanRate(s));
-  const fix: [string, number][] = [['직원 월급', pay], ['임원 월급', xpay], ['본사 유지비', hq.current.upkeep], ['공장 유지비', f.current.upkeep], ['배터리 공장 유지비', Q.batteryPlantInfo(s).upkeep], ['판매 법인·현지 공장 유지비', (s.world?.regions ?? []).reduce((a, r) => a + WD.officeUpkeep(r.id, r.office) + WD.plantUpkeep(r.id, WD.plantLevel(r)), 0)], ['대출 이자', interest]];
+  const fix: [string, number][] = [['직원 월급', pay], ['임원 월급', xpay], ['본사 유지비', hq.current.upkeep], ['공장 유지비', f.current.upkeep], ['배터리 공장 유지비', Q.batteryPlantInfo(s).upkeep], ['판매 법인·현지 공장·연구소 유지비', (s.world?.regions ?? []).reduce((a, r) => a + WD.regionUpkeep(r), 0)], ['대출 이자', interest]];
   const total = fix.reduce((a, [, v]) => a + v, 0), util = f.current.capacity ? f.produced / f.current.capacity : 0, un = Q.execUnread(s);
   const si = Q.subsInfo(s); // 3.0.0
   const n = hq.next, nextLine = n ? `다음 ${n.level}등급 ${esc(n.name)} · 비용 ${money(n.cost)}` : '최고 등급입니다';

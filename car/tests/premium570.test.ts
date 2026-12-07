@@ -1,5 +1,5 @@
 // 5.7.0 고급 브랜드 운영: 격·희소성(생산 상한과 주문 대기)·기함·유산·플랫폼·정체성·가격과 할인·위임·저장 형식 15
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import { readFileSync } from 'fs';
 import { config } from '../src/config';
 import { Game, SAVE_VERSION } from '../src/sim/game';
@@ -7,7 +7,7 @@ import { autoIdent, capYear, flagHalo, identMult, luxCritic, luxParts, luxVol, n
 import { brandMonth, subPrice, subUnitCost, subPlanPreview, autoSpec } from '../src/sim/subs';
 import { monthOf } from '../src/sim/time';
 import type { CarState, Subsidiary } from '../src/sim/types';
-import { ok } from './util';
+import { ok, oldWorld2 } from './util';
 
 vi.setConfig({ testTimeout: 180_000 });
 const L = config.lux;
@@ -23,9 +23,9 @@ const unflat575 = () => Object.assign(L.ladder, ladder0);
 
 describe('5.7.0 저장 형식 15', () => {
   it('형식 14 픽스처(5.6.1로 만든 2005년 판): 15로 올라오고 고급 브랜드는 고급 격·모두 위임, 인수 브랜드(포티, 고급 성격 아님)는 운영 상태가 없다', () => {
-    expect(raw('save-v14.json').saveVersion).toBe(14); expect(SAVE_VERSION).toBe(28);
+    expect(raw('save-v14.json').saveVersion).toBe(14); expect(SAVE_VERSION).toBe(29);
     const g = load(), s = g.state, p = prem(g);
-    expect(s.saveVersion).toBe(28);
+    expect(s.saveVersion).toBe(29);
     expect(p.lux).toMatchObject({ tier: L.start.tier, pts: L.start.pts, cap: null, flag: null, ident: null, price: null, disc: null, backlog: 0, her: 0 });
     expect(s.subs!.find((x) => x.kind === 'acquired')!.lux).toBeUndefined();
     expect(p.models.every((md) => md.plat === undefined)).toBe(true);
@@ -34,7 +34,7 @@ describe('5.7.0 저장 형식 15', () => {
   });
   it('형식 8~13 픽스처도 모두 열리고 이어서 돌아간다(고급 브랜드가 있으면 운영 상태가 생긴다)', () => {
     for (const v of [8, 9, 10, 11, 12, 13]) {
-      const g = load(`save-v${v}.json`); expect(g.state.saveVersion).toBe(28);
+      const g = load(`save-v${v}.json`); expect(g.state.saveVersion).toBe(29);
       const p = g.state.subs?.find((x) => x.kind === 'premium');
       if (p) expect(p.lux?.tier).toBe(1);
       month(g, 2); expect(g.state.status).toBe('playing');
@@ -172,7 +172,7 @@ describe('5.7.0 기함·유산·정체성·플랫폼·할인', () => {
     const r = g.command({ type: 'subOrderModel', subId: p.id, body: md.body, character: 'luxury', priceBand: 'high', platform: 'own' });
     if (r.ok) expect(p.orders!.at(-1)!.plat).toBe('own');
   });
-  it('할인: 판매가는 내리고 수요는 늘린다. 가격 수준은 격이 허용하는 범위 안에서만', () => {
+  it('할인: 판매가는 내리고 수요는 늘린다. 가격 수준은 격이 허용하는 범위 안에서만', () => { const undo = oldWorld2(); onTestFinished(undo); // 7.11.0 환율 흐름이 있으면 할인한 값이 어느 권역에서 남지 않아 그 권역 자동 수출을 멈출 수 있다
     const g = load(), s = g.state, p = prem(g), m = monthOf(s.week), md = p.models[0];
     const pr0 = subPrice(s, p, md), c = load(); void m;
     ok(g.command({ type: 'setLux', subId: p.id, key: 'disc', value: 2 }));

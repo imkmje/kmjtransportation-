@@ -8,7 +8,7 @@ import { Game, SAVE_VERSION } from '../src/sim/game';
 import { steadyExec } from '../src/sim/bots';
 import { chargingInfra, regionInfra } from '../src/sim/events';
 import { officeCost, officeUpkeep, openError, plantUpkeep, regionOf, regionViews } from '../src/sim/world';
-import { EM790, cut7100, ok, toMonthEnd } from './util';
+import { EM790, cut7100, cut7110, ok, toMonthEnd } from './util';
 import type { RegionDef } from '../src/sim/types';
 
 vi.setConfig({ testTimeout: 600_000 });
@@ -94,7 +94,7 @@ describe('7.10.0 옛 저장(형식 27)', () => {
     const d = raw(); expect(d.saveVersion).toBe(27);
     const em = d.world.regions.find((r: { id: string }) => r.id === 'em');
     const g = Game.fromJSON(raw()), s = g.state;
-    expect(s.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(28);
+    expect(s.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(29);
     expect(emLeft(s)).toEqual([]);
     expect(s.world!.regions.map((r) => r.id)).toEqual(d.world.regions.map((r: { id: string }) => (r.id === 'em' ? 'ea' : r.id)));
     expect(regionOf(s, 'ea')).toEqual({ ...em, id: 'ea' });
@@ -129,7 +129,7 @@ describe('7.10.0 옛 저장(형식 27)', () => {
 });
 
 describe('7.10.0 비용 배수(lateMult)', () => {
-  it('판매 법인 1등급은 officeMult만, 2등급부터와 현지 공장은 lateMult를 더 곱한다(없으면 1)', () => {
+  it('판매 법인 1등급은 officeMult만, 2등급부터와 현지 공장은 lateMult를 더 곱한다(없으면 1). 7.11.0부터 유지비에는 곱하지 않아 2부를 끈 판으로 본다', () => cut7110(() => {
     const ea = regionById('ea'), na = regionById('na');
     expect(ea.lateMult).toBeGreaterThan(1); expect(na.lateMult).toBeUndefined();
     expect(officeCost('ea', 1)).toBe(Math.round(config.world.office.cost[0] * ea.officeMult));
@@ -137,7 +137,7 @@ describe('7.10.0 비용 배수(lateMult)', () => {
     expect(officeUpkeep('ea', 4)).toBe(Math.round(config.world.office.upkeep[3] * ea.officeMult * ea.lateMult!));
     expect(plantUpkeep('ea', 1)).toBe(Math.round(config.world.plant.levels[0].upkeep * ea.plantMult * ea.lateMult!));
     expect(officeCost('na', 4)).toBe(Math.round(config.world.office.cost[3] * na.officeMult));
-  });
+  }));
 });
 
 describe('7.10.0 옛 판과 같음·봇', () => {

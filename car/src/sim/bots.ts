@@ -1,7 +1,7 @@
 // 균형 점검 봇(설계서 16장): 방치·신중·서툰 플레이·리프트 안 함·새 이름만·가격 올리기·확장 안 함·연구 안 함
 import { config } from '../config';
 import { COMPAT, MARKET, RANDOM_EVENTS, REGIONS, SEGMENTS, TECHS, bodyById } from '../data';
-import { entryCost, officeCost, officeError, openError, plantCapOf, plantCost, plantError, plantLevel, plantSaveEstimate, plantUpkeep, regionCap, regionOf } from './world';
+import { entryCost, highTariff, isLocal, jvCost, jvError, jvPrice, jvTake12, labCost, localLabError, labGain, labLevel, lmCost, lmError, lmGain, officeBest, officeError, officePay, openError, plantCapOf, plantCost, plantError, plantLevel, plantSaveEstimate, plantUpkeep, regionCap, regionOf } from './world';
 import { bodiesAt, optionsAt, powertrainsAt, unitCost } from './cars';
 import { eraTimeline, optionTech } from './events';
 import { levelForTier, platformReady, ptCostAdd, researchCost, researchError } from './research';
@@ -247,9 +247,13 @@ function manageLux575(g: Game, how: 'rare' | 'mass'): void {
 function manageWorld(g: Game, corpMax: number): void {
   const s = g.state, reserve = fixedCost(s) * B.reserveMonths, m = monthOf(s.week);
   for (const r of [...REGIONS].sort((a, b) => a.entry - b.entry || (a.id < b.id ? -1 : 1))) {
-    const open = regionOf(s, r.id);
-    if (!open) { if (!openError(s, r.id) && s.cash >= entryCost(s, r.id) + reserve) g.command({ type: 'openRegion', region: r.id }); continue; }
-    if (open.office < corpMax && !officeError(s, r.id) && s.cash >= officeCost(r.id, open.office + 1) + reserve && open.profit > 0 && open.sold >= regionCap(s, open, m) * B.worldFill) g.command({ type: 'investOffice', region: r.id });
+    const open = regionOf(s, r.id), x2 = config.world.p2.on, high = x2 && highTariff(s, r.id);
+    if (!open) { // 7.11.0 관세가 높은 권역은 합작 법인으로 들어간다
+      if (high) { if (!jvError(s, r.id) && s.cash >= jvCost(s, r.id) + reserve) g.command({ type: 'formJV', region: r.id }); continue; }
+      if (!openError(s, r.id) && s.cash >= entryCost(s, r.id) + reserve) g.command({ type: 'openRegion', region: r.id }); continue;
+    }
+    if (high && !isLocal(open) && !open.plant?.build && open.office < 2 && !jvError(s, r.id) && s.cash >= jvCost(s, r.id) + reserve) { g.command({ type: 'formJV', region: r.id }); continue; } // 7.11.0 수출로 남지 않던 권역을 합작으로
+    if (open.office < corpMax && !officeError(s, r.id) && s.cash >= officePay(s, r.id, open.office + 1) + reserve && open.profit > 0 && open.sold >= regionCap(s, open, m) * B.worldFill && (!x2 || open.office < 1 || officeBest(s, r.id) > open.office)) g.command({ type: 'investOffice', region: r.id }); // 7.11.0 이득인 등급까지만
   }
 }
 /** 5.5.0 2부 봇: 무역 협정은 자동 승인(규칙대로: 아끼는 관세가 로비 비용보다 크면 로비), 현지 공장은 다음 등급이 지난달 수출의 60% 이상을 맡고 아끼는 관세·운송비가 유지비보다 크면 짓는다 */
@@ -262,6 +266,19 @@ function manageWorld2(g: Game, fac8: boolean): void {
     if (plantError(s, r.id) || s.cash < plantCost(r.id, lv) + reserve || r.sold - (r.plant?.made ?? 0) < plantCapOf(lv) * 0.6) continue;
     if (plantSaveEstimate(s, r.id, lv) > plantUpkeep(r.id, lv)) g.command({ type: 'buildPlant', region: r.id });
   }
+  if (config.world.p2.on) manageWorld3(g, reserve);
+}
+/** 7.11.0 봇: 합작 지분 인수(값이 최근 12개월 상대 몫 × botYears 이하), 현지 연구소(늘어나는 이익 × payback개월이 투자비보다 클 때, 운영비를 두 배로 남기고), 현지 전략 모델(늘어나는 이익 × 48개월이 개발비의 2배 이상, 한 달 한 대) */
+function manageWorld3(g: Game, reserve: number): void {
+  const s = g.state, X = config.world.p2;
+  for (const r of [...(s.world?.regions ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    if (r.jv) { const p = jvPrice(s, r); if (s.cash >= p + reserve && p <= jvTake12(s, r.id) * X.jv.botYears) g.command({ type: 'buyoutJV', region: r.id }); }
+    const lv = labLevel(r) + 1;
+    if (lv <= X.lab.cost.length && !localLabError(s, r.id) && s.cash >= labCost(r.id, lv) + reserve * 2 && labGain(s, r) * X.payback > labCost(r.id, lv)) g.command({ type: 'investLab', region: r.id });
+  }
+  const cands = (s.world?.regions ?? []).flatMap((r) => s.nameplates.flatMap((n) => n.generations).filter((x) => x.world?.[r.id]?.on && !lmError(s, x, r.id)).map((x) => ({ x, r, v: lmGain(s, x, r.id) * 48 - lmCost(x) * 2 })))
+    .filter((c) => c.v > 0 && s.cash >= lmCost(c.x) + reserve).sort((a, b) => b.v - a.v || a.x.id - b.x.id || (a.r.id < b.r.id ? -1 : 1));
+  if (cands.length) g.command({ type: 'startLocalModel', generationId: cands[0].x.id, region: cands[0].r.id });
 }
 /** 5.6.0 모터스포츠 봇: 1월마다 나갈 수 있는 급(touring: 투어링만)을 전력 단계로. 출전 차는 평론이 가장 높은 차(motorSeriesError·carChoices 기준) */
 function manageMotor(g: Game, which: 'touring' | 'all' | 'allWarn' | 'delegate', elite: boolean): void {
@@ -394,7 +411,8 @@ function research(g: Game, cheapOnly = false): void {
 /** 규제 옵션(발표된 국내 규제, 유예 중 포함). early: 예고 뉴스가 나온 것까지 */
 const regulatedOptions = (s: CarState, early = false): string[] => {
   const m = monthOf(s.week) + (early ? config.events.warnMonths : 0);
-  return eraTimeline(s.seed).filter((sp) => m >= sp.start).flatMap((sp) => sp.def.effects.flatMap((e) => (e.type === 'regulation' && e.region === REGION ? e.options ?? [] : [])));
+  const X = config.world.p2, reg = X.on ? (s.world?.regions ?? []).flatMap((r) => (X.reg.list[r.id] ?? []).filter((x) => (x.year - config.time.startYear) * config.time.monthsPerYear + x.month - 1 - X.reg.notice * config.time.monthsPerYear <= m).flatMap((x) => x.options ?? [])) : []; // 7.11.0 진출한 권역의 예고된 규제 장비
+  return [...eraTimeline(s.seed).filter((sp) => m >= sp.start).flatMap((sp) => sp.def.effects.flatMap((e) => (e.type === 'regulation' && e.region === REGION ? e.options ?? [] : []))), ...reg];
 };
 /** 장비 고르기(1.1.0): fit은 추천 구성(recommendedEquip), none은 넣지 않음, misfit은 값이 원가보다 작은(안 맞는) 장비를 기본 장비로(측정용).
  *  어느 쪽이든 예고·시행된 규제 장비는 기본 장비. keep을 주면(페이스리프트, fit이 아닐 때) 그 구성에 규제 장비만 더한다 */

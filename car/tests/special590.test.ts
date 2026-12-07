@@ -24,15 +24,15 @@ const until = (g: Game, f: () => boolean, cap = 60) => { for (let i = 0; i < cap
 
 describe('5.9.0 저장 형식 18', () => {
   it('형식 17 픽스처: 18로 올라오고 특별한 차는 없음, 쓰던 판의 저장 왕복 뒤 같은 결과', () => {
-    expect(raw().saveVersion).toBe(17); expect(SAVE_VERSION).toBe(28);
-    const g = load(); expect(g.state.saveVersion).toBe(28); expect(g.state.special).toBeUndefined();
+    expect(raw().saveVersion).toBe(17); expect(SAVE_VERSION).toBe(29);
+    const g = load(); expect(g.state.saveVersion).toBe(29); expect(g.state.special).toBeUndefined();
     ok(g.command({ type: 'startConcept', body: 'sedanL', theme: 'future', step: 1 })); ok(g.command({ type: 'buildSpecialShop' }));
     const back = Game.fromJSON(g.toJSON()); months(g, 14); months(back, 14);
     expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(g.toJSON()));
   });
   it('형식 8~16 픽스처도 모두 18로 열리고 이어서 돌아간다', () => {
     for (const v of [8, 9, 10, 11, 12, 13, 14, 15, 16]) {
-      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(28);
+      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(29);
       months(g, 2); expect(g.state.status).toBe('playing'); expect(g.state.special).toBeUndefined();
     }
   });

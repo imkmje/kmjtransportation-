@@ -9,7 +9,7 @@ import { allocate, capacityOf, costMultOf, devTeams, isAway, isDevRole, isTraini
 import { loanLimit, loanRate } from './finance';
 import { linesUsed, noteFormer, sellingGens } from './game';
 import { criticScores } from './reviews';
-import { genUnit, landedNow, regionName, regionPrice, regionViews } from './world';
+import { genUnit, landedNow, lmCost, lmError, lmGain, localOrders, regionName, regionPrice, regionViews } from './world';
 import { josa } from './josa';
 import { compareToPrev, fullChangeEligibility, latestGen } from './lifecycle';
 import { faceliftWeekCost, fullChangeCostMult, withRequired } from './dev';
@@ -61,6 +61,7 @@ const KIND_TITLE: Record<string, string> = {
   autoCrisis: '위기 자동 대응', autoPriceWar: '가격 전쟁 대응', autoPoach: '이직 제안 대응', autoRest: '자동 휴식', autoTrain: '자동 교육', autoHire: '자동 채용', autoHireFail: '자동 채용 보류', autoFire: '자동 해고', autoResearch: '자동 연구', autoAlloc: '자동 생산 배분',
   autoFullChange: '자동 풀체인지', autoFacelift: '자동 페이스리프트', autoDerive: '파생 모델 세대교체', autoGenWait: '세대교체 대기', autoLaunch: '자동 출시', autoLaunchFail: '자동 출시 보류',
   plant: '현지 공장 건설', worldOffice: '판매 법인 투자', worldOpen: '해외 진출', autoWorld: '해외 운영 자동 조정', // 5.5.0
+  worldJV: '합작 법인', jvBuyout: '합작 지분 인수', localLab: '현지 연구소', localModel: '현지 전략 모델', autoLocalModel: '전략 모델 자동 개발', // 7.11.0
   autoMotor: '모터스포츠 예산 자동 조정', // 5.6.0
   autoFuture: '미래 기술 투자 자동 조정', // 5.8.0
   autoSpecial: '콘셉트카·특별 주문 자동 처리', // 5.9.0
@@ -405,21 +406,51 @@ function worldIdeas(s: CarState): Idea[] {
   const out: Idea[] = [], go: ExecGoto = { tab: 'company', sub: 'world' }, fixed = monthlyFixed(s), m = monthOf(s.week), views = regionViews(s);
   const can = views.filter((v) => !v.open && !v.error).sort((a, b) => b.market - a.market).slice(0, X.worldOpenMax).map((v) => v.id); // 7.10.0 권역 8곳: 진출 제안은 시장이 큰 곳부터 몇 곳만(보고함이 진출 제안으로 차지 않게)
   for (const v of views) {
-    if (!v.open) { if (can.includes(v.id)) out.push({ kind: 'worldOpen', key: v.id, goto: go, facts: [`${v.name} 진출비 ${won(v.entry)}`, `한 달 시장 약 ${Math.round(v.market).toLocaleString()}대, 판매 상한 ${Math.round(v.cap).toLocaleString()}대`],
+    if (X2on() && v.high && v.jv && !v.jv.error && v.jv.since === null && (v.open ? v.office < 2 && v.sold < v.cap * 0.5 : can.includes(v.id)) && s.cash >= v.jv.cost + fixed * X.research.cashMonths) { // 7.11.0 관세 높은 권역: 수출 실적 없이 합작 법인
+      const pct = Math.round(v.tariffRate * 100), sh = Math.round(v.jv.share * 100);
+      out.push({ kind: 'worldJV', key: v.id, goto: go, facts: [`${v.name} 관세 ${pct}%(대당 원가에)`, `합작 법인 투자비 ${won(v.jv.cost)}, 상대 ${v.jv.partner} 지분 ${sh}%`, `한 달 시장 약 ${Math.round(v.market).toLocaleString()}대`],
+        text: ['관세가 높은 권역은 현지 생산이 먼저입니다.', `${v.name}${J(v.name, '은/는')} 합작 법인으로 들어가시죠.`, `${v.name}${J(v.name, '은/는')} 관세가 ${pct}%라 수출로는 남기 어렵습니다. ${v.jv.partner}${J(v.jv.partner, '과/와')} 합작 법인을 세우면 상대 공장에서 만들어 관세가 없습니다. 투자비 ${won(v.jv.cost)}, 이익의 ${sh}%는 상대 몫이고 나중에 지분을 사서 단독 법인이 될 수 있습니다.`] });
+      continue;
+    }
+    // 7.11.0 관세 높은 권역은 수출 진출 대신 합작 제안(위)
+    if (!v.open) { if (can.includes(v.id) && !(X2on() && v.high)) out.push({ kind: 'worldOpen', key: v.id, goto: go, facts: [`${v.name} 진출비 ${won(v.entry)}`, `한 달 시장 약 ${Math.round(v.market).toLocaleString()}대, 판매 상한 ${Math.round(v.cap).toLocaleString()}대`],
       text: ['아직 진출하지 않은 해외 권역이 있습니다.', `${v.name} 진출 조건을 채웠습니다. 진출을 검토해 보시죠.`, `${v.name} 진출 조건을 채웠습니다. 진출비 ${won(v.entry)}${J(won(v.entry), '으로/로')} 한 달 시장 약 ${Math.round(v.market).toLocaleString()}대에서 수출로 상한 ${Math.round(v.cap).toLocaleString()}대까지 팔 수 있습니다.`] }); continue; }
     const p = v.plant, n = p?.next;
-    if (n && !n.error && s.cash >= n.cost + fixed * X.research.cashMonths && v.sold - (p?.made ?? 0) >= n.capacity * 0.6 && n.save > n.upkeep) {
+    if (X2on() && v.high && n && n.level === 1 && !n.error && s.cash >= n.cost + fixed * X.research.cashMonths && v.sold < n.capacity * 0.6 && localOrders(s, v.id) >= n.capacity * 0.6) // 7.11.0 관세 높은 권역: 수출 실적 없이 현지 공장
+      out.push({ kind: 'plant', key: `${v.id}:${n.level}`, goto: go, facts: [`${v.name} 관세 ${Math.round(v.tariffRate * 100)}%, 지난달 판매 ${v.sold.toLocaleString()}대`, `현지에서 만들면 팔 수 있는 주문 약 ${Math.round(localOrders(s, v.id)).toLocaleString()}대/월`, `현지 공장 1등급: 한 달 ${n.capacity.toLocaleString()}대, 건설비 ${won(n.cost)}, 월 유지비 ${won(n.upkeep)}`],
+        text: ['관세가 높은 권역은 현지 생산이 먼저입니다.', `${v.name}에 현지 공장을 먼저 지으시죠.`, `${v.name}${J(v.name, '은/는')} 관세가 높아 수출로는 남지 않지만 현지에서 만들면 관세가 없어 한 달 약 ${Math.round(localOrders(s, v.id)).toLocaleString()}대를 팔 수 있습니다. 현지 공장 1등급(건설비 ${won(n.cost)})을 먼저 지으시죠.`] });
+    else if (n && !n.error && s.cash >= n.cost + fixed * X.research.cashMonths && v.sold - (p?.made ?? 0) >= n.capacity * 0.6 && n.save > n.upkeep) {
       const net = n.save - n.upkeep, pay = Math.ceil(n.cost / Math.max(1, net)) + n.months;
       out.push({ kind: 'plant', key: `${v.id}:${n.level}`, goto: go, facts: [`${v.name} 지난달 판매 ${v.sold.toLocaleString()}대(현지 생산 ${(p?.made ?? 0).toLocaleString()}대), 관세 ${won(v.tariff)}·운송비 ${won(v.ship)}`, `현지 공장 ${n.level}등급: 한 달 ${n.capacity.toLocaleString()}대, 건설비 ${won(n.cost)}, 월 유지비 ${won(n.upkeep)}, ${n.months}개월 공사`, `늘어나는 월 이익 약 ${won(n.save)}(관세·운송비 절감과 국내 공장이 모자라 못 판 주문) → 본전까지 약 ${pay}개월`],
         text: ['해외 공장을 검토할 때입니다.', `${v.name}에 현지 공장을 지을 때입니다.`, `${v.name}에 현지 공장 ${n.level}등급을 지을 때입니다. 지금 수출하는 차를 현지에서 만들면 관세·운송비를 아끼고 국내 공장 한도가 비어 월 이익이 약 ${won(n.save)} 늘어, 유지비를 빼고 공사 기간을 더해 약 ${pay}개월이면 건설비를 되찾습니다. 관세 인상·수입 규제도 받지 않습니다.`] });
     }
+    if (X2on() && v.jv && v.jv.since !== null && v.jv.price > 0 && v.jv.price <= v.jv.take12 * config.world.p2.jv.botYears && s.cash >= v.jv.price + fixed * X.research.cashMonths) // 7.11.0 합작 지분 인수
+      out.push({ kind: 'jvBuyout', key: v.id, goto: go, facts: [`최근 12개월 상대 몫 ${won(v.jv.take12)}`, `지분 인수 값 ${won(v.jv.price)}`],
+        text: ['합작 지분을 살 때입니다.', `${v.name} 합작 법인의 상대 지분을 사시죠.`, `${v.name} 합작 법인의 상대 지분을 ${won(v.jv.price)}에 살 수 있습니다. 최근 12개월 상대가 가져간 ${won(v.jv.take12)} 기준 약 ${Math.ceil(v.jv.price / Math.max(1, v.jv.take12))}년이면 되찾고, 합작 공장은 현지 공장 ${config.world.p2.jv.plant}등급이 됩니다.`] });
+    const lb = v.lab?.next;
+    if (lb && !lb.error && lb.gain * config.world.p2.payback > lb.cost && s.cash >= lb.cost + fixed * X.research.cashMonths * 2) // 7.11.0 현지 연구소
+      out.push({ kind: 'localLab', key: `${v.id}:${lb.level}`, goto: go, facts: [`${v.name} 현지 연구소 ${lb.level}등급: 투자비 ${won(lb.cost)}, 월 유지비 ${won(lb.upkeep)}`, `권역 수요 +${Math.round(lb.demand * 100)}%, 늘어나는 월 이익 약 ${won(lb.gain)}`],
+        text: ['해외 연구소를 검토할 때입니다.', `${v.name}에 현지 연구소를 세우시죠.`, `${v.name} 현지 연구소·디자인 센터 ${lb.level}등급이면 그 권역 취향에 맞춰 수요가 +${Math.round(lb.demand * 100)}% 늘고 권역 평판이 빨리 오릅니다. 월 이익이 약 ${won(lb.gain)} 늘어 투자비 ${won(lb.cost)}를 되찾습니다.`] });
     const o = v.officeNext;
-    if (o && !o.error && v.sold >= v.cap * 0.9 && v.profit > 0 && s.cash >= o.cost + fixed * X.research.cashMonths)
+    if (o && !o.error && v.sold >= v.cap * 0.9 && v.profit > 0 && s.cash >= o.cost + fixed * X.research.cashMonths && (!X2on() || v.office < 1 || v.best > v.office))
       out.push({ kind: 'worldOffice', key: `${v.id}:${o.level}`, goto: go, facts: [`${v.name} 지난달 판매 ${v.sold.toLocaleString()}대 / 상한 ${Math.round(v.cap).toLocaleString()}대`, `판매 법인 ${o.level}등급: 상한 시장의 ${Math.round(o.capShare * 100)}%, 투자비 ${won(o.cost)}, 월 유지비 ${won(o.upkeep)}`],
         text: ['해외 판매가 상한에 막혀 있습니다.', `${v.name} 판매가 상한에 닿았습니다. 판매 법인을 키우시죠.`, `${v.name} 판매가 상한(${Math.round(v.cap).toLocaleString()}대)에 닿았습니다. 판매 법인 ${o.level}등급이면 상한이 시장의 ${Math.round(o.capShare * 100)}%로 늘어납니다(투자비 ${won(o.cost)}).`] });
   }
   void m;
+  const lm = X2on() ? lmPick(s, fixed * X.research.cashMonths) : null; // 7.11.0 현지 전략 모델(가장 이득인 한 대)
+  if (lm) out.push({ kind: 'localModel', key: `${lm.g.id}:${lm.rid}`, goto: go, facts: [`「${gName(s, lm.g)}」 ${regionName(lm.rid)} 지난달 ${(lm.g.world?.[lm.rid]?.sold ?? 0).toLocaleString()}대`, `전략형 개발비 ${won(lmCost(lm.g))}, 늘어나는 월 이익 약 ${won(lmGain(s, lm.g, lm.rid))}`],
+    text: ['현지 전략 모델을 만들 때입니다.', `「${gName(s, lm.g)}」 ${regionName(lm.rid)} 전략형을 만드시죠.`, `「${gName(s, lm.g)}」${J(gName(s, lm.g), '을/를')} ${regionName(lm.rid)} 취향에 맞춘 전략형을 만들면 그 권역 수요가 +${Math.round(config.world.p2.lm.sales * 100)}% 늘어 월 이익이 약 ${won(lmGain(s, lm.g, lm.rid))} 늘어납니다(개발비 ${won(lmCost(lm.g))}).`] });
   return out;
+}
+const X2on = (): boolean => config.world.p2.on;
+/** 7.11.0 전략형을 만들 가장 이득인 차·권역(늘어나는 이익 × 48개월이 개발비의 2배 이상, 현금이 개발비 + keep 이상) */
+export function lmPick(s: CarState, keep: number): { g: Generation; rid: string } | null {
+  let best: { g: Generation; rid: string; v: number } | null = null;
+  for (const r of [...(s.world?.regions ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1))) for (const g of sellingGens(s)) {
+    if (!g.world?.[r.id]?.on || lmError(s, g, r.id) || s.cash < lmCost(g) + keep) continue;
+    const v = lmGain(s, g, r.id) * 48 - lmCost(g) * 2; if (v > 0 && (!best || v > best.v)) best = { g, rid: r.id, v };
+  }
+  return best && { g: best.g, rid: best.rid };
 }
 const IDEAS: Record<ExecRole, (s: CarState) => Idea[]> = { hr: hrIdeas, product: productIdeas, finance: financeIdeas, production: productionIdeas, research: researchIdeas, market: marketIdeas, world: worldIdeas };
 
@@ -638,6 +669,8 @@ function delegate(c: ExecCtx, ev: GameEvent[]): void {
       if (r.plant?.cars && c.run({ type: 'setPlantCars', region: r.id, cars: null }).ok) done.push(`${nm} 현지 생산 차종을 자동으로 돌렸습니다`);
     }
     if (done.length) addReport(s, 'world', 'autoWorld', `${done.join('. ')}.`, [], { tab: 'company', sub: 'world' }, true);
+    const lm = X2on() ? lmPick(s, fixed() * X.research.cashMonths) : null; // 7.11.0 전략 모델 자동 개발(한 달 한 대)
+    if (lm && c.run({ type: 'startLocalModel', generationId: lm.g.id, region: lm.rid }).ok) addReport(s, 'world', 'autoLocalModel', `「${gName(s, lm.g)}」 ${regionName(lm.rid)} 전략형 개발을 시작했습니다(개발비 ${won(lmCost(lm.g))}).`, [], { tab: 'company', sub: 'world' }, true);
   }
   if (delegationOn(s, 'research', 'autoResearch'))
     for (let t = recommendTech(s, fixed() * X.research.cashMonths); t && s.research.active.length < researchSlots(s); t = recommendTech(s, fixed() * X.research.cashMonths)) {

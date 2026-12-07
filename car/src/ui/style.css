@@ -851,6 +851,7 @@ button.gtr:active{border-color:var(--ink)}
 .gtr.head .r{text-align:right}
 .g-th img,.g-th svg{width:88px;height:55px;object-fit:cover;border-radius:8px;display:block;background:radial-gradient(120% 90% at 50% 62%,var(--stage1) 0,var(--stage2) 60%,var(--stage3) 100%)}
 .g-name{min-width:0}.g-name b{display:block;font-size:15px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gtr .g-name b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2} /* 7.11.0 파생 행 이름이 잘리지 않게 두 줄까지 */
 .g-name small,.g-when small,.g-num small{display:block;font-size:12px;color:var(--ink3);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* 7.9.0 부제는 한 줄(전체는 title) */
 .g-when{font-weight:700;white-space:nowrap;min-width:0;font-variant-numeric:tabular-nums}
 .g-num{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -1370,6 +1371,10 @@ body.sub-premium #top .pill.pend{background:#c93f0c;border-color:#c93f0c} /* 3.1
 .w-loc{flex-wrap:wrap;gap:6px}
 .w-loc .btn{min-height:44px}
 .w-trade{margin:10px 0;padding:10px 12px;border-radius:14px;background:var(--soft)}
+.w-jv,.w-lab{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:14px}.w-jv .btn,.w-lab .btn{margin-top:6px} /* 7.11.0 */
+.w-tariff{margin:8px 0}.w-best b{color:var(--ink)}
+.w-fx{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}.w-spark{width:120px;height:24px;flex:none}.w-spark line{stroke:var(--line);stroke-width:1}.w-spark polyline{fill:none;stroke:var(--ink2,var(--ink));stroke-width:1.6}
+.w-lm{margin-top:4px}.w-lm .btn,.w-regs .btn{min-height:44px}.w-why{display:block;max-width:220px;white-space:normal}
 .w-tl{margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.5}
 .w-rank .w-bar.mk span small{font-weight:400}
 .w-makers{display:grid;gap:8px;margin-top:6px}

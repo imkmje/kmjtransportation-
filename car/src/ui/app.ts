@@ -778,7 +778,7 @@ export function startApp(): void {
     const hqOf = (e: typeof L) => e.upkeepHq ?? Math.min(e.upkeep, Q.hqInfo(s).current.upkeep); // 0.5.1 전 장부는 지금 본사 유지비로 나눈다(재무 화면과 같게)
     // 지출 줄: [이름, 이번 달, 전월]. 임원·연구는 0.9.0부터 장부에 따로 있다(예전 달은 월급·일회성에 들어 있음)
     const costs = (e: typeof L): [string, number][] => [['차 원가', e.cogs], [e.execPay === undefined ? '직원·임원 월급' : '직원 월급', e.salaries - (e.execPay ?? 0)], ['임원 월급', e.execPay ?? 0], ['본사 유지비', hqOf(e)], [s.batteryPlant.level || s.batteryPlant.build ? '공장 유지비(배터리 공장 포함)' : '공장 유지비', e.upkeep - hqOf(e)],
-      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장 유지비', e.worldUpkeep ?? 0], ['해외 진출·판매 법인·현지 공장 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['미래 기술 과제(투자·연구소 유지비)', e.future ?? 0], ['특별한 차(착수비·맞춤 제작 부서·초고급차 생산 원가)', e.special ?? 0], ['위기 대비 유지비', e.crisis ?? 0], ['모빌리티 사업(차 구입·운영비·사업장 유지비)', e.mob ?? 0], ['모빌리티 진출비', e.mobInv ?? 0], ['랜드마크(공사비·유지비)', e.land ?? 0], ['신차 공개 행사', e.unveil ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0) - (e.mobInv ?? 0) - (e.unveil ?? 0)]]; // 4.0.0 해외 항목
+      ['개발비', e.dev], ['광고비', e.marketing], ['연구 시작 비용', e.research ?? 0], ['대출 이자', e.interest], ['리콜', e.recall], ['자회사 투자(설립·추가 투자)', e.subInv ?? 0], ['관세', e.tariff ?? 0], ['운송비', e.ship ?? 0], ['판매 법인·현지 공장·연구소 유지비', e.worldUpkeep ?? 0], ['합작 상대 몫(해외 합작 법인 손익)', e.jv ?? 0], ['해외 진출·판매 법인·현지 공장·연구소·전략 모델 투자', e.worldInv ?? 0], ['모터스포츠', e.motor ?? 0], ['미래 기술 과제(투자·연구소 유지비)', e.future ?? 0], ['특별한 차(착수비·맞춤 제작 부서·초고급차 생산 원가)', e.special ?? 0], ['위기 대비 유지비', e.crisis ?? 0], ['모빌리티 사업(차 구입·운영비·사업장 유지비)', e.mob ?? 0], ['모빌리티 진출비', e.mobInv ?? 0], ['랜드마크(공사비·유지비)', e.land ?? 0], ['신차 공개 행사', e.unveil ?? 0], ['일회성 지출(채용 공고·교육·퇴직금·승급·건설 등)', (e.oneOff || 0) - (e.research ?? 0) - (e.subInv ?? 0) - (e.worldInv ?? 0) - (e.mobInv ?? 0) - (e.unveil ?? 0)]]; // 4.0.0 해외 항목
     const cur = costs(L), prev = P ? costs(P) : null;
     const dd = (a: number, b: number | undefined, cost = false) => b === undefined ? '<td class="r d">—</td>' : Math.round(a - b) === 0 ? '<td class="r d">±0</td>' : `<td class="r d ${(a > b) !== cost ? 'pos' : 'neg'}">${money(a - b, true)}</td>`;
     const kp = (label: string, v: string, a: number, b: number | undefined, cls = '') => `<div class="kpi"><small>${label}</small><b class="${longCls(cls, v)}">${v}</b>${b === undefined ? '' : `<small class="${a >= b ? 'pos' : 'neg'}">전월 대비 ${label === '판매' ? `${a - b >= 0 ? '+' : '−'}${num(Math.abs(a - b))}대` : money(a - b, true)}</small>`}</div>`;
@@ -1694,8 +1694,15 @@ export function startApp(): void {
   function genWorldCard(g: Generation): string {
     const s = game!.state, rows = WD.genWorldRows(s, g);
     if (!rows.length) return '';
-    return `<p class="lbl" style="margin-top:12px">권역별 판매 <small class="hint">지난달 · 국내 ${num(g.sales.at(-1) ?? 0)}대</small></p><div class="tblwrap"><table class="tbl w-regs"><tr><th>권역</th><th>수출</th><th class="r">권역 가격</th><th class="r">지난달</th><th class="r">누적</th><th class="r">누적 이익</th></tr>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${r.on ? '수출 중' : '<span class="hint">안 함</span>'}</td><td class="r">${money(r.price)}</td><td class="r">${num(r.sold)}대</td><td class="r">${num(r.total)}대</td><td class="r ${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, true)}</td></tr>`).join('')}</table></div>
+    return `<p class="lbl" style="margin-top:12px">권역별 판매 <small class="hint">지난달 · 국내 ${num(g.sales.at(-1) ?? 0)}대</small></p><div class="tblwrap"><table class="tbl w-regs"><tr><th>권역</th><th>수출</th><th class="r">권역 가격</th><th class="r">지난달</th><th class="r">누적</th><th class="r">누적 이익</th>${config.world.p2.on ? `<th>전략형${ib('term:현지 전략 모델')}</th>` : ''}</tr>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${r.on ? '수출 중' : '<span class="hint">안 함</span>'}</td><td class="r">${money(r.price)}</td><td class="r">${num(r.sold)}대</td><td class="r">${num(r.total)}대</td><td class="r ${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, true)}</td>${config.world.p2.on ? `<td>${lmCell(g.id, r.rid)}</td>` : ''}</tr>`).join('')}</table></div>
       <button class="lnk" data-act="goWorld" data-v="${rows[0].rid}">세계 화면에서 수출·권역 가격 바꾸기</button>`;
+  }
+  /** 7.11.0 현지 전략 모델 칸: 나옴 · n개월 남음 · [전략형 · 개발비] 단추(막혔으면 이유) */
+  function lmCell(id: number, rid: string): string {
+    const c = WD.regionCars(game!.state, rid).find((x) => x.id === id), L = c?.lm; if (!L) return '';
+    if (L.on) return '<span class="gb on">전략형</span>';
+    if (L.left) return `<small class="hint">개발 중 ${L.left}개월 남음</small>`;
+    return `<button class="btn sm" data-act="wLM" data-id="${id}" data-k="${rid}" ${L.error ? 'disabled' : ''} title="${esc(L.error ?? `${L.months}개월, 그 권역 수요 +${Math.round(config.world.p2.lm.sales * 100)}%`)}">전략형 · ${money(L.cost)}</button>${L.error ? `<small class="hint w-why">${esc(L.error)}</small>` : L.gain > 0 ? `<small class="hint">월 이익 +${money(L.gain)} 어림</small>` : ''}`;
   }
   /** 2.0.0 내 차 한 대와 같은 차급의 경쟁 모델(모델 단위 비교): 이름·세대·출시 연도·평론(경쟁 차는 추정)·가격·점유·능력치 막대 */
   function showRivalCompare(id: number): void { // 4.0.0 경쟁사 6곳: 경쟁 모델은 그 차급 점유 상위 3종
@@ -3157,23 +3164,54 @@ export function startApp(): void {
       <p class="hint">${esc(v.taste)}</p><p class="hint">한 달 시장 약 ${num(v.market)}대(앞으로 5년 한 해 ${v.growth >= 0 ? '+' : '−'}${Math.abs(Math.round(v.growth * 100))}%) · 관세 ${Math.round(v.tariffRate * 100)}%(대당 원가에)${ib('term:관세')} · 운송비 대당 ${money(v.shipCost)}${ib('term:운송비')}${v.infra > 0 ? ` · 충전 인프라 ${Math.round(v.infra * 100)}%` : ''}${v.from ? ` · ${v.from}년부터 진출 가능` : ''}</p>`;
     if (!v.open) return `<div class="card w-reg"><h3>${esc(v.name)} <small class="hint">진출 전</small></h3>${taste}
       <div class="kpis">${kpi('진출 조건', esc(v.rule))}${kpi('진출비', money(v.entry))}${kpi('시작 권역 평판', String(Math.round(v.rep)))}</div>
-      ${v.error ? `<div class="badbox">${esc(v.error)}</div>` : ''}<button class="go" data-act="wOpen" data-v="${v.id}" ${v.error ? 'disabled' : ''}>${esc(v.name)} 진출 · ${money(v.entry)}</button>${makersBlock(v.id)}</div>`; // 7.10.0 진출 전에도 현지 경쟁사
+      ${tariffNote(v)}${v.error ? `<div class="badbox">${esc(v.error)}</div>` : ''}<button class="go" data-act="wOpen" data-v="${v.id}" ${v.error ? 'disabled' : ''}>${esc(v.name)} 진출(수출) · ${money(v.entry)}</button>${jvBlock(v)}${regsBlock(v)}${makersBlock(v.id)}</div>`; // 7.10.0 진출 전에도 현지 경쟁사. 7.11.0 관세 안내·합작 법인·규제 예고
     const cars = WD.regionCars(s, v.id), nx = v.officeNext;
     const kp = `<div class="kpis">${kpi('지난달 판매', `${num(v.sold)}<span>대</span>`)}${kpi(`판매 상한${ib('term:판매 상한')}`, `${num(v.cap)}<span>대</span>`)}${kpi('점유', `${(v.share * 100).toFixed(1)}<span>%</span>`)}${kpi('지난달 이익', money(v.profit, true), v.profit >= 0 ? 'pos' : 'neg')}${kpi(`권역 인지도${ib('term:권역 인지도')}`, `${Math.round(v.aw * 100)}<span>%</span>`)}${kpi(`권역 평판${ib('term:권역 평판')}`, String(Math.round(v.rep)))}</div><p class="hint w-rep">권역 평판 지난 12개월 +${v.rep12.toFixed(1)} · 지금 조건의 한 해 최대 +${v.repMax.toFixed(1)}${ib('term:권역 평판 성장')}</p>`; // 7.6.0
     const steps = `<ol class="lv5 w-steps">${config.world.capShare.map((c, i) => `<li class="${i < v.office ? 'done' : i === v.office ? 'on' : ''}"><b>${i}</b><small>${i ? '' : '수출 '}${Math.round(c * 100)}%</small></li>`).join('')}</ol>`; // 7.5.0 등급 줄(0 = 수출만, 판매 상한 = 시장의 몫)
     const need = nx && (nx.hq || nx.rep) ? ` 조건: 본사 ${nx.hq}등급(지금 ${s.hqLevel}), ${esc(v.name)} 평판 ${nx.rep}(지금 ${Math.floor(v.rep)}).` : '';
-    const use = nx ? `<p class="hint w-use">이번 달 이 권역 주문 약 ${num(WD.regionOrders(s, v.id))}대 · 지금 상한 ${num(v.cap)}대 · 승급 뒤 상한 ${num(v.market * nx.capShare)}대</p>` : ''; // 7.5.0 실제 값 안내(기록된 지난달 주문은 상한으로 깎인 값이라 지금 차·가격으로 다시 어림)
+    const use = nx ? `<p class="hint w-use">이번 달 이 권역 주문 약 ${num(WD.regionOrders(s, v.id))}대 · 지금 상한 ${num(v.cap)}대 · 승급 뒤 상한 ${num(v.market * nx.capShare)}대</p>${config.world.p2.on ? `<p class="hint w-best">${v.best > v.office ? `지금 주문과 대당 이익으로는 판매 법인 <b>${v.best}등급</b>까지가 이득입니다.` : `지금 주문과 대당 이익으로는 <b>${v.office}등급</b>이 가장 이득입니다. 더 올리면 유지비가 늘어난 판매보다 큽니다.`}${ib('term:이득인 등급')}</p>` : ''}` : ''; // 7.11.0 이득인 등급 // 7.5.0 실제 값 안내(기록된 지난달 주문은 상한으로 깎인 값이라 지금 차·가격으로 다시 어림)
     const office = `<div class="w-office"><p class="lbl">판매 법인${ib('term:판매 법인')} · ${v.office ? `${v.office}등급 · 월 유지비 ${money(v.upkeep)}` : '없음(수출만)'}</p>${steps}
       ${nx ? `<p class="hint">${nx.level}등급: 투자비 ${money(nx.cost)}, 월 유지비 ${money(nx.upkeep)}, 판매 상한 시장의 ${Math.round(v.capShare * 100)}% → ${Math.round(nx.capShare * 100)}%, 인지도가 더 빨리 오릅니다.${need}</p>${use}<button class="btn" data-act="wOffice" data-v="${v.id}" ${nx.error ? 'disabled' : ''}>판매 법인 ${nx.level}등급 투자 · ${money(nx.cost)}</button>${nx.error ? `<p class="hint">${esc(nx.error)}</p>` : ''}` : '<p class="hint">가장 높은 등급입니다.</p>'}</div>`;
     const auto = `<label class="chk w-auto"><input type="checkbox" data-act="wAuto" data-v="${v.id}" ${v.auto ? 'checked' : ''}> 자동 수출${ib('term:자동 수출')} <small class="hint">이익이 나는 새 차를 넣고 단종·적자 차를 뺍니다</small></label>`;
-    const list = cars.length ? `<div class="tblwrap"><table class="tbl w-cars"><tr><th>차종</th><th>수출</th><th class="r">권역 가격</th><th class="r">지난달</th><th class="r">대당 이익</th><th class="r">누적 이익</th></tr>${cars.map((c) => `<tr><td>${esc(c.name)} <small class="hint">${esc(bodyById(c.body).name)}</small>${c.block ? `<br><small class="neg">${esc(c.block)}</small>` : ''}</td>
+    const list = cars.length ? `<div class="tblwrap"><table class="tbl w-cars"><tr><th>차종</th><th>수출</th><th class="r">권역 가격</th><th class="r">지난달</th><th class="r">대당 이익</th><th class="r">누적 이익</th></tr>${cars.map((c) => `<tr><td>${esc(c.name)} <small class="hint">${esc(bodyById(c.body).name)}</small>${c.block ? `<br><small class="neg">${esc(c.block)}</small>` : ''}${c.lm && (c.on || c.lm.on || c.lm.left) ? `<div class="w-lm">${lmCell(c.id, v.id)}</div>` : ''}</td>
       <td><button class="btn sm ${c.on ? 'ink' : ''}" data-act="wExp" data-id="${c.id}" data-k="${v.id}" data-v="${c.on ? 'off' : 'on'}" ${c.block && !c.on ? 'disabled' : ''} aria-pressed="${c.on}">${c.on ? '수출 중' : '켜기'}</button></td>
       <td class="r"><button class="lnk" data-act="wPrice" data-id="${c.id}" data-k="${v.id}">${money(c.price)}</button><br><small class="hint">${c.manual ? '수동' : '자동'}</small></td><td class="r">${num(c.sold)}대</td><td class="r ${c.unit >= 0 ? 'pos' : 'neg'}">${money(c.unit, true)}</td><td class="r ${c.profit >= 0 ? 'pos' : 'neg'}">${money(c.profit, true)}</td></tr>`).join('')}</table></div>`
       : '<p class="hint">판매 중인 차가 없습니다.</p>';
     const rank = regionRank(v), plant = v.plant ? plantBlock(v, cars) : `<p class="hint w-plant">현지 공장${ib('term:현지 공장')}은 판매 법인 ${config.world.plant.office}등급부터 지을 수 있습니다.</p>`;
     const trade = v.trade.length || v.deal ? `<div class="w-trade"><p class="lbl">무역 사건${ib('term:무역 사건')}</p><ul class="w-tl">${[...v.trade, ...(v.deal ? [v.deal] : [])].map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '';
-    return `<div class="card w-reg"><h3>${esc(v.name)} <small class="hint">${monthLabelOf(v.since!)} 진출 · 누적 ${num(v.total)}대 · 누적 이익 ${money(v.totalProfit, true)}</small></h3>${kp}${office}${plant}${trade}${auto}
+    return `<div class="card w-reg"><h3>${esc(v.name)} <small class="hint">${monthLabelOf(v.since!)} 진출 · 누적 ${num(v.total)}대 · 누적 이익 ${money(v.totalProfit, true)}</small></h3>${kp}${fxLine(v)}${tariffNote(v)}${office}${jvBlock(v)}${v.jv?.since !== null && v.jv ? '' : plant}${labBlock(v)}${trade}${regsBlock(v)}${auto}
       <p class="lbl">수출 차종 <small class="hint">관세 ${money(v.tariff)} · 운송비 ${money(v.ship)}(지난달)</small></p>${list}${taste}${rank}${makersBlock(v.id)}</div>`;
+  }
+  // ----- 7.11.0 세계 시장 2부: 관세 안내·합작 법인·현지 연구소·환율·규제 예고 -----
+  const pct0 = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))}%`;
+  function tariffNote(v: WD.RegionView): string {
+    if (!config.world.p2.on || !v.high || (v.open && (v.plant?.level || v.jv?.since !== null && v.jv))) return '';
+    return `<div class="warnbox w-tariff">관세가 ${Math.round(v.tariffRate * 100)}%(대당 원가에)라 수출로는 남기 어렵습니다. 현지에서 만들면 관세가 0입니다: 합작 법인(바로) 또는 현지 공장(판매 법인 ${config.world.plant.office}등급부터).${ib('term:관세')}</div>`;
+  }
+  function jvBlock(v: WD.RegionView): string {
+    const J = v.jv, X = config.world.p2.jv; if (!J || (v.open && J.since === null && !v.high)) return '';
+    if (J.since !== null) return `<div class="w-jv"><p class="lbl">합작 법인${ib('term:합작 법인')} · 상대 ${esc(J.partner)} 지분 ${Math.round(J.share * 100)}% · ${monthLabelOf(J.since)} 설립</p>
+      <p class="hint">상대 공장에서 만들어 관세·운송비가 없고 국내 공장 한도를 쓰지 않습니다. 최근 12개월 상대 몫 ${money(J.take12, true)}.</p>
+      <p class="hint">지분 인수 값 ${money(J.price)}(상대 지분 × 쌓인 투자 가치와 최근 12개월 권역 이익 × ${X.buyYears}년 중 큰 값). 사면 권역 손익을 모두 가져오고 합작 공장은 현지 공장 ${X.plant}등급(한 달 ${num(config.world.plant.levels[X.plant - 1].capacity)}대)이 됩니다. 그보다 많이 팔면 넘는 차에는 관세가 붙습니다.</p>
+      <button class="btn" data-act="wJVBuy" data-v="${v.id}" ${game!.state.cash < J.price ? 'disabled' : ''}>지분 인수 · ${money(J.price)}</button></div>`;
+    return `<div class="w-jv"><p class="lbl">합작 법인${ib('term:합작 법인')}</p><p class="hint">현지 회사 ${esc(J.partner)}${josa(J.partner, '과/와')} 함께 세웁니다. 투자비 ${money(J.cost)}${v.open ? '' : '(진출 포함)'}, 판매 법인 1등급으로 시작합니다. 상대 공장에서 만들어 관세·운송비가 없고 국내 공장 한도를 쓰지 않습니다. 대신 권역 손익의 ${Math.round(J.share * 100)}%는 상대 몫입니다(적자도 나눕니다). 나중에 지분을 사서 단독 법인이 될 수 있습니다.</p>
+      <button class="btn${v.high ? ' ink' : ''}" data-act="wJV" data-v="${v.id}" ${J.error ? 'disabled' : ''}>합작 법인 설립 · ${money(J.cost)}</button>${J.error ? `<p class="hint">${esc(J.error)}</p>` : ''}</div>`;
+  }
+  function labBlock(v: WD.RegionView): string {
+    const L = v.lab, X = config.world.p2.lab; if (!L) return '';
+    const now = L.level ? ` · 지금 수요 +${Math.round(X.demand[L.level - 1] * 100)}%, 평판 성장 +${Math.round(X.rep[L.level - 1] * 100)}%, 전략 모델 개발 −${Math.round(X.speed[L.level - 1] * 100)}%` : '', n = L.next;
+    return `<div class="w-lab"><p class="lbl">현지 연구소·디자인 센터${ib('term:현지 연구소')} · ${L.level ? `${L.level}등급 · 월 유지비 ${money(L.upkeep)}` : '없음'}</p>${now ? `<p class="hint">${now.slice(3)}</p>` : ''}
+      ${n ? `<p class="hint">${n.level}등급: 투자비 ${money(n.cost)}, 월 유지비 ${money(n.upkeep)}, 그 권역 수요 +${Math.round(n.demand * 100)}%, 권역 평판 성장 +${Math.round(n.rep * 100)}%, 전략 모델 개발 기간 −${Math.round(n.speed * 100)}%.${n.gain > 0 ? ` 지난달 기준 월 이익 약 ${money(n.gain)} 늘어납니다.` : ''}</p><button class="btn" data-act="wLab" data-v="${v.id}" ${n.error ? 'disabled' : ''}>현지 연구소 ${n.level}등급 · ${money(n.cost)}</button>${n.error ? `<p class="hint">${esc(n.error)}</p>` : ''}` : '<p class="hint">가장 높은 등급입니다.</p>'}</div>`;
+  }
+  function fxLine(v: WD.RegionView): string {
+    if (!config.world.p2.on || v.fxTrend.every((x) => x === 0)) return '';
+    const T = v.fxTrend, mx = Math.max(0.02, ...T.map(Math.abs)), w = 120, h = 24, y = (x: number) => (h / 2 - (x / mx) * (h / 2 - 2)).toFixed(1);
+    const pts = T.map((x, i) => `${((i / (T.length - 1)) * w).toFixed(1)},${y(x)}`).join(' '), local = v.plant?.level || (v.jv && v.jv.since !== null);
+    return `<p class="hint w-fx">환율 영향 <b class="${v.fx >= 0 ? 'pos' : 'neg'}">${pct0(v.fx)}</b>(받는 판매 대금${local ? ', 현지 생산으로 줄어든 값' : ''})${ib('term:환율')} <svg class="w-spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="지난 10년 환율 영향 추이"><line x1="0" x2="${w}" y1="${h / 2}" y2="${h / 2}"/><polyline points="${pts}"/></svg><small>지난 10년</small></p>`;
+  }
+  function regsBlock(v: WD.RegionView): string {
+    if (!v.regs.length) return '';
+    return `<div class="w-trade w-rega"><p class="lbl">규제 예고${ib('term:권역 규제')}</p><ul class="w-tl">${v.regs.map((x) => `<li><b>${monthLabelOf(x.at)}</b> ${esc(x.name)}: ${esc(x.what)}${x.cars.length ? [...new Set(x.cars.map((c) => c.fix))].map((f) => `<br><small>${[...new Set(x.cars.filter((c) => c.fix === f).map((c) => `「${esc(c.name)}」`))].join('·')}: ${esc(f)}</small>`).join('') : '<br><small class="hint">지금 판매 중인 차는 걸리지 않습니다.</small>'}</li>`).join('')}</ul></div>`;
   }
   /** 권역 경쟁사 순위(5.5.0 현지 경쟁사·내 자회사 포함) */
   function regionRank(v: WD.RegionView): string {
@@ -3210,7 +3248,7 @@ export function startApp(): void {
     const s = game!.state, v = WD.regionViews(s).find((x) => x.id === id)!;
     sheetBody.innerHTML = `<div class="eyebrow"><i></i>세계 시장</div><h2>${esc(v.name)} 진출</h2><p>${esc(v.taste)}</p>
       <table class="tbl"><tr><td>진출비</td><td class="r">${money(v.entry)}</td></tr><tr><td>한 달 시장 규모</td><td class="r">약 ${num(v.market)}대</td></tr><tr><td>판매 상한(판매 법인 없음)</td><td class="r">${num(v.cap)}대(시장의 ${Math.round(v.capShare * 100)}%)</td></tr><tr><td>관세·운송비</td><td class="r">원가의 ${Math.round(v.tariffRate * 100)}% + ${money(v.shipCost)}/대</td></tr><tr><td>시작 권역 평판·인지도</td><td class="r">${Math.round(v.rep)} · ${Math.round(config.world.awStart * 100)}%</td></tr></table>
-      <p class="note">국내 공장에서 만들어 보내므로 생산 한도를 국내와 나눠 씁니다. 생산이 모자라면 대당 이익이 큰 곳부터 채웁니다. 자동 수출과 자동 권역 가격이 켜진 채로 시작하며, 다음 월 결산부터 팔립니다.</p>
+      ${config.world.p2.on && v.high ? `<p class="note">관세가 높아 수출로는 남기 어렵습니다. 세계 화면의 합작 법인이나 현지 공장(판매 법인 ${config.world.plant.office}등급부터)으로 현지에서 만들면 관세가 0입니다.</p>` : ''}<p class="note">국내 공장에서 만들어 보내므로 생산 한도를 국내와 나눠 씁니다. 생산이 모자라면 대당 이익이 큰 곳부터 채웁니다. 자동 수출과 자동 권역 가격이 켜진 채로 시작하며, 다음 월 결산부터 팔립니다.</p>
       ${v.error ? `<div class="badbox">${esc(v.error)}</div>` : ''}<div class="row end" style="margin-top:12px"><button class="btn" data-act="closeSheet">취소</button><button class="btn ink" data-act="wOpenDo" data-v="${id}" ${v.error ? 'disabled' : ''}>진출 · ${money(v.entry)}</button></div>`;
     openSheet();
   }
@@ -4864,6 +4902,10 @@ export function startApp(): void {
       case 'wOpen': showWorldOpen(v); return;
       case 'wOpenDo': if (game && run(game.command({ type: 'openRegion', region: v }))) { sheet.hidden = true; worldSel = v; toast(`${WD.regionName(v)}에 진출했습니다. 다음 월 결산부터 자동 수출 목록의 차가 팔립니다.`); lastPanel = ''; render(); } return;
       case 'wOffice': showOfficeInvest(v); return;
+      case 'wJV': if (game && run(game.command({ type: 'formJV', region: v }))) { worldSel = v; toast(`${WD.regionName(v)}에 합작 법인을 세웠습니다. 다음 월 결산부터 상대 공장에서 만들어 팝니다.`); lastPanel = ''; render(); } return; // 7.11.0
+      case 'wJVBuy': if (game && run(game.command({ type: 'buyoutJV', region: v }))) { toast(`${WD.regionName(v)} 합작 법인의 상대 지분을 샀습니다. 이제 단독 법인입니다.`); lastPanel = ''; render(); } return;
+      case 'wLab': if (game && run(game.command({ type: 'investLab', region: v }))) { toast(`${WD.regionName(v)} 현지 연구소 ${WD.regionOf(game.state, v)?.lab}등급을 세웠습니다.`); lastPanel = ''; render(); } return;
+      case 'wLM': if (game && run(game.command({ type: 'startLocalModel', generationId: Number(el.dataset.id), region: el.dataset.k ?? '' }))) { toast(`${WD.regionName(el.dataset.k ?? '')} 전략형 개발을 시작했습니다.`); lastPanel = ''; render(); } return;
       case 'wPlant': showPlantBuild(v); return; // 5.5.0 현지 공장
       case 'wPlantDo': if (game && run(game.command({ type: 'buildPlant', region: v }))) { sheet.hidden = true; const b = WD.regionOf(game.state, v)?.plant?.build; toast(`${WD.regionName(v)} 현지 공장 ${b?.level ?? ''}등급을 짓기 시작했습니다. ${b ? `${b.doneMonth - monthOf(game.state.week)}개월 뒤 완공됩니다.` : ''}`); lastPanel = ''; render(); } return;
       case 'wLoc': { if (!game) return; const rid = el.dataset.k ?? '', id = Number(el.dataset.id), cur = WD.regionCars(game.state, rid).filter((c) => c.on && c.local).map((c) => c.id), next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
