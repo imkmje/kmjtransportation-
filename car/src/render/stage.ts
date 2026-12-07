@@ -20,6 +20,13 @@ const ERA_LOOK: [number, { key: number; sky: number; ground: number; disc: numbe
 /** 출시 연출 조명 단계: off 평소, dark 어두운 무대에 뒤 윤곽광만(실루엣), lit 스포트라이트 */
 export type RevealLight = 'off' | 'dark' | 'lit';
 const SHOWCASE = { main: .8, rim: 1.35, spot: .75, env: 1.1 }; // 5.9.0 전시대 조명
+/** 7.4.0 무대 대신 그릴 다른 장면(거리 풍경). 같은 렌더러·캔버스를 쓴다(WebGL 컨텍스트를 더 만들지 않는다) */
+export interface ExtScene {
+  scene: THREE.Scene; cam: THREE.PerspectiveCamera; pixelRatio: number;
+  attach(R: THREE.WebGLRenderer): void; tick(dt: number): void; resize(w: number, h: number): void;
+  drag(dx: number): void; tap(nx: number, ny: number): void; // nx·ny: 캔버스 안 위치(−1~1, 위가 +1)
+  spent?(ms: number): void; // 한 프레임의 갱신 + 그리기 명령 시간(자바스크립트 쪽, 점검용)
+}
 
 export class Stage {
   private R: THREE.WebGLRenderer;
@@ -132,13 +139,16 @@ export class Stage {
     // 끌어서 돌리기
     let drag = false, lx = 0, idle = 0;
     table.rotation.y = -.65;
-    canvas.onpointerdown = e => { drag = true; lx = e.clientX; canvas.setPointerCapture(e.pointerId); };
-    canvas.onpointermove = e => { if (drag) { table.rotation.y += (e.clientX - lx) * .008; lx = e.clientX; idle = 2.5; } };
-    canvas.onpointerup = canvas.onpointercancel = () => { drag = false; };
+    let d0 = [0, 0];
+    canvas.onpointerdown = e => { drag = true; lx = e.clientX; d0 = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); };
+    canvas.onpointermove = e => { if (drag) { if (this.ext) this.ext.drag(e.clientX - lx); else table.rotation.y += (e.clientX - lx) * .008; lx = e.clientX; idle = 2.5; } };
+    canvas.onpointerup = e => { drag = false; const b = canvas.getBoundingClientRect(); if (this.ext && Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) < 8 && b.width) this.ext.tap((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); };
+    canvas.onpointercancel = () => { drag = false; };
     let last = performance.now();
     const loop = this.loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
       const dt = Math.min(.05, Math.max(0, now - last) / 1000); last = now; // 멈췄다 다시 그릴 때 한 번에 튀지 않게 0.05초로 자른다
+      if (this.ext) { const t0 = performance.now(); this.ext.tick(dt); R.render(this.ext.scene, this.ext.cam); this.ext.spent?.(performance.now() - t0); return; }
       if (idle > 0) idle -= dt;
       else if (!drag && this.aimYaw != null) { // 고르는 부품이 보이는 각도로 부드럽게 돈다(가까운 쪽으로)
         const df = Math.atan2(Math.sin(this.aimYaw - table.rotation.y), Math.cos(this.aimYaw - table.rotation.y));
@@ -190,6 +200,7 @@ export class Stage {
   private size() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
+    if (this.ext) { this.R.setSize(w, h, false); this.ext.resize(w, h); return; }
     const cam = this.cam;
     this.R.setSize(w, h, false); cam.aspect = w / h;
     // 0.9.0 무대가 좁고 길어져(화면의 약 40%) 원판 전체 대신 차 길이(약 5m)에 맞춰 당긴다: 차가 폭의 약 85%를 채워 작아 보이지 않게(원판 가장자리는 잘려도 된다)
@@ -304,7 +315,23 @@ export class Stage {
     return url;
   }
 
+  // ---------- 7.4.0 거리 풍경 ----------
+  private ext: ExtScene | null = null;
+  /** 무대 대신 다른 장면을 그린다(null이면 무대로). 화질 단계의 화소 비율, 그림자 맵은 그 장면이 정한 때만 다시 그린다 */
+  setExt(x: ExtScene | null): void {
+    if (x === this.ext) return;
+    this.ext = x;
+    this.R.setPixelRatio(x ? x.pixelRatio : Math.min(devicePixelRatio || 1, 2));
+    this.R.shadowMap.autoUpdate = !x; this.R.shadowMap.needsUpdate = true;
+    x?.attach(this.R);
+    this.size();
+  }
+  /** 화질을 바꾼 뒤 화소 비율을 다시 맞춘다 */
+  refit(): void { if (this.ext) { this.R.setPixelRatio(this.ext.pixelRatio); this.size(); } }
+  get renderer(): THREE.WebGLRenderer { return this.R; }
+
   snapshot(): string {
+    if (this.ext) { this.R.render(this.ext.scene, this.ext.cam); return this.canvas.toDataURL('image/png'); }
     this.R.render(this.scene, this.cam); // 버퍼가 지워지기 전에 같은 틱에서 읽는다
     return this.canvas.toDataURL('image/png');
   }

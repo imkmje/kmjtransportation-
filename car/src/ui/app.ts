@@ -10,6 +10,7 @@ import { diffOf } from '../sim/difficulty';
 import { STATS, type Challenge, type ScenarioId, type TraitId, type StartCondition, type ExecRole, type Battery, type Budget, type CommandResult, type Difficulty, type NewsCategory, type DevWeekEvent, type GameEvent, type Generation, type NotifyTopic, type PricePolicy, type Project, type ProjectSpec, type Role, type Staff, type StaffWin, type Stat, type Stats, type SubKind, type SubStrategy, type SubCharacter, type PriceBand, type Subsidiary } from '../sim/types';
 type LuxView = Q.LuxView;
 import { Stage } from '../render/stage';
+import { StreetScene, streetStats, type Quality } from '../render/street';
 import { silhouetteSvg } from '../render/silhouette';
 import { GRILLE, LAMP, describeLook } from '../render/variant';
 import type { CarLook } from '../render/look';
@@ -35,7 +36,7 @@ import { bodyFit, carFit, fitTable, segWeights } from '../sim/fit';
 import { loanButtons, type LoanBtn } from '../sim/finance';
 import type { RoadmapItem } from '../sim/types';
 
-type Screen = 'roadmap' | 'fit' | 'unveil' | 'museum' | 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor' | 'special'; // special: 5.9.0 차 › 특별한 차 // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
+type Screen = 'street' | 'roadmap' | 'fit' | 'unveil' | 'museum' | 'today' | 'garage' | 'start' | 'plan' | 'lift' | 'derive' | 'dev' | 'launch' | 'research' | 'company' | 'fin' | 'records' | 'rivals' | 'motor' | 'special'; // special: 5.9.0 차 › 특별한 차 // motor: 5.6.0 시장 › 모터스포츠 // derive: 1.3.0 파생 모델 고르기, today·rivals: 5.0.0
 /** 5.0.0 아래쪽 주 메뉴 7탭. 기존 화면(Screen)을 탭 아래로 묶는다(mainTab) */
 type Main = 'today' | 'car' | 'research' | 'people' | 'group' | 'market' | 'fin';
 type PlanTab = 'sum' | 'prev' | 'body' | 'look' | 'seg' | 'power' | 'opt' | 'dir' | 'budget';
@@ -1133,7 +1134,7 @@ export function startApp(): void {
     }
     isShow = false;
     const v: View = sx && screen !== 'plan' ? (screen === 'garage' ? subGarageView(sx.id) : screen === 'dev' ? subDevView(sx.id) : screen === 'records' ? subRecordsView(sx.id) : { ov: '', panel: subBar(sx) + subDetailView(sx.id), look: undefined })
-      : screen === 'today' ? todayView() : screen === 'rivals' ? { ov: '', panel: rivalsView(), look: undefined } : screen === 'motor' ? { ov: '', panel: motorView(), look: undefined } : screen === 'special' ? specialView() : screen === 'museum' ? museumView() : screen === 'roadmap' ? roadmapView() : screen === 'fit' ? { ov: '', panel: fitView(), look: undefined }
+      : screen === 'today' ? todayView() : screen === 'rivals' ? { ov: '', panel: rivalsView(), look: undefined } : screen === 'motor' ? { ov: '', panel: motorView(), look: undefined } : screen === 'special' ? specialView() : screen === 'museum' ? museumView() : screen === 'street' ? streetViewUI() : screen === 'roadmap' ? roadmapView() : screen === 'fit' ? { ov: '', panel: fitView(), look: undefined }
       : screen === 'garage' ? (garageSub && s.subs?.some((x) => x.id === garageSub!.id) ? subGarageView(garageSub.id, true) : garageView()) : screen === 'start' ? startView() : screen === 'plan' ? planView() : screen === 'lift' ? liftView() : screen === 'derive' ? deriveView()
       : screen === 'dev' ? devView() : screen === 'launch' ? launchView() : screen === 'unveil' ? unveilView()
       : { ov: '', panel: screen === 'company' ? companyView() : screen === 'research' ? researchTab() : screen === 'fin' ? finTab() : recordsView(), look: undefined };
@@ -1141,7 +1142,7 @@ export function startApp(): void {
     // 5.5.1 운영 전환의 차고·개발 전환은 왼쪽 목록이 맡는다(구역 줄 없음)
     { const mt = mainTab(), flow = mt === 'car' && !sx && deciding(), carMode = mt === 'car' && !flow && (!sx || screen !== 'plan'), side = $('#side'), m = $('#main'); side.hidden = !carMode; m.classList.toggle('flow', flow); // 기획·출시 흐름은 왼쪽 목록 없이 무대 + 넓은 패널(기존 배치)
       if (carMode) { const h = sx ? subSideList(sx) : sideList(); if (side.dataset.v !== h) { side.dataset.v = h; side.innerHTML = h; } }
-      m.classList.toggle('car', carMode); m.classList.toggle('show', carMode && isShow); m.classList.toggle('today', screen === 'today' && !sx);
+      m.classList.toggle('car', carMode); m.classList.toggle('show', carMode && isShow); m.classList.toggle('street', screen === 'street' && !sx); m.classList.toggle('today', screen === 'today' && !sx);
       for (const t of ['today', 'car', 'research', 'people', 'group', 'market', 'fin']) m.classList.toggle(`t-${t}`, mt === t);
       setVar(m, '--mainh', `${m.clientHeight}px`); setVar(document.body, '--toph', `${Math.round($('#top').getBoundingClientRect().bottom)}px`); }
     $('#main').classList.toggle('full', v.look === undefined && !v.office);
@@ -1150,6 +1151,7 @@ export function startApp(): void {
     { const kb = $('#keys'), kh = v.look !== undefined && !v.office ? v.keys ?? '' : ''; if (kb.dataset.v !== kh) { kb.dataset.v = kh; kb.innerHTML = kh; } kb.hidden = !kh; $('#main').classList.toggle('haskeys', !!kh); } // 0.9.0 무대 아래 핵심 수치 띠
     placeToasts();
     showOffice(v.office ?? null);
+    streetOn(screen === 'street' && !sx); // 7.4.0 거리: 무대 대신 거리 장면, 떠나면 자원 해제
     stage?.setZoom(photo ? 1.1 : $('#main').classList.contains('show') ? 1.32 : 1);
     if (v.look !== undefined && !v.office) showLook(v.look);
     const sk = `${mainTab()}|${screen}|${screen === 'company' ? coTab + pSec : screen === 'records' ? recTab : ''}|${sx?.id ?? ''}`, entered = watchScreen(sk); // 7.2.1 화면 키: 탭·구역이 바뀐 때만 진입 움직임
@@ -1195,7 +1197,7 @@ export function startApp(): void {
   }
   // ---------- 5.0.0 주 메뉴 7탭 ----------
   let pSec: 'staff' | 'hire' | 'elite' = 'staff'; // 5.1.0 사람 탭 구역
-  let devFrom: 'car' | 'people' = 'car', mkLast: 'rivals' | 'world' | 'awards' | 'motor' = 'rivals', isShow = false;
+  let devFrom: 'car' | 'people' = 'car', mkLast: 'rivals' | 'world' | 'awards' | 'motor' | 'street' = 'rivals', isShow = false;
   /** 지금 화면이 속한 주 메뉴 탭 */
   function mainTab(): Main {
     const sx = curSub();
@@ -1205,7 +1207,7 @@ export function startApp(): void {
       case 'dev': return devFrom;
       case 'research': return 'research';
       case 'company': return coTab === 'staff' || coTab === 'exec' ? 'people' : coTab === 'world' ? 'market' : 'group';
-      case 'rivals': case 'motor': case 'fit': return 'market'; // fit: 7.2.0 치트 궁합 표
+      case 'rivals': case 'motor': case 'fit': case 'street': return 'market'; // fit: 7.2.0 치트 궁합 표, street: 7.4.0 거리
       case 'records': return recTab === 'awards' ? 'market' : 'fin';
       case 'fin': return 'fin';
       default: return 'car';
@@ -1223,7 +1225,7 @@ export function startApp(): void {
       case 'research': go('research'); return;
       case 'people': if (coTab !== 'staff' && coTab !== 'exec') coTab = 'staff'; go('company'); return;
       case 'group': if (!['sum', 'hq', 'factory', 'sub', 'mob', 'land', 'chron'].includes(coTab)) coTab = 'sum'; go('company'); return;
-      case 'market': if (mkLast === 'world') { coTab = 'world'; go('company'); } else if (mkLast === 'awards') { recTab = 'awards'; go('records'); } else go(mkLast === 'motor' ? 'motor' : 'rivals'); return;
+      case 'market': if (mkLast === 'world') { coTab = 'world'; go('company'); } else if (mkLast === 'awards') { recTab = 'awards'; go('records'); } else go(mkLast === 'motor' ? 'motor' : mkLast === 'street' ? 'street' : 'rivals'); return;
       case 'fin': go('fin'); return;
     }
   }
@@ -1231,7 +1233,7 @@ export function startApp(): void {
   const SECS: Partial<Record<Main, [string, string, string][]>> = {
     people: [['psec', 'staff', '직원'], ['psec', 'hire', '채용'], ['psec', 'elite', '직속 전담팀'], ['cotab', 'exec', '임원'], ['sec', 'office', '사무실']],
     group: [['cotab', 'sum', '그룹 종합'], ['cotab', 'hq', '본사'], ['cotab', 'factory', '공장'], ['cotab', 'sub', '자회사'], ['cotab', 'mob', '모빌리티'], ['cotab', 'land', '랜드마크'], ['cotab', 'chron', '연대기']], // 6.0.0 연대기, 6.3.0 모빌리티, 6.4.0 랜드마크
-    market: [['sec', 'rivals', '경쟁사'], ['cotab', 'world', '세계'], ['sec', 'motor', '모터스포츠'], ['rectab', 'awards', '시상식']], // 5.6.0 모터스포츠
+    market: [['sec', 'rivals', '경쟁사'], ['cotab', 'world', '세계'], ['sec', 'motor', '모터스포츠'], ['rectab', 'awards', '시상식'], ['sec', 'street', '거리']], // 7.4.0 거리 // 5.6.0 모터스포츠
     fin: [['sec', 'fin', '재무'], ['sec', 'records', '기록']],
   };
   /** 5.1.0 탭 머리: 지금 상태 한 줄 + 핵심 숫자 3~4개(사람·그룹·시장·재무) */
@@ -2114,11 +2116,74 @@ export function startApp(): void {
       g.font = '500 30px system-ui, sans-serif'; g.fillStyle = light ? '#4a5568' : '#c9d0da'; g.fillText(cars.length > 1 ? cars.map((y) => y.sub).join('  ·  ') : x.sub, 64, 180);
       g.fillStyle = '#FFC94A'; g.fillRect(64, 60, 56, 6);
     }
+    return downloadPng(c, `car-photo-${x.look.era ?? ''}-${P.angle}${cars.length > 1 ? '-pair' : ''}.png`);
+  }
+  /** PNG 내려받기. 큰 data URL은 파일 이름이 빠지는 브라우저가 있어 Blob 주소로. 파일 이름은 영문(한글 이름을 버리는 브라우저가 있다) */
+  async function downloadPng(c: HTMLCanvasElement, name: string): Promise<string | null> {
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png')); if (!blob) return null;
-    const url = URL.createObjectURL(blob), a = document.createElement('a'); // 큰 data URL은 파일 이름이 빠지는 브라우저가 있어 Blob 주소로. 파일 이름은 영문(한글 이름을 버리는 브라우저가 있다)
-    a.href = url; a.download = `car-photo-${x.look.era ?? ''}-${P.angle}${cars.length > 1 ? '-pair' : ''}.png`; document.body.append(a); a.click(); a.remove();
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     return url;
+  }
+
+  // ----- 7.4.0 거리 풍경(시장 탭 구역): 무대의 렌더러로 거리 장면을 그린다. 보기 전용(sim을 바꾸지 않는다) -----
+  const ST_Q_KEY = 'car-company-street-q', ST_STAGE = ['1970년대 거리', '1980~90년대 거리', '2000~2010년대 거리', '2020년대 이후 거리'];
+  let street: StreetScene | null = null, stView: Q.StreetView | null = null, stKey = '', stRegion = 'domestic', stPick: string | null = null;
+  let stQ: Quality = (() => { try { const q = localStorage.getItem(ST_Q_KEY); return q === 'low' || q === 'high' ? q : 'mid'; } catch { return 'mid'; } })();
+  /** 거리 화면에 들어오면 장면을 만들어 무대에 걸고, 떠나면 무대로 되돌리고 버린다 */
+  function streetOn(on: boolean): void {
+    if (on && stage && !street) { street = new StreetScene(stQ); street.onPick = (k) => { stPick = k; lastOv = ''; render(); }; stKey = ''; }
+    if (!on && street) { stage?.setExt(null); street.dispose(); street = null; stKey = ''; stPick = null; return; }
+    if (!street || !stView || !game) return;
+    street.still = still(); // 7.2.1 움직임 줄이기: 차가 멈춘 정지 화면
+    const s = game.state, key = `${stView.month}|${stView.region}|${stQ}|${stView.count}`;
+    if (key !== stKey) { // 달이 바뀌면 구성만 새로(다니는 차는 길 끝을 지날 때 천천히 바뀐다)
+      stKey = key;
+      street.setSpec({ stage: stView.stage, region: stView.region, quality: stQ, chargers: Math.round(stView.charge * config.street.chargers), landmarks: stView.landmarks, myColor: '#FFC94A', parked: config.street.parked, seed: s.seed * 7 + stView.stage * 131 + stView.region.length * 17,
+        cars: stView.cars.map((c) => ({ key: c.key, look: stLook(c), n: c.n, ...(c.taxi ? { taxi: true } : {}), ...(c.mob ? { mob: c.mob } : {}) })) });
+      stage!.setExt(street); if (stage!.renderer.getPixelRatio() !== street.pixelRatio) stage!.refit(); // 화질이 바뀐 때만(캔버스 크기를 다시 정하면 한 번 지워져 깜빡인다)
+    }
+  }
+  /** 거리 차의 모습: 내 차는 그 세대의 실제 모습·색, 자회사는 모델 모습, 경쟁사는 시장 탭 그림과 같은 모습(회사 색), 현지 업체는 차급·시대로 */
+  function stLook(c: Q.StreetCar): CarLook {
+    const s = game!.state, g = c.genId !== undefined ? Q.generationById(s, c.genId) : undefined;
+    if (g) return genLook(g);
+    const sub = c.subId !== undefined ? s.subs?.find((x) => x.id === c.subId) : undefined, md = sub?.models.find((m) => m.body === c.body);
+    if (sub && md) return subLook(Q.subModelView(s, sub, md));
+    const seed = c.seed ?? 0, pal = c.kind === 'rival' ? RIVAL_PAINT[c.owner] ?? [PAINT[4][1]] : c.color ? [c.color] : ['#e9ecef', '#9aa3ad', '#5f6670', '#d8cfc0'];
+    return lookOf({ body: c.body, powertrain: c.ev ? 'ev' : 'gasoline', tier: 2, color: pal[seed % pal.length], wheels: 1, year: c.year, chassisSeed: seed, faceSeed: seed >>> 3 });
+  }
+  function streetViewUI(): View {
+    const s = game!.state, regs = Q.streetRegions(s);
+    if (!regs.find((r) => r.id === stRegion)?.open) stRegion = 'domestic';
+    const cap = config.street.cap[stQ];
+    if (!stView || stView.month !== monthOf(s.week) || stView.region !== stRegion || stView.cap !== cap) { stView = Q.streetView(s, stRegion, cap); if (stPick && !stView?.cars.some((c) => c.key === stPick)) stPick = null; }
+    const V0 = stView!, pct = (v: number) => `${(v * 100).toFixed(v < .1 ? 1 : 0)}%`;
+    const pk = stPick ? V0.cars.find((c) => c.key === stPick) : undefined, po = pk && V0.owners.find((o) => o.id === pk.owner);
+    const band = pk && po ? `<div class="ov st-band" role="status"><span><b>${esc(pk.name)}</b><small>${esc(pk.company)}${po.nem ? ' · 숙적' : ''} · ${pk.year}년 출시 · ${pk.onSale ? '판매 중' : '단종'}${pk.taxi ? ' · 택시' : ''}${pk.mob ? ' · 모빌리티 사업 차 포함' : ''}</small><small>이 거리에서 ${esc(pk.company)} 차 ${pct(po.share)} · 이 차 ${pct(pk.stock / Math.max(1, V0.total))}</small></span><button class="ab-x" data-act="stClose" aria-label="고른 차 닫기">×</button></div>` : '';
+    const ov = `<div class="ov tl st-ov"><div class="eyebrow"><i></i>${esc(V0.regionName)} · ${V0.year}년 · ${ST_STAGE[V0.stage]}</div></div><div class="ov bl">끌어서 좌우로 돌려 보기 · 차를 누르면 이름</div>${band}`;
+    const sum = V0.total <= 0 ? '이 거리에는 아직 다니는 차가 없습니다.' : V0.mine100 > 0 ? `이 거리의 차 100대 가운데 <b>내 차 ${V0.mine100}대</b>${V0.sub100 ? ` · 내 브랜드 차 ${V0.sub100}대` : ''}` : `아직 이 거리에 내 차가 거의 없습니다${V0.sub100 ? ` · 내 브랜드 차 ${V0.sub100}대` : ''}`;
+    const top = V0.myTop.length ? `<p class="hint st-top">가장 많이 보이는 내 차: ${V0.myTop.map((x) => `<b>${esc(x.name)}</b> ${Math.max(1, x.n) === x.n ? `${x.n}대` : '1대 미만'}`).join(' · ')}</p>` : '';
+    const legend = `<div class="st-leg" role="list">${V0.owners.filter((o) => o.share >= .005).map((o) => `<button class="st-lg${pk?.owner === o.id ? ' on' : ''}" role="listitem" data-act="stLegend" data-v="${esc(o.id)}"><i style="background:${o.color}"></i><span><b>${esc(o.kind === 'mine' ? `${o.name}(내 회사)` : o.name)}</b>${o.nem ? '<em class="nem-tag">숙적</em>' : ''}<small>${o.kind === 'sub' ? '내 브랜드 · ' : o.kind === 'maker' ? '현지 경쟁사 · ' : ''}${pct(o.share)} · 지금 ${o.n}대</small></span></button>`).join('')}</div>`;
+    const reg = `<div class="seg st-reg" role="group" aria-label="권역">${regs.map((r) => `<button data-act="stRegion" data-v="${r.id}" aria-pressed="${stRegion === r.id}"${r.open ? '' : ' disabled title="진출하지 않은 권역"'}>${esc(r.name)}${r.open ? '' : '<small>진출 전</small>'}</button>`).join('')}</div>`;
+    const qs = `<div class="seg st-q" role="group" aria-label="화질">${([['low', '낮음'], ['mid', '보통'], ['high', '높음']] as const).map(([q, l]) => `<button data-act="stQ" data-v="${q}" aria-pressed="${stQ === q}">${l}<small>${config.street.cap[q]}대</small></button>`).join('')}</div>`;
+    const card = `<div class="card st-card"><p class="lbl">거리 풍경${ib('term:거리 풍경')} · ${esc(V0.regionName)}</p>${reg}<p class="st-sum">${sum}</p>${top}
+      <p class="hint">${V0.year}년 · ${ST_STAGE[V0.stage]} · 지금 이 거리에 ${V0.count}대${V0.stage >= 2 ? ` · 충전 인프라 ${Math.round(V0.charge * 100)}%` : ''}</p>
+      <p class="lbl" style="margin-top:10px">이 거리의 회사(남아 다니는 차 기준)</p>${legend}
+      <p class="lbl" style="margin-top:10px">화질</p>${qs}<button class="btn ink" data-act="stSave" style="width:100%;margin-top:10px">사진 저장</button></div>`;
+    return { ov, panel: card, look: null };
+  }
+  /** 거리 사진: 지금 장면을 1600×1000 PNG로(가운데를 잘라 맞춤) + 권역·연도 글자 */
+  async function saveStreet(): Promise<string | null> {
+    if (!stage || !street || !stView) return null;
+    const img = await loadImg(stage.snapshot()), W = 1600, H = 1000, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d')!, k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k;
+    g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+    g.fillStyle = 'rgba(11,31,58,.72)'; g.fillRect(0, H - 110, W, 110); g.fillStyle = '#FFC94A'; g.fillRect(64, H - 84, 56, 6);
+    g.fillStyle = '#FFFFFF'; g.font = '700 40px system-ui, sans-serif'; g.fillText(`${stView.regionName} 거리 · ${stView.year}년`, 140, H - 64);
+    g.font = '500 26px system-ui, sans-serif'; g.fillStyle = '#F5F7FA'; g.fillText(stView.mine100 > 0 ? `이 거리의 차 100대 가운데 내 차 ${stView.mine100}대` : ST_STAGE[stView.stage], 140, H - 28);
+    return downloadPng(c, `street-${stView.year}-${stView.region}.png`);
   }
 
   // ----- 5.9.0 특별한 차(차 탭 구역): 콘셉트카·초고급차 목록과 새로 만들기, 전시 무대 -----
@@ -4548,6 +4613,11 @@ export function startApp(): void {
       case 'phHide': case 'phShow': if (photo) { photo.bar = a === 'phShow'; photoUI(); } return;
       case 'phSave': { const u = await savePhoto(); if (u) toast('사진을 PNG로 저장했습니다.'); else err('사진을 만들 수 없습니다(3D 무대를 쓸 수 없는 기기).'); return; }
       case 'phClose': photo = null; photoUI(); lastPanel = ''; render(); return;
+      case 'stRegion': stRegion = v; stPick = null; street?.highlight(null); lastPanel = ''; lastOv = ''; render(); return; // 7.4.0 거리
+      case 'stQ': stQ = v as Quality; try { localStorage.setItem(ST_Q_KEY, stQ); } catch { /* 저장 불가 */ } lastPanel = ''; render(); return;
+      case 'stLegend': { const k = stView?.cars.filter((c) => c.owner === v).sort((a, b) => b.n - a.n)[0]?.key ?? null; if (!street?.highlight(k)) { stPick = null; toast('지금 이 거리에는 그 회사 차가 다니지 않습니다.'); } return; }
+      case 'stClose': street?.highlight(null); return;
+      case 'stSave': { const u = await saveStreet(); if (u) toast('거리 사진을 PNG로 저장했습니다.'); else err('사진을 만들 수 없습니다(3D 무대를 쓸 수 없는 기기).'); return; }
       case 'spOpen': spSel = null; devFrom = 'car'; go('special'); return;
       case 'spGo': sheet.hidden = true; closeDrawer(); if (v === 'halo') { spSel = null; spMake.kind = 'halo'; } else spSel = Number(v) || null; go('special'); return;
       case 'spSel': spSel = el.dataset.id ? Number(el.dataset.id) : null; lastPanel = ''; render(); $('#main').scrollTo({ top: 0, behavior: 'smooth' }); return; // 6.0.1 고른 차가 무대에 보이게(위쪽 카드 높이가 바뀌어 목록이 튀던 것도 함께)
@@ -4600,7 +4670,7 @@ export function startApp(): void {
       case 'later': { sheet.hidden = true; if (screen === 'today') { const L = todayList(), i = L.findIndex((x) => x.key === (todaySel ?? L[0]?.key)); todaySel = L[i + 1]?.key ?? ''; lastPanel = ''; } render(); return; } // 오늘 탭: 다음 일로
       // ---- 5.0.0 주 메뉴·오늘 탭·차 탭 ----
       case 'psec': pSec = v as typeof pSec; coTab = 'staff'; screen = 'company'; lastPanel = ''; render(); panel.scrollTop = 0; return;
-      case 'sec': if (v === 'office') { devFrom = 'people'; devSel = null; go('dev'); } else if (v === 'rivals') { mkLast = 'rivals'; go('rivals'); } else if (v === 'motor') { mkLast = 'motor'; go('motor'); } else if (v === 'fit') go('fit'); else if (v === 'records') { if (recTab === 'awards') recTab = 'cars'; go('records'); } else go('fin'); return;
+      case 'sec': if (v === 'office') { devFrom = 'people'; devSel = null; go('dev'); } else if (v === 'rivals') { mkLast = 'rivals'; go('rivals'); } else if (v === 'motor') { mkLast = 'motor'; go('motor'); } else if (v === 'street') { mkLast = 'street'; go('street'); } else if (v === 'fit') go('fit'); else if (v === 'records') { if (recTab === 'awards') recTab = 'cars'; go('records'); } else go('fin'); return;
       case 'tdSel': { const L = todayList(), cur = todaySel === null ? L[0]?.key ?? '' : todaySel, k = el.dataset.k ?? ''; todaySel = !todayWide() && cur === k ? '' : k; lastPanel = ''; render(); return; }
       case 'tdReports': showTodo('reports'); return;
       case 'alertGo': $('#alertbar').hidden = true; showChoice(); return;
@@ -5148,6 +5218,7 @@ export function startApp(): void {
     get garageId() { return garageId; }, get coTab() { return coTab; }, get recTab() { return recTab; }, get mainTab() { return mainTab(); }, get todaySel() { return todaySel; }, get garageSum() { return garageSum; }, goTarget, showMonth, goCo, showYearReport, showSettings, showReview: (id: number) => { const g = game && Q.generationById(game.state, id); if (g) showReview(g); }, // goCo(4.0.0 점검용), 5.5.1 탭 안 전체 구역 점검용
     get noteSet() { return noteSet; }, get photo() { return photo; }, savePhoto, // 6.0.0 점검용
     get motion() { return { off: still(), rolling: roller.busy }; }, // 7.2.1 점검용
+    get street() { return { on: !!street, view: stView, pick: stPick, stats: streetStats, q: stQ, region: stRegion, scene: street }; }, saveStreet, // 7.4.0 점검용
     // 1.3.0 점검용: 알림 유형 켜고 끄기(기기 저장소에는 쓰지 않음)
   };
 
