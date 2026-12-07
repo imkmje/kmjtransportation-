@@ -1764,7 +1764,7 @@ if (on('ui090')) { const gctx = await browser.newContext({ viewport: { width: 13
     await carTable(gp); const gid0 = await GG(() => window.__car.game.state.nameplates.flatMap((n) => n.generations).find((x) => x.status === 'onSale').id);
     await gp.locator(`.gtable [data-act="gopen"][data-id="${gid0}"]`).click(); await gp.waitForTimeout(200);
     if (!(await gp.locator('details.fold[data-fold="pnl"][open]').count())) await gp.click('details.fold[data-fold="pnl"] > summary');
-    await gp.locator('#panel .pnl-card').scrollIntoViewIfNeeded(); const a1 = await clipped('#panel');
+    await gp.locator('#panel :is(.pnl-card, .pnl-hist)').first().scrollIntoViewIfNeeded(); const a1 = await clipped('#panel'); // 7.8.0 손익 이력이 있으면 한 카드
     if (M2) await gp.screenshot({ path: `${M2}/pnl-long-${w}x${h}.png` });
     await gp.click('#tabs button[data-tab="fin"]'); const a2 = await clipped('#panel');
     await tab5(gp, 'group', 'cotab', 'sum'); const a3 = await clipped('#panel');
