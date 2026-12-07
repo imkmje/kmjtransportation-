@@ -3624,8 +3624,8 @@ if (on('patch601')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await shot('museum-subgen');
   // 세계 지도 글자가 윤곽 안에, 누르는 줄·정렬 단추 44px
   await AG(() => window.__car.goCo('world')); await ap.waitForSelector('#panel .wmap');
-  const mapOk = await AG(() => [...document.querySelectorAll('#panel .wm-r[data-act]')].every((g) => { const b = g.querySelector('path').getBBox(); return [...g.querySelectorAll('text')].every((t) => { const r = t.getBBox(); return r.x >= b.x && r.x + r.width <= b.x + b.width; }); }));
-  check(`6.0.1 세계 지도: 권역 글자가 윤곽 안(유럽 '법인 1등급')(${tag})`, mapOk && (await ap.locator('#panel .wm-r[data-v="eu"] .wm-sub').textContent()) === '법인 1등급');
+  const mapOk = await AG(() => [...document.querySelectorAll('#panel .wm-r[data-act]')].every((g) => { const b = g.querySelector('path, rect').getBBox(); return [...g.querySelectorAll('text')].every((t) => { const r = t.getBBox(); return r.x >= b.x && r.x + r.width <= b.x + b.width; }); }));
+  check(`6.0.1 세계 지도: 권역 글자가 윤곽 안(유럽 '법인 1', 7.10.0 블록 지도부터 줄임말)(${tag})`, mapOk && (await ap.locator('#panel .wm-r[data-v="eu"] .wm-sub').textContent()) === '법인 1', String(mapOk));
   check(`6.0.1 세계 표의 누르는 줄 44px(${tag})`, await AG(() => [...document.querySelectorAll('#panel .w-sum tr[data-act]')].every((r) => r.getBoundingClientRect().height >= 44)));
   await shot('world');
   await AG(() => window.__car.goCo('staff')); await ap.waitForTimeout(300);
