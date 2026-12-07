@@ -161,10 +161,10 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 .paint[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)}
 
 /* 능력치 막대 */
-.stat{display:grid;grid-template-columns:62px minmax(0,1fr) 34px;gap:10px;align-items:center;font-size:13px;font-weight:600;margin-bottom:8px}
+.stat{display:grid;grid-template-columns:62px minmax(0,1fr) minmax(34px,max-content);gap:10px;align-items:center;font-size:13px;font-weight:600;margin-bottom:8px}
 .stat .track{height:8px;border-radius:2px;background:var(--soft);overflow:hidden;-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%);mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%)}
 .stat .track u{display:block;height:100%;background:var(--ink);transition:width .4s cubic-bezier(.2,.8,.2,1)}
-.stat b{font-size:16px;font-weight:800;text-align:right}
+.stat b{font-size:16px;font-weight:800;text-align:right;white-space:nowrap} /* 7.8.0 "10.0"이 두 줄로 나뉘지 않게 */
 .dir{display:grid;grid-template-columns:62px 46px minmax(0,1fr) 46px;gap:8px;align-items:center;margin-bottom:8px;font-weight:700;font-size:13px}
 .dir button{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:20px;font-weight:800}
 .dir button:disabled{opacity:.35}
@@ -544,7 +544,7 @@ button,input,select,label,a,.card,.opt,.tc,#panel,#top,#tabs,.sheet,.cover,.repo
 .opt{position:relative}
 .opt>.ib{position:absolute;top:8px;right:8px;margin:0}
 .tc .tc-h .ib{margin-left:auto}
-.stat{grid-template-columns:80px minmax(0,1fr) 34px}
+.stat{grid-template-columns:80px minmax(0,1fr) minmax(34px,max-content)}
 .dir{grid-template-columns:80px 46px minmax(0,1fr) 46px}
 .lblterms{margin-left:8px;font-weight:700;letter-spacing:0;color:var(--ink3)}
 [data-tip]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -1563,3 +1563,14 @@ label.chk.w-auto input,label.chk.e-train input{width:22px;height:22px;flex:none}
 .pnl-line{width:100%;max-width:480px;height:auto;display:block;margin-top:6px} /* 세로 한 칸(폭 800px)에서 글자가 커지지 않게 */
 .pnl-line text{font-size:10px;fill:var(--ink3)}
 .pnl-hist .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* 7.8.0 동력별 점유: 전기는 강조색(노랑) + 짙은 테두리, 나머지는 차종 색 */
+.pt-ev{fill:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 1px var(--ink)}
+.pt-chart .pt-ln{fill:none;stroke-width:2;stroke:var(--cat6)}
+.pt-chart .pt-ln.cat0{stroke:var(--cat0)}.pt-chart .pt-ln.cat2{stroke:var(--cat2)}.pt-chart .pt-ln.cat3{stroke:var(--cat3)}.pt-chart .pt-ln.cat5{stroke:var(--cat5)}.pt-chart .pt-ln.cat1{stroke:var(--cat1)}
+.pt-chart .pt-ln.pt-ev{stroke:var(--accent);stroke-width:4;fill:none}.pt-chart .pt-dot{fill:var(--ink)}
+.pt-stack{display:flex;height:28px;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line);margin:6px 0 10px}
+.pt-stack i{display:block;height:100%;min-width:0}
+.pt-rows td{padding:6px;vertical-align:middle}.pt-rows .st-bar i{background:var(--ink2)}.pt-rows tr.ev td{font-weight:800}.pt-rows tr.ev .st-bar i{background:var(--accent);box-shadow:inset 0 0 0 1px var(--ink)}
+.pt-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pt-head b{font-size:28px;font-weight:800}
+.pt-tbl td.ev,.pt-tbl th.ev{background:var(--accent-bg);font-weight:800}
+.sub-capwhy{margin:-4px 0 10px}

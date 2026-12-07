@@ -149,7 +149,8 @@ export const config = {
     // 4.0.0 경쟁사 6곳: 판매 계산의 경쟁 차 A에 차급마다 같은 배수를 곱해, 그 차급 Σ(기본 A + 강약)^지수가 처음 3곳(refIds) 때와 같게 한다(회사가 늘어도 경쟁 합은 그대로, 나눠 가질 뿐).
     // 전기차 전문 회사(rivals.json ev)는 세기 몫 = min(1, evFloor + 충전 인프라 × evPer)만큼만 센다(전기차가 퍼질수록 세진다). 등장 연도(from) ± entryJitter개월(시드 해시)
     refIds: ['hyundae', 'porty', 'toyoda'], evFloor: 0.15, evPer: 1.5, entryJitter: 12,
-    lateCells: ['suvL', 'suvS'], // 0.6.0에 더한 칸: 새 게임의 첫 모델 강약 난수를 게임 난수 대신 해시로 뽑는다(기존 시드의 난수 순서가 그대로)
+    lateCells: ['suvL', 'suvS', 'sedanC', 'offroader', 'van', 'roadster', 'cuv', 'super'], // 0.6.0에 더한 칸: 새 게임의 첫 모델 강약 난수를 게임 난수 대신 해시로 뽑는다(기존 시드의 난수 순서가 그대로)
+    bodies780: ['sedanC', 'offroader', 'van', 'roadster', 'cuv', 'super'], // 7.8.0에 더한 차체(lateCells에도 넣어 해시로 뽑는다. 3.7.1 옛 모델 이름 변환의 칸 순서에서는 뺀다)
   },
   lifecycle: { // 8장
     facelift: {
@@ -312,10 +313,10 @@ export const config = {
         goal: { k: 'rep', at: [100, 200, 300], years: 30 } },
     },
     ruleText: { // 판 조건이 막는 일의 이유
-      evOnly: '전기차만 만들 수 있습니다', names3: '차종은 세 개까지입니다', bigOnly: '대형 세단·대형 SUV·스포츠카만 낼 수 있습니다',
+      evOnly: '전기차만 만들 수 있습니다', names3: '차종은 세 개까지입니다', bigOnly: '대형 세단·대형 SUV·스포츠카·슈퍼카만 낼 수 있습니다',
       hqMax: '본사는 2등급까지입니다', noExport: '해외에 진출할 수 없습니다', crisisFixed: '위기 사건은 잦음으로 고정됩니다',
     },
-    bigBodies: ['sedanL', 'suvL', 'sports'],
+    bigBodies: ['sedanL', 'suvL', 'sports', 'super'],
   },
   // 0.4.1 난이도(설계자 결정): 새 게임에서 고른다(인자를 빼면 easy). 예전 저장은 normal로 본다. 공식은 그대로, 아래 값을 읽는 자리에서 바꾼다.
   // cash: 시작 현금, loanBase: 대출 기본 한도, bankruptcyMonths: 파산 유예, rivalMult: 경쟁 차 A 배수, upkeepMult: 본사·공장 유지비 배수,
@@ -444,12 +445,12 @@ export const config = {
     kinds: {
       // cost: 설립비, rep: 필요 평판, bodies·segments: 맡을 수 있는 차급·고객층(segment: 기본 고객층),
       // price·unitCost·vol: 시장 기준가·대당 원가·판매 대수 배수, a: 모델 세기(기본 A) 가산, rep0: 설립 때 브랜드 평판 = 본사 평판 × rep0
-      premium: { name: '고급 브랜드', cost: 20000000, rep: 120, bodies: ['sedanM', 'sedanL', 'coupe', 'suv', 'suvL', 'sports'], segments: ['rich', 'enthusiast', 'youth'], segment: 'rich', price: 1.3, unitCost: 1.2, vol: 0.7, a: 0.03, rep0: 0.6, color: '#2b3a55' },
-      value: { name: '보급형 브랜드', cost: 15000000, rep: 100, bodies: ['kei', 'hatch', 'sedanS', 'suvS', 'minivan', 'sedanM'], segments: ['worker', 'family', 'youth', 'fleet'], segment: 'worker', price: 1, unitCost: 0.97, vol: 1.15, a: 0, rep0: 0.4, color: '#d9822b' },
+      premium: { name: '고급 브랜드', cost: 20000000, rep: 120, bodies: ['sedanM', 'sedanL', 'coupe', 'suv', 'suvL', 'sports', 'roadster', 'cuv', 'super'], segments: ['rich', 'enthusiast', 'youth'], segment: 'rich', price: 1.3, unitCost: 1.2, vol: 0.7, a: 0.03, rep0: 0.6, color: '#2b3a55' },
+      value: { name: '보급형 브랜드', cost: 15000000, rep: 100, bodies: ['kei', 'hatch', 'sedanS', 'suvS', 'minivan', 'sedanM', 'sedanC', 'van', 'cuv'], segments: ['worker', 'family', 'youth', 'fleet'], segment: 'worker', price: 1, unitCost: 0.97, vol: 1.15, a: 0, rep0: 0.4, color: '#d9822b' },
       parts: { name: '부품 회사', cost: 10000000, rep: 100, color: '#5b7f5a' },
       finance: { name: '할부 금융', cost: 10000000, rep: 100, color: '#4a6fa5' },
       // 3.5.0 인수 브랜드(설립하지 않고 경쟁사를 사서 만든다). 모든 차급·고객층, 시장 가격·원가·물량은 경쟁사 때와 같게(1), 설립비 자리는 인수 때 자본(sub.cost)이 대신한다
-      acquired: { name: '인수 브랜드', cost: 20000000, rep: 0, bodies: ['sedanS', 'sedanM', 'sedanL', 'hatch', 'coupe', 'minivan', 'kei', 'suvS', 'suv', 'suvL', 'pickup', 'sports'], segments: ['youth', 'family', 'worker', 'rich', 'fleet', 'enthusiast'], segment: 'worker', price: 1, unitCost: 1, vol: 1, a: 0, rep0: 1, color: '#777777' },
+      acquired: { name: '인수 브랜드', cost: 20000000, rep: 0, bodies: ['sedanS', 'sedanM', 'sedanL', 'hatch', 'coupe', 'minivan', 'kei', 'suvS', 'suv', 'suvL', 'pickup', 'sports', 'sedanC', 'offroader', 'van', 'roadster', 'cuv', 'super'], segments: ['youth', 'family', 'worker', 'rich', 'fleet', 'enthusiast'], segment: 'worker', price: 1, unitCost: 1, vol: 1, a: 0, rep0: 1, color: '#777777' },
     },
     defaultSub: { dividend: 50, share: 1 }, // 설립 때 배당 50%·공유 보통, 전략은 브랜드 growth·사업 stable
     switchMonths: 6, // 전략 전환 기간(효과가 이 기간에 걸쳐 직선으로 바뀐다)
@@ -535,9 +536,9 @@ export const config = {
       window: 12, jitter: 0.3, salesBoost: 0.08, boostMonths: 12, awareness: 0.05, subRep: 2,
       cats: [
         { id: 'overall', name: '올해의 차', rep: 3, score: 'critic', bodies: null },
-        { id: 'small', name: '올해의 소형차', rep: 1.5, score: 'critic', bodies: ['kei', 'hatch', 'sedanS', 'suvS'] },
-        { id: 'family', name: '올해의 패밀리카', rep: 1.5, score: 'critic', bodies: ['sedanM', 'sedanL', 'minivan', 'suv', 'suvL'] },
-        { id: 'fun', name: '올해의 스포츠·레저', rep: 1.5, score: 'critic', bodies: ['coupe', 'sports', 'pickup'] },
+        { id: 'small', name: '올해의 소형차', rep: 1.5, score: 'critic', bodies: ['kei', 'hatch', 'sedanS', 'suvS', 'sedanC'] },
+        { id: 'family', name: '올해의 패밀리카', rep: 1.5, score: 'critic', bodies: ['sedanM', 'sedanL', 'minivan', 'suv', 'suvL', 'cuv', 'van'] },
+        { id: 'fun', name: '올해의 스포츠·레저', rep: 1.5, score: 'critic', bodies: ['coupe', 'sports', 'pickup', 'offroader', 'roadster', 'super'] },
         { id: 'tech', name: '올해의 기술상', rep: 1, score: 'tech', bodies: null },
         { id: 'design', name: '올해의 디자인상', rep: 1, score: 'design', bodies: null },
       ] as { id: string; name: string; rep: number; score: 'critic' | 'tech' | 'design'; bodies: string[] | null }[],
@@ -600,7 +601,7 @@ export const config = {
     stepNames: ['작게', '보통', '크게', '전력'], stepPts: [20, 30, 40, 50],
     carRef: [5, 10], elite: { pts: 10, full: 4 }, exp: { step: 2, max: 10, decay: 3 },
     warnShare: 0.25, autoShare: 0.1, // 직접 정한 연 예산 합이 현금의 25%를 넘으면 경고. 위임(시장 조사 임원 '모터스포츠 예산 자동 조정')은 연 예산 합이 현금의 10%를 넘지 않게
-    sports: ['sports', 'coupe'], // 판매 가산을 받는 차급(+ 출전 차의 차급, 고성능판 파생)
+    sports: ['sports', 'coupe', 'roadster', 'super'], // 판매 가산을 받는 차급(+ 출전 차의 차급, 고성능판 파생)
     research: { mult: 0.25, months: 12 }, // 우승: 관련 분야 연구 점수 × (1 + 0.25) 12개월
     brand: { top: 3, value: 0.05, months: 12 }, // 최상위 포뮬러 3위 안: 전 차종 판매 × (1 + 0.05 × f) 12개월
     aw: { value: 0.08, months: 24 }, // 세계 급: 진출한 모든 권역 인지도 목표 + 0.08 × f, 24개월
@@ -613,12 +614,12 @@ export const config = {
     rivalGrowth: { touring: { from: 1985, perYear: 0.2, max: 4 }, rally: { from: 1995, perYear: 0.2, max: 5.5 }, formula: { from: 2005, perYear: 0.2, max: 1 } }, // 후반 전력 단계(전담팀 없이 연구 완료·출전 차 평론 10·경험 최대)의 우승 확률이 투어링 약 58%·랠리 약 50%·포뮬러 약 31%(2025~2059, 시드 1~6)
     series: [
       { id: 'touring', name: '국내 투어링', short: '투어링', hq: 3, region: false, budget: [500000, 1000000, 1500000, 2000000],
-        bodies: ['sedanS', 'sedanM', 'sedanL', 'hatch'], car: 12, researchPts: 10, fields: ['powertrain', 'body'],
+        bodies: ['sedanS', 'sedanM', 'sedanL', 'hatch', 'sedanC'], car: 12, researchPts: 10, fields: ['powertrain', 'body'],
         techs: ['pw_carb', 'pw_efi', 'pw_dohc', 'pw_vvt', 'pw_gdi', 'pw_turbo', 'pw_next', 'bd_abs', 'pr_cad', 'pr_sim'],
         rivals: { bmv: 77, hondi: 73, toyoda: 71, hyundae: 68, porty: 62 } as Record<string, number>, locals: false,
         rep: 3, sales: 0.05, salesMonths: 24, units: 400, limitedRep: 2 },
       { id: 'rally', name: '세계 랠리·내구', short: '랠리·내구', hq: 5, region: true, budget: [5000000, 10000000, 15000000, 20000000],
-        bodies: ['sports', 'coupe', 'suvS', 'suv', 'suvL', 'pickup'], car: 12, researchPts: 12, fields: ['powertrain', 'body'],
+        bodies: ['sports', 'coupe', 'suvS', 'suv', 'suvL', 'pickup', 'offroader', 'cuv'], car: 12, researchPts: 12, fields: ['powertrain', 'body'],
         techs: ['pw_efi', 'pw_dohc', 'pw_vvt', 'pw_gdi', 'pw_turbo', 'pw_next', 'bd_abs', 'bd_suv', 'pr_sim', 'pr_ai', 'ec_hybrid2'],
         rivals: { porty: 80, toyoda: 78, bmv: 72, hyundae: 70, hondi: 62 } as Record<string, number>, locals: true, localPower: { volksbagen: 74, chevore: 66, datta: 50 } as Record<string, number>,
         rep: 6, sales: 0.08, salesMonths: 24, units: 800, limitedRep: 3 },
@@ -665,8 +666,8 @@ export const config = {
     // 라인업 사다리: 모델마다 입문·주력·기함급(기함급 = 기함). 세 자리가 모두 차면 입문 수요 × (1 + entry), 주력 × (1 + core), 격 목표 + pts. 위임: 기함 말고 값이 가장 싼 차급이 입문(모델 3개 이상), 나머지 주력
     ladder: { names: ['입문', '주력', '기함급'], entry: 0.01, core: 0.02, pts: 2 },
     // 이름 규칙(제안용): 글자 + 숫자(차급별), 고유 이름(자료 목록, 위임과 같음)
-    naming: { names: { alnum: '글자 + 숫자', word: '고유 이름' }, letter: { sedanS: 'S', sedanM: 'S', sedanL: 'S', hatch: 'H', coupe: 'C', sports: 'R', suvS: 'X', suv: 'X', suvL: 'X', minivan: 'V', kei: 'K', pickup: 'P' } as Record<string, string>,
-      num: { sedanS: 3, sedanM: 5, sedanL: 7, hatch: 1, coupe: 4, sports: 8, suvS: 3, suv: 5, suvL: 7, minivan: 6, kei: 1, pickup: 6 } as Record<string, number> },
+    naming: { names: { alnum: '글자 + 숫자', word: '고유 이름' }, letter: { sedanS: 'S', sedanM: 'S', sedanL: 'S', hatch: 'H', coupe: 'C', sports: 'R', suvS: 'X', suv: 'X', suvL: 'X', minivan: 'V', kei: 'K', pickup: 'P', sedanC: 'S', offroader: 'X', van: 'V', roadster: 'R', cuv: 'X', super: 'R' } as Record<string, string>,
+      num: { sedanS: 3, sedanM: 5, sedanL: 7, hatch: 1, coupe: 4, sports: 8, suvS: 3, suv: 5, suvL: 7, minivan: 6, kei: 1, pickup: 6, sedanC: 4, offroader: 6, van: 3, roadster: 6, cuv: 4, super: 9 } as Record<string, number> },
     // 브랜드 마케팅 네 갈래(모터쇼 출품·후원·홍보대사·오너 행사). 단계 없음·낮음·보통·높음, 달마다 브랜드 매출 × rate[단계], 효과 비율 eff[단계](많이 쓸수록 늘어나는 몫이 준다). 위임은 낮음.
     // 모터쇼: 출시 뒤 months개월 수요 × (1 + vol × e). 후원: 브랜드 평판 해마다 + rep × e(평판은 해마다 2%씩 본사 쪽으로 돌아가 결국 rep × e ÷ 0.02만큼 높게 머문다). 홍보대사: 정체성 효과(수요·격 목표) × (1 + mult × e). 오너 행사: 재구매 수요 × (1 + vol × e), 주문 대기 이탈 × (1 − leave × e)
     mkt: { names: ['모터쇼 출품', '후원(문화·스포츠)', '홍보대사', '오너 행사'], steps: ['없음', '낮음', '보통', '높음'], rate: [0, 0.0005, 0.0014, 0.003], eff: [0, 0.55, 0.85, 1], auto: 1,
@@ -750,7 +751,7 @@ export const config = {
     // 한정판 초고급차(새로 개발하는 독립 차): 본사 hq등급·평판 minRep부터, 한 번에 한 대. 완성 뒤 sellMonths개월 동안 units대 × 팔리는 몫을 대당 차급 기준가 × price에 판다(대당 원가 = 값 × unitCost)
     // 팔리는 몫 = min(1, sell.base + (평론 − 8) × sell.per). 직속 전담팀이 맡으면 평론 + eliteCritic × min(1, 팀원 ÷ eliteFull), 평판 × (1 + eliteRep), 그동안 전담팀은 차를 개발하지 못한다
     halo: {
-      hq: 5, minRep: 300, bodies: ['sports', 'coupe', 'sedanL', 'suvL'] as string[], steps: ['소량', '한정', '대규모 한정'],
+      hq: 5, minRep: 300, bodies: ['sports', 'coupe', 'sedanL', 'suvL', 'super', 'roadster'] as string[], steps: ['소량', '한정', '대규모 한정'],
       cost: [15000000, 30000000, 60000000], months: [18, 24, 30], units: [60, 150, 300], price: 40, unitCost: 0.35, sellMonths: 12,
       critic: [8.0, 8.5, 9.0], eliteCritic: 1, eliteFull: 4, sell: { base: 0.9, per: 0.1 },
       rep: [25, 45, 70], eliteRep: 0.25, demand: [0.02, 0.03, 0.04], demandMonths: 36,
@@ -763,7 +764,7 @@ export const config = {
     shop: {
       hq: 4,
       levels: [{ cost: 10000000, months: 12, upkeep: 100000, rate: 0.04, prem: 0.15 }, { cost: 30000000, months: 18, upkeep: 250000, rate: 0.07, prem: 0.25 }, { cost: 80000000, months: 24, upkeep: 500000, rate: 0.1, prem: 0.35 }],
-      tier: { rate: 0.02, prem: 0.05 }, margin: 0.3, hqBodies: ['sedanL', 'suvL', 'sports', 'coupe'] as string[],
+      tier: { rate: 0.02, prem: 0.05 }, margin: 0.3, hqBodies: ['sedanL', 'suvL', 'sports', 'coupe', 'super', 'roadster'] as string[],
       order: { chance: [0.04, 0.06, 0.09], gain: [150, 250, 400], her: [4, 6, 8], rep: [3, 4, 6] },
     },
   },
@@ -787,8 +788,8 @@ export const config = {
     biz: [
       { id: 'lease', name: '장기 대여·리스', short: '리스', desc: '내 차를 법인과 개인에게 몇 해씩 빌려준다', open: { year: 1992, hq: 3, tech: null as string | null, auto: false },
         fleet: [3000, 8000, 16000], entry: 300000, upkeep: [5000, 12000, 25000], life: 36, rev: 0.03, op: 0.004, residual: 0.4,
-        bodies: ['sedanS', 'sedanM', 'sedanL', 'hatch', 'suvS', 'suv', 'suvL', 'minivan', 'pickup'] as string[], w: { P: 0, E: 0.3, U: 0.3, D: 0, Q: 0.4 }, pt: { hybrid: 0.08, diesel: 0.04, ev: 0.04 } as Record<string, number>, opts: {} as Record<string, number>,
-        fitText: '세단·SUV·미니밴·픽업 가운데 품질(내구)·연비·실용이 좋은 차',
+        bodies: ['sedanS', 'sedanM', 'sedanL', 'hatch', 'suvS', 'suv', 'suvL', 'minivan', 'pickup', 'sedanC', 'cuv', 'van'] as string[], w: { P: 0, E: 0.3, U: 0.3, D: 0, Q: 0.4 }, pt: { hybrid: 0.08, diesel: 0.04, ev: 0.04 } as Record<string, number>, opts: {} as Record<string, number>,
+        fitText: '세단·SUV·크로스오버·미니밴·상용 밴·픽업 가운데 품질(내구)·연비·실용이 좋은 차',
         rebuy: 0.004, rep: 0.02, enterRep: 1, gain: { fleet: 0.1 } },
       { id: 'share', name: '차량 공유', short: '공유', desc: '도시에서 시간 단위로 빌려준다', open: { year: 2010, hq: 4, tech: null as string | null, auto: false },
         fleet: [1500, 4000, 8000], entry: 1000000, upkeep: [8000, 20000, 40000], life: 48, rev: 0.06, op: 0.025, residual: 0.25,
@@ -797,8 +798,8 @@ export const config = {
         rebuy: 0.003, rep: 0.03, enterRep: 2, gain: { demand: 0.05, bodies: ['kei', 'hatch', 'sedanS', 'suvS'] as string[], segment: 'youth' } },
       { id: 'hail', name: '호출 서비스', short: '호출', desc: '운전기사가 있는 차를 앱으로 부른다', open: { year: 2015, hq: 4, tech: 'el_nav' as string | null, auto: false },
         fleet: [2000, 5000, 10000], entry: 3000000, upkeep: [20000, 50000, 100000], life: 48, rev: 0.098, op: 0.06, residual: 0.2,
-        bodies: ['sedanS', 'sedanM', 'sedanL', 'suv', 'minivan'] as string[], w: { P: 0, E: 0.25, U: 0.4, D: 0, Q: 0.35 }, pt: { hybrid: 0.1, ev: 0.1 } as Record<string, number>, opts: { adas: 0.05, autonomy2: 0.05, autonomy3: 0.05, autonomy4: 0.05 } as Record<string, number>,
-        fitText: '세단·중형 SUV·미니밴 가운데 실용·품질이 좋은 차(하이브리드·전기차, 주행 보조 장비면 더 좋음)',
+        bodies: ['sedanS', 'sedanM', 'sedanL', 'suv', 'minivan', 'sedanC', 'cuv'] as string[], w: { P: 0, E: 0.25, U: 0.4, D: 0, Q: 0.35 }, pt: { hybrid: 0.1, ev: 0.1 } as Record<string, number>, opts: { adas: 0.05, autonomy2: 0.05, autonomy3: 0.05, autonomy4: 0.05 } as Record<string, number>,
+        fitText: '세단·중형 SUV·크로스오버·미니밴 가운데 실용·품질이 좋은 차(하이브리드·전기차, 주행 보조 장비면 더 좋음)',
         rebuy: 0.001, rep: 0.03, enterRep: 2, gain: { research: 0.15, fields: ['electronics', 'eco'] as string[], future: 0.1, projects: ['auto', 'solid'] as string[] } },
       { id: 'robo', name: '무인 택시', short: '무인', desc: '운전석 없이 달리는 택시. 차를 사지 않는 사람이 늘어나는 시대의 본업 감소를 메운다', open: { year: 0, hq: 5, tech: null as string | null, auto: true },
         fleet: [5000, 15000, 40000], entry: 20000000, upkeep: [100000, 250000, 600000], life: 60, rev: 0.07, op: 0.035, residual: 0.15,
@@ -965,7 +966,20 @@ export const config = {
     ownerModels: { mine: 6, other: 3 }, // 회사 하나가 거리에 내놓는 서로 다른 차 모양 수(모델 캐시·그리기 호출 상한)
     makerCycle: 6, // 현지 업체 차의 세대 주기(년, 외형 시대용)
     chargers: 6, // 충전 인프라 100%일 때 인도의 충전기 수(2000년대 단계부터)
-    taxiBodies: ['sedanS', 'sedanM', 'sedanL', 'hatch', 'minivan'], // 법인·택시 고객층 차 중 택시 표시등을 다는 차급
+    taxiBodies: ['sedanS', 'sedanM', 'sedanL', 'hatch', 'minivan', 'sedanC'], // 법인·택시 고객층 차 중 택시 표시등을 다는 차급
     parked: 0.35, // 세워 둔 차 몫
+  },
+  // 7.8.0 동력별 점유(시장 탭, 보기 전용). 경쟁사 차의 동력은 판매 계산에 없어 시대 곡선으로 어림한다(시드·달에서 다시 셈해 저장하지 않는다).
+  // 경쟁 시장의 동력 몫 = 곡선(국내 기준, 그 동력이 나온 해부터) × 권역 동력 배수(regions.json pt) × 유행(market.json trend) × 시대 사건 동력 배수.
+  // 전기는 곡선 × 충전 인프라 보급률. 가솔린(첫 동력)은 나머지(최소 gasMin). 회사 성격: 동력 배수(rival)를 곱해 합 1로 다시 맞춘다. 전기차 전문 회사(ev)는 전기 100%
+  ptShare: {
+    years: [1970, 1980, 1990, 2000, 2010, 2020, 2030, 2040, 2050],
+    curve: {
+      diesel: [0.01, 0.03, 0.08, 0.15, 0.24, 0.15, 0.06, 0.02, 0.01],
+      hybrid: [0, 0, 0, 0.01, 0.04, 0.12, 0.16, 0.12, 0.08],
+      ev: [0, 0, 0, 0, 0.12, 0.22, 0.4, 0.58, 0.7],
+    } as Record<string, number[]>,
+    gasMin: 0.02,
+    rival: { hyundae: { ev: 1.1 }, porty: { diesel: 1.2, ev: 0.85 }, toyoda: { hybrid: 1.9, ev: 0.8 }, bmv: { diesel: 1.3, ev: 1.1 }, hondi: { hybrid: 1.4 } } as Record<string, Record<string, number>>,
   },
 };

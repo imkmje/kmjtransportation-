@@ -1,6 +1,6 @@
 // 렌더가 받는 차 모양 값. sim을 모르게 하려고 렌더 쪽에 따로 둔다.
 import type { GrilleKind, LampKind } from './shapes';
-export type BodyId = 'sedanS' | 'hatch' | 'sedanM' | 'coupe' | 'suvS' | 'suv' | 'suvL' | 'sedanL' | 'minivan' | 'kei' | 'pickup' | 'sports';
+export type BodyId = 'sedanS' | 'hatch' | 'sedanM' | 'coupe' | 'suvS' | 'suv' | 'suvL' | 'sedanL' | 'minivan' | 'kei' | 'pickup' | 'sports' | 'sedanC' | 'offroader' | 'van' | 'roadster' | 'cuv' | 'super';
 
 export interface CarLook {
   bodyId: BodyId;

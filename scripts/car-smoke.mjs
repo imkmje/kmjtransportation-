@@ -318,7 +318,7 @@ check('확인하면 가격 1500만원·정책 수동', await G(() => { const g =
 // ---- 회사·기록 ----
 await page.click('#tabs button[data-tab="group"]');
 check('회사 화면(5.0.0 그룹 탭): 구역 줄 그룹 종합·본사·공장·자회사·모빌리티(6.3.0)·랜드마크(6.4.0)·연대기(6.0.0), 처음은 그룹 종합. 직원·임원·사무실은 사람 탭, 세계·거리는 시장 탭', (await page.locator('#panel .secbar button').allInnerTexts()).join() === '그룹 종합,본사,공장,자회사,모빌리티,랜드마크,연대기' && (await page.locator('#panel [data-act="cotab"][data-v="sum"]').getAttribute('aria-selected')) === 'true'
-  && await (async () => { await page.click('#tabs button[data-tab="people"]'); const a = (await page.locator('#panel .secbar button').allInnerTexts()).join(); await page.click('#tabs button[data-tab="market"]'); const b = (await page.locator('#panel .secbar button').allInnerTexts()).join(); await page.click('#tabs button[data-tab="group"]'); return a === '직원,채용,직속 전담팀,임원,사무실' && b === '경쟁사,세계,모터스포츠,시상식,거리'; })()); // 7.4.0 거리
+  && await (async () => { await page.click('#tabs button[data-tab="people"]'); const a = (await page.locator('#panel .secbar button').allInnerTexts()).join(); await page.click('#tabs button[data-tab="market"]'); const b = (await page.locator('#panel .secbar button').allInnerTexts()).join(); await page.click('#tabs button[data-tab="group"]'); return a === '직원,채용,직속 전담팀,임원,사무실' && b === '경쟁사,세계,동력별 점유,모터스포츠,시상식,거리'; })()); // 7.4.0 거리, 7.8.0 동력별 점유
 await page.click('#tabs button[data-tab="fin"]');
 const ctext = await page.locator('#panel').innerText();
 check('재무 화면(큰 메뉴): 재무·지난달 표, 경쟁사는 시장 탭(5.0.0)', (await G(() => window.__car.screen)) === 'fin' && ctext.includes('재무') && (await page.locator('#panel .tbl').first().count()) === 1 && !ctext.includes('도요다') && ctext.includes('본사') && ctext.includes('공장')
@@ -883,7 +883,7 @@ check('연구 완료 뒤 카드 ✓ 완료', (await page.locator('.tc.done[data-
 // 기획: 연구한 차체만 열림, 나머지는 흐리게 "연구 필요"
 await toGarage(); await planNew();
 check('기획 차체: 연구한 해치백이 열림', (await page.locator('[data-act="pick"][data-k="body"][data-v="hatch"]').count()) === 1);
-check('기획 차체 12종(0.6.0 SUV 소·중·대): 미해금은 흐리게 "연구 필요: ○○"', (await page.locator('.opt[data-k="body"], .opt.locked[data-lock^="body:"]').count()) === 12 && (await page.locator('.opt.locked[data-lock="body:sedanM"]').innerText()).includes('연구 필요: 중형 세단 차체'));
+check('기획 차체 18종(0.6.0 SUV 소·중·대, 7.8.0 새 6종): 미해금은 흐리게 "연구 필요: ○○"', (await page.locator('.opt[data-k="body"], .opt.locked[data-lock^="body:"]').count()) === 18 && (await page.locator('.opt.locked[data-lock="body:sedanM"]').innerText()).includes('연구 필요: 중형 세단 차체'));
 await page.waitForTimeout(400); await shot('plan-bodies');
 await page.locator('.opt.locked[data-lock="body:sedanM"]').click();
 check('흐린 차체를 누르면 연구 화면의 그 기술 상세로', (await S4(() => window.__car.screen)) === 'research' && (await page.locator('.tech-sheet[data-tech="bd_sedanM"]').count()) === 1);
@@ -1483,7 +1483,7 @@ if (on('info0100')) { const ictx = await browser.newContext({ viewport: { width:
   check('0.9.0 차고 상세: 판매 요인(왼쪽 칸)·이 차의 손익(오른쪽 칸)은 접혀 있고 한 줄 요약', (await ip.locator('.pcol:first-child details.fold[data-fold="fac"]:not([open]) > summary').count()) === 1 && (await ip.locator('.pcol:nth-child(2) details.fold[data-fold="pnl"]:not([open]) > summary').innerText()).includes('개발비 뺀 이익'));
   await ip.click('details.fold[data-fold="pnl"] > summary'); await ip.click('details.fold[data-fold="fac"] > summary'); await IG(() => window.__car.tick(1));
   check('0.9.0 접힘 카드: 펼친 상태가 다음 주에도 유지', (await ip.locator('details.fold[open]').count()) === 2);
-  check('0.10.0 차고: 이 차의 손익 카드(누적 매출·개발비·월별 이익)', (await ip.locator('#panel .pnl-card').count()) === 1 && (await ip.locator('#panel .pnl-card').innerText()).includes('개발비 합') && (await ip.locator('#panel .pnl-card svg').count()) === 1);
+  { const pc = ip.locator('#panel details.fold[data-fold="pnl"] :is(.pnl-card, .pnl-hist)'); check('0.10.0 차고: 이 차의 손익 카드(누적 매출·개발비·월별 이익, 7.8.0 손익 이력과 한 카드)', (await pc.count()) === 1 && (await pc.innerText()).includes('개발비') && (await pc.innerText()).includes('월별 이익') && (await pc.locator('svg').count()) >= 1); }
   const facN = await ip.locator('#panel .factors-card .fac-row').count();
   check('0.10.0 차고: 판매 요인 카드(막대, 가격 요인 포함)', facN >= 1 && (await ip.locator('#panel .factors-card .fac-row[data-key="price"]').count()) === 1, `${facN}줄`);
   await ip.locator('#panel .factors-card').scrollIntoViewIfNeeded(); await ishot('insight-garage-1366x1024');
@@ -2292,7 +2292,7 @@ if (on('rival200')) { const vctx = await browser.newContext({ viewport: { width:
   check('2.0.0 재무의 경쟁사: 회사 줄을 누르면 라인업(4.0.0 경쟁사 6곳, 이 판은 5곳)', (await vp.locator('[data-act="rivalOpen"]').count()) === await VG(() => window.__car.game.state.rivals.length));
   await vp.click('[data-act="rivalOpen"][data-v="toyoda"]'); await vp.waitForSelector('#panel .rv-sheet');
   const lt = await vp.locator('#panel .rv-sheet').innerText(), lineup = await VG(() => window.__car.Q.rivalLineup(window.__car.game.state, 'toyoda'));
-  check('2.0.0 라인업: 모델 12종(이름·차체·세대·출시 연도·추정 평론), 한 줄 성격', (await vp.locator('#panel .rv-sheet .rv-model').count()) === 12 && lineup.models.every((m) => lt.includes(m.name)) && lt.includes(lineup.desc) && lt.includes('추정 평론'), String(await vp.locator('#panel .rv-sheet .rv-model').count()));
+  check('2.0.0 라인업: 모델(7.8.0부터 새 차체 칸 포함, 이름·차체·세대·출시 연도·추정 평론), 한 줄 성격', (await vp.locator('#panel .rv-sheet .rv-model').count()) === lineup.models.length && lineup.models.every((m) => lt.includes(m.name)) && lt.includes(lineup.desc) && lt.includes('추정 평론'), String(await vp.locator('#panel .rv-sheet .rv-model').count()));
   const old = lineup.models.reduce((a, m) => (m.n > a.n ? m : a));
   await vp.locator('#panel .rv-sheet .rv-model summary', { hasText: old.name }).click();
   const hist = vp.locator('#panel .rv-sheet .rv-model[open] .rv-hist tr');
@@ -2478,7 +2478,7 @@ if (on('sub310')) { const sctx = await browser.newContext({ viewport: { width: 1
   await three('plan');
   await sp.click('#panel [data-act="ptab"][data-v="body"]');
   const bodyN = await sp.locator('#panel [data-act="pick"][data-k="body"]').count();
-  check('3.1.0 기획 차체: 그 자회사 영역의 차급만', bodyN > 0 && bodyN <= 6, String(bodyN));
+  check('3.1.0 기획 차체: 그 자회사 영역의 차급만(7.8.0 고급 영역 9종)', bodyN > 0 && bodyN <= 9, String(bodyN));
   await sp.click('#panel [data-act="ptab"][data-v="sum"]').catch(() => {}); await sp.locator('#panel [data-act="startDev"]').first().click(); await sp.waitForSelector('#panel .sub-work');
   const o1 = (await subs())[0].orders ?? [];
   check('3.1.0 기획 개발 시작: 개발 중 · n개월 남음', o1.length === 1 && o1[0].how === 'plan' && (await sp.locator('#panel .sub-ord-m').first().innerText()).includes('개월 남음'));
@@ -4043,7 +4043,7 @@ if (on('rival710')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 7.2.0 라인업 로드맵·치트 '잘 맞는 차종·고객층 보기'·대출 단추(형식 26): 7.1.1로 만든 판(형식 25) → 빈 로드맵 → 항목 추가(이름 입력)·고치기·지우기 → 연표(가로)/연도별 목록(세로) → 개발 시작 화면 '로드맵에서 고르기' → 이름이 채워짐 → 치트 켬/끔 → 대출 단추(한도까지·갚기) ----
-if (!want || ['roadmap720', 'names760', 'notify760', 'variant770'].some((g) => want.has(g))) await page.click('#tabs button[data-tab="today"]').catch(() => {}); // 7.6.0 corp750과 같은 까닭: 첫 page가 차고 3D를 계속 그리면 큰 저장 불러오기가 120초를 넘긴다
+if (!want || ['roadmap720', 'names760', 'notify760', 'variant770', 'body780'].some((g) => want.has(g))) await page.click('#tabs button[data-tab="today"]').catch(() => {}); // 7.6.0 corp750과 같은 까닭: 첫 page가 차고 3D를 계속 그리면 큰 저장 불러오기가 120초를 넘긴다
 if (on('roadmap720')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const rctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const rp = await rctx.newPage(); rp.on('pageerror', (e) => errors.push(String(e))); rp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -4434,6 +4434,71 @@ if (on('variant770')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   }
   check(`7.7.0 점검 중 콘솔 오류 0건(${tag})`, ve.length === 0, ve.slice(0, 2).join(' | '));
   await vctx.close();
+}
+
+// ---- 7.8.0 새 차체 6종·동력별 점유·자회사 모델 상한 설명·작은 수정 4가지: 7.7.0까지의 판(형식 25, 2035년) → 기획 화면에서 새 6종 3D, 시장 › 동력별 점유, 자회사 라인업 상한 설명, 차고 상세 손익 카드 한 번·예상 칸 줄바꿈·현지 생산 차종 버튼 차체 (CAR_SMOKE_780=폴더면 캡처) ----
+if (on('body780')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+  const bctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
+  const bp = await bctx.newPage(), be = []; bp.on('pageerror', (e) => be.push(String(e))); bp.on('console', (m) => m.type() === 'error' && be.push(m.text()));
+  const BG = (fn, a) => bp.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S780 = process.env.CAR_SMOKE_780 ?? '';
+  const shot = async (n, q) => { if (S780) { await BG((sel) => { document.getElementById('toasts').innerHTML = ''; if (sel) document.querySelector(sel)?.scrollIntoView({ block: 'center' }); }, q); await bp.waitForTimeout(500); await bp.screenshot({ path: `${S780}/${tag}-${n}.png` }); } };
+  const px = () => BG(async () => { const u = window.__car.stage.snapshot(), i = new Image(); await new Promise((r) => { i.onload = r; i.src = u; }); const c = document.createElement('canvas'); c.width = 96; c.height = 64; const g = c.getContext('2d'); g.drawImage(i, 0, 0, 96, 64); const d = g.getImageData(0, 0, 96, 64).data; let s = 0, s2 = 0; for (let k = 0; k < d.length; k += 4) { const v = (d[k] + d[k + 1] + d[k + 2]) / 3; s += v; s2 += v * v; } const n = d.length / 4, m = s / n; return { sd: Math.round(Math.sqrt(s2 / n - m * m)) }; });
+  await bp.goto(URL0); await bp.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([bp.waitForEvent('filechooser'), bp.locator('[data-act="import"]').click()]); await ch.setFiles('car/tests/fixtures/save-v25.json'); }
+  await bp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await BG(() => { const c = window.__car, s = c.game.state; c.setSpeed(0); s.events.pending.length = 0; if (s.crisis) s.crisis.rv = []; s.cash = Math.max(s.cash, 1e11); c.render(); });
+  check(`7.8.0 형식 25 저장 → 형식 27, 지난 해의 새 차체 연구 6건이 연구 목록에 열림(${tag})`, (await BG(() => window.__car.game.state.saveVersion)) === 27
+    && (await BG(() => { const s = window.__car.game.state; return ['bd_sedanC', 'bd_offroader', 'bd_van', 'bd_roadster', 'bd_cuv', 'bd_super'].every((t) => !s.research.done.includes(t)); })));
+  // (1) 기획 화면: 새 6종을 차례로 골라 3D 무대
+  await BG(() => { const s = window.__car.game.state; for (const t of ['bd_sedanC', 'bd_offroader', 'bd_van', 'bd_roadster', 'bd_cuv', 'bd_super']) s.research.done.push(t); window.__car.render(); });
+  await bp.click('#tabs button[data-tab="car"]');
+  await BG(() => { const c = window.__car; for (const p of [...c.game.state.projects]) c.game.command({ type: 'cancelProject', projectId: p.id }); c.goTarget({ tab: 'dev', sub: 'plan' }); }); await bp.waitForTimeout(200);
+  if (await bp.locator('#panel [data-act="pickNew"]').count()) await bp.locator('#panel [data-act="pickNew"]').first().click();
+  await bp.locator('#panel [data-act="ptab"][data-v="body"]').first().click();
+  check(`7.8.0 기획 차체 18종, 새 6종 모두 고를 수 있음(${tag})`, (await bp.locator('.opt[data-k="body"], .opt.locked[data-lock^="body:"]').count()) === 18 && (await bp.locator('[data-act="pick"][data-k="body"]:is([data-v="sedanC"],[data-v="offroader"],[data-v="van"],[data-v="roadster"],[data-v="cuv"],[data-v="super"])').count()) === 6);
+  await shot('plan-body', '[data-act="pick"][data-k="body"][data-v="super"]');
+  const p3 = {};
+  for (const b of ['sedanC', 'sedanS', 'offroader', 'suv', 'van', 'minivan', 'roadster', 'coupe', 'cuv', 'suvS', 'super', 'sports']) {
+    if (tag === 'port' && !['sedanC', 'offroader', 'van', 'roadster', 'cuv', 'super'].includes(b)) continue;
+    await bp.click(`[data-act="pick"][data-k="body"][data-v="${b}"]`); await bp.waitForTimeout(700);
+    p3[b] = { ...(await px()), on: (await BG(() => window.__car.look)).includes(`"bodyId":"${b}"`) };
+    if (S780 && tag === 'land') { await BG(() => { document.getElementById('toasts').innerHTML = ''; }); await bp.screenshot({ path: `${S780}/${tag}-3d-${b}.png` }); }
+  }
+  check(`7.8.0 새 6종을 고르면 3D 무대가 그 차체로 그려짐(밝기 편차)(${tag})`, ['sedanC', 'offroader', 'van', 'roadster', 'cuv', 'super'].every((b) => p3[b].on && p3[b].sd > 12), JSON.stringify(p3));
+  check(`7.8.0 기획 화면 차체 버튼 44px·가로 넘침 없음(${tag})`, await BG(() => [...document.querySelectorAll('#panel [data-k="body"]')].every((b) => b.getBoundingClientRect().height >= 44) && document.documentElement.scrollWidth <= innerWidth));
+  // 작은 수정: 예상(대략) 칸 숫자 줄바꿈 없음
+  const wrap = await BG(() => [...document.querySelectorAll('.plan-est .stat b')].map((b) => b.getClientRects().length));
+  check(`7.8.0 기획 '예상(대략)' 숫자가 두 줄로 꺾이지 않음(${tag})`, wrap.length > 0 && wrap.every((n) => n === 1), wrap.join());
+  // (2) 시장 › 동력별 점유
+  await bp.click('#tabs button[data-tab="market"]'); await bp.locator('[data-act="sec"][data-v="pt"]').first().click(); await bp.waitForSelector('#panel .pt-head');
+  const ptT = await bp.locator('#panel').innerText();
+  check(`7.8.0 동력별 점유: 머리글 '전기차 점유 n%', 막대·표·추이 선·경쟁사 표·충전 인프라(${tag})`, /전기차 점유\s*\d+(\.\d)?%/.test(ptT) && (await bp.locator('#panel .pt-stack i').count()) >= 2 && (await bp.locator('#panel .pt-chart').count()) === 1
+    && (await bp.locator('#panel .pt-tbl tr').count()) >= 5 && ptT.includes('충전 인프라'), ptT.replace(/\s+/g, ' ').slice(0, 160));
+  await shot('pt-domestic', '#panel .pt-head');
+  await bp.click('#panel [data-act="ptRegion"][data-v="eu"]'); await bp.waitForTimeout(150);
+  const euT = await bp.locator('#panel').innerText();
+  check(`7.8.0 동력별 점유: 권역 바꾸기(유럽)·옛 판은 해외 내 판매 '7.8.0부터 기록'(${tag})`, (await bp.locator('#panel [data-act="ptRegion"][data-v="eu"][aria-selected="true"]').count()) === 1 && euT !== ptT && euT.includes('7.8.0부터 기록'), euT.replace(/\s+/g, ' ').slice(0, 160));
+  check(`7.8.0 동력별 점유 버튼 44px·가로 넘침 없음(${tag})`, await BG(() => [...document.querySelectorAll('#panel [data-act="ptRegion"]')].every((b) => b.getBoundingClientRect().height >= 44) && document.documentElement.scrollWidth <= innerWidth));
+  await shot('pt-eu', '#panel .pt-chart');
+  // 작은 수정: 시장 › 세계 › 현지 생산 차종 버튼에 차체 이름
+  await bp.locator('[data-act="cotab"][data-v="world"]').first().click(); await bp.waitForTimeout(200);
+  const loc = await BG(() => [...document.querySelectorAll('.w-loc [data-act="wLoc"]')].map((b) => b.querySelector('.w-loc-b')?.textContent ?? ''));
+  check(`7.8.0 현지 생산 차종 버튼에 차체 이름(작게)(${tag})`, loc.length > 0 && loc.every((t) => t.length > 0), loc.slice(0, 3).join());
+  // (3) 자회사 라인업: 모델 상한 설명
+  await BG(() => window.__car.goCo('sub')); await bp.waitForTimeout(150);
+  if (await bp.locator('#panel [data-act="subSel"][data-id="408"]').count()) await bp.click('#panel [data-act="subSel"][data-id="408"]');
+  await bp.waitForSelector('#panel .sub-capwhy');
+  const cw = await bp.locator('#panel .sub-capwhy').innerText();
+  check(`7.8.0 자회사 라인업: '자본 기준 n개 · 차급 기준 n개(맡은 m개 중 본사가 연 것)'와 늘리는 방법(${tag})`, /모델 상한 \d+개: 자본 기준 \d+개 · 차급 기준 \d+개\(맡은 \d+개 중 본사가 연 것\)/.test(cw) && cw.length > 60, cw);
+  await shot('sub-cap', '#panel .sub-capwhy');
+  // (4) 작은 수정: 차고 상세 손익 카드가 한 번만
+  await BG(() => window.__car.goTarget({ tab: 'garage', id: 1757 })); await bp.waitForTimeout(150);
+  if (!(await bp.locator('details.fold[data-fold="pnl"][open]').count())) await bp.click('details.fold[data-fold="pnl"] > summary');
+  const pn = await BG(() => { const f = document.querySelector('details.fold[data-fold="pnl"]'), t = f.innerText; return { card: f.querySelectorAll('.pnl-card').length, hist: f.querySelectorAll('.pnl-hist').length, rev: (t.match(/판매 이익/g) ?? []).length, month: t.includes('월별 이익') }; });
+  check(`7.8.0 차고 상세 '이 차의 손익': 합계 카드가 손익 이력과 겹치지 않음(카드 하나, 월별 이익은 그 안에)(${tag})`, pn.card + pn.hist === 1 && pn.month, JSON.stringify(pn));
+  await shot('garage-pnl', 'details.fold[data-fold="pnl"]');
+  check(`7.8.0 점검 중 콘솔 오류 0건(${tag})`, be.length === 0, be.slice(0, 2).join(' | '));
+  await bctx.close();
 }
 
 // ---- 7.2.1 화면 움직임(움직임 켬): 탭 진입 클래스, 같은 화면을 다시 그릴 때는 안 붙음, 숫자 굴리기 끝 값, 빠른 탭 5번, 움직임 줄이기. 가로·세로 ----

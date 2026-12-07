@@ -11,10 +11,11 @@ import * as Q from '../src/sim/queries';
 import * as WD from '../src/sim/world';
 import * as ST from '../src/sim/street';
 import * as FT from '../src/sim/fit';
+import * as PT from '../src/sim/ptshare';
 import { chronicle } from '../src/sim/museum';
 import { monthOf } from '../src/sim/time';
 import type { CarState } from '../src/sim/types';
-import { ok, oldOffice, toMonthEnd } from './util';
+import { cut780, ok, oldBodies, oldOffice, toMonthEnd } from './util';
 
 vi.setConfig({ testTimeout: 600_000 });
 const W = config.world, O = W.office;
@@ -22,7 +23,7 @@ const FIX = 'car/tests/fixtures/save-v22.json'; // 6.3.1로 만든 2024년 판: 
 const load = () => Game.fromJSON(JSON.parse(readFileSync(FIX, 'utf8')) as CarState);
 const months = (g: Game, n: number) => { for (let i = 0; i < n; i++) toMonthEnd(g); };
 // 7.7.0 기록 칸(고객층별 판매 segSold·개발 시작 주 devFrom)은 결과를 바꾸지 않으므로 빼고 7.6.0 기준값과 비교한다
-const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' ? undefined : v))).digest('hex'); };
+const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' || k === 'ptw' ? undefined : v))).digest('hex'); };
 
 describe('7.5.0 판매 법인 4등급 표', () => {
   it('상한 50%, 투자비·유지비는 3등급보다 크게(수조 원대), 인지도 가산·수렴은 등급 추세대로, 조건은 4등급만', () => {
@@ -61,7 +62,7 @@ describe('7.5.0 판매 법인 4등급 표', () => {
 });
 
 describe('7.5.0 늘어난 상한은 실제 판매에 쓰인다', () => {
-  it('2024년 판(국내 공장을 10등급으로 두어 생산이 막지 않게): 북미가 3등급 상한에 막혀 있고, 4등급이면 북미 판매가 늘며 새 상한을 넘지 않는다', () => {
+  it('2024년 판(국내 공장을 10등급으로 두어 생산이 막지 않게): 북미가 3등급 상한에 막혀 있고, 4등급이면 북미 판매가 늘며 새 상한을 넘지 않는다(7.8.0 새 칸은 자른다: 시장이 커지면 상한도 커져 3등급이 덜 막힌다)', () => cut780(() => {
     const a = load(), b = load();
     for (const g of [a, b]) { g.state.factory.level = 10; g.state.hqLevel = 8; }
     ok(b.command({ type: 'investOffice', region: 'na' }));
@@ -70,7 +71,7 @@ describe('7.5.0 늘어난 상한은 실제 판매에 쓰인다', () => {
     expect(na(a).sold).toBeGreaterThanOrEqual(WD.regionCap(a.state, na(a), m) * 0.97); // 3등급은 상한에 막힘
     expect(na(b).sold).toBeGreaterThan(na(a).sold * 1.1);
     expect(na(b).sold).toBeLessThanOrEqual(WD.regionCap(b.state, na(b), m) + 1);
-  });
+  }));
 });
 
 describe('7.5.0 시나리오·옛 저장', () => {
@@ -90,19 +91,19 @@ describe('7.5.0 시나리오·옛 저장', () => {
 });
 
 describe('7.5.0 올리지 않으면 7.4.0과 같다', () => {
-  it('임원 없는 봇 40년(시드 2): 7.3.0 테스트와 같은 해시(봇은 판매 법인을 3등급에서 멈춘다)', () => {
+  it('임원 없는 봇 40년(시드 2): 7.3.0 테스트와 같은 해시(봇은 판매 법인을 3등급에서 멈춘다. 7.8.0 새 차체는 자른다)', () => cut780(() => {
     const g = Game.create({ seed: 2, difficulty: 'normal' }), b = steady({ best: true, world: true, world2: true, subs: true });
     for (let w = 0; w < 40 * 48 && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
     expect(g.state.world!.regions.every((r) => r.office <= 3)).toBe(true);
     expect(hash(g)).toBe('45ebcf674021d72bf429bc967dc148b062698c11'); // 7.6.0 권역 평판 공식으로 다시 잼
-  });
+  }));
   it('임원 봇 60년(시드 1, 공장 8등급까지, 4등급을 자른 표): 7.4.0 코드로 잰 상태 해시', () => {
-    const back = oldOffice();
+    const back = oldOffice(), cut = oldBodies();
     try {
       const g = Game.create({ seed: 1, difficulty: 'normal' }), b = steadyExec({ best: true, world: true, world2: true, subs: true, facMax: 8 });
       for (let w = 0; w < 60 * 48 && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
       expect(hash(g).slice(0, 12)).toBe('6dbd0581751c'); // 7.4.0(= 7.3.0) 코드로 잰 값을 7.6.0 권역 평판 공식으로 다시 잼
-    } finally { back(); }
+    } finally { cut(); back(); }
   });
 });
 
@@ -111,8 +112,8 @@ describe('7.5.0 화면 쿼리를 불러도 진행이 같다(권역 경쟁 몫 �
   // 7.4.0 코드는 권역 수요 어림(regionDemandOf 등)을 달 중간에 부르면 캐시가 월말에 바뀌기 전 경쟁 모델 값으로 채워져 진행이 달라졌다
   const STEP = new Set(['worldPrep', 'settleGen', 'worldSettle', 'noteLoss', 'worldCommand', 'worldMonthStart', 'applyTradeChoice']); // 월 결산·명령 단계(화면이 부르지 않는다)
   function look(s: CarState): void {
-    const gens = allGens(s).filter((x) => x.status !== 'discontinued').slice(-3).map((x) => x.id), ids = [...gens, ...REGIONS.map((r) => r.id), ...(s.subs ?? []).map((x) => x.id)];
-    for (const M of [Q, WD, ST, FT] as unknown as Record<string, unknown>[]) for (const [k, f] of Object.entries(M)) {
+    const gens = allGens(s).filter((x) => x.status !== 'discontinued').slice(-3).map((x) => x.id), ids = [...gens, 'domestic', ...REGIONS.map((r) => r.id), ...(s.subs ?? []).map((x) => x.id)];
+    for (const M of [Q, WD, ST, FT, PT] as unknown as Record<string, unknown>[]) for (const [k, f] of Object.entries(M)) {
       if (typeof f !== 'function' || STEP.has(k) || /^[A-Z]/.test(k)) continue;
       for (const a of f.length <= 1 ? [[s]] : ids.map((x) => [s, x])) try { (f as (...x: unknown[]) => unknown)(...a); } catch { /* 맞지 않는 인자 */ }
     }

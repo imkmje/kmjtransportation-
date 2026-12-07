@@ -23,7 +23,7 @@ const add = (g: Game, f: Partial<Extract<Command, { type: 'roadmapAdd' }>>) => g
 const items = (g: Game): RoadmapItem[] => g.state.roadmap?.items ?? [];
 const byName = (g: Game, n: string) => items(g).find((x) => x.name === n)!;
 // 7.7.0 기록 칸(고객층별 판매 segSold·개발 시작 주 devFrom)은 결과를 바꾸지 않으므로 빼고 7.6.0 기준값과 비교한다
-const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' ? undefined : v))).digest('hex'); };
+const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' || k === 'ptw' ? undefined : v))).digest('hex'); };
 
 describe('7.2.0 로드맵 항목', () => {
   it('저장 형식 26, 새 판은 로드맵 칸이 없다(빈 로드맵)', () => {

@@ -167,7 +167,7 @@ describe('6.4.0 쓰지 않은 판', () => {
     for (let w = 0; w < 40 * 48 && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
     const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion;
     expect(g.state.hqLevel).toBe(7); expect(g.state.land).toBeUndefined();
-    expect(createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' ? undefined : v))).digest('hex')).toBe('918946158a2c3f218f6133f2979afc5f63fc164d'); // 7.6.0 권역 평판 공식으로 다시 잼. 7.7.0 기록 칸(segSold·devFrom)은 빼고 비교
+    expect(createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' || k === 'ptw' ? undefined : v))).digest('hex')).toBe('918946158a2c3f218f6133f2979afc5f63fc164d'); // 7.6.0 권역 평판 공식으로 다시 잼. 7.7.0 기록 칸(segSold·devFrom)은 빼고 비교
   }));
 });
 

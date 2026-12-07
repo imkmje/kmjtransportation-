@@ -30,7 +30,7 @@ function profile(l: CarLook) {
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[s.length >> 1]; };
 
 describe('3D 차 모양', { timeout: 60000 }, () => {
-  it('설명(트렁크·보닛·지붕·길이)이 실제 생성 형상과 맞는다(차체 10종 × 시드 30 = 300대)', () => {
+  it('설명(트렁크·보닛·지붕·길이)이 실제 생성 형상과 맞는다(차체 18종 × 시드 30)', () => {
     const KEY: Record<string, ['len' | 'roof' | 'trunk' | 'hood', 1 | -1]> = {
       '긴 차체': ['len', 1], '짧은 차체': ['len', -1], '높은 지붕': ['roof', 1], '낮은 지붕': ['roof', -1],
       '긴 트렁크': ['trunk', 1], '짧은 트렁크': ['trunk', -1], '긴 보닛': ['hood', 1], '짧은 보닛': ['hood', -1],
@@ -41,7 +41,7 @@ describe('3D 차 모양', { timeout: 60000 }, () => {
       const med = { len: median(rows.map(r => r.m.len)), roof: median(rows.map(r => r.m.roof)), trunk: median(rows.map(r => r.m.trunk)), hood: median(rows.map(r => r.m.hood)) };
       for (const r of rows) for (const w of r.w) {
         expect(r.d).toContain(w);
-        const k = KEY[w]; if (!k) continue;
+        const k = KEY[w]; if (!k || (BODY[bodyId].open && k[0] !== 'len')) continue; // 7.8.0 컨버터블: 지붕이 없어 윗선 높이로 트렁크·보닛 끝을 잴 수 없다
         if (k[0] === 'trunk') expect(BODY[bodyId].deck, `${bodyId}: 트렁크 없는 차체에 트렁크 설명`).toBe(true);
         checked++;
         expect((r.m[k[0]] - med[k[0]]) * k[1], `${bodyId} '${w}': 실측 ${r.m[k[0]].toFixed(2)} / 중앙값 ${med[k[0]].toFixed(2)}`).toBeGreaterThan(0);

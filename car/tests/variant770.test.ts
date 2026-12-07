@@ -12,6 +12,7 @@ import * as Q from '../src/sim/queries';
 import { monthOf } from '../src/sim/time';
 import { costMultOf } from '../src/sim/company';
 import type { CarState } from '../src/sim/types';
+import { cut780 } from './util';
 
 const raw = (v: number) => JSON.parse(readFileSync(`car/tests/fixtures/save-v${v}.json`, 'utf8')) as CarState;
 const load = (v: number) => Game.fromJSON(raw(v));
@@ -22,10 +23,11 @@ describe('7.7.0 파생 4종', () => {
   it('자료: 8종, 새 4종의 바탕 차체·값·원가·개발비·고객층', () => {
     expect(VARIANTS.map((v) => v.id)).toEqual(['wagon', 'coupe', 'gt', 'ev', ...NEW]);
     const V = Object.fromEntries(VARIANTS.map((v) => [v.id, v]));
-    expect(V.cabrio.bodies).toEqual(['coupe', 'sports', 'sedanS', 'sedanM']);
-    expect(V.long.bodies).toEqual(['sedanM', 'sedanL', 'suvL']);
-    expect(V.offroad.bodies).toEqual(['suvS', 'suv', 'suvL', 'pickup']);
-    expect(V.taxi.bodies).toEqual(['sedanS', 'sedanM', 'minivan']);
+    const b = (id: string) => V[id].bodies.filter((x) => !config.rivals.bodies780.includes(x)); // 7.8.0 새 차체는 body780에서
+    expect(b('cabrio')).toEqual(['coupe', 'sports', 'sedanS', 'sedanM']);
+    expect(b('long')).toEqual(['sedanM', 'sedanL', 'suvL']);
+    expect(b('offroad')).toEqual(['suvS', 'suv', 'suvL', 'pickup']);
+    expect(b('taxi')).toEqual(['sedanS', 'sedanM', 'minivan']);
     expect(V.cabrio.price).toBeGreaterThan(1); expect(V.cabrio.cost).toBeGreaterThan(1); expect(V.long.price).toBeGreaterThan(1);
     expect(V.taxi.price).toBeLessThan(1); expect(V.taxi.cost).toBeLessThan(1);
     // 택시판은 원가 배수가 값 배수보다 커서 한 대 이익률이 바탕 차보다 낮다(바탕 원가 = 기준가의 약 82%)
@@ -89,11 +91,11 @@ describe('7.7.0 보조 겨냥 고객층', () => {
     expect(g.command({ type: 'startProject', ...spec, segment2: 'youth' }).ok).toBe(true);
     expect(s.projects[0].segment2).toBe('youth');
   });
-  it('안 고르면 7.6.0과 같은 결과(봇 10년 시드 3, 기록 칸을 뺀 상태 해시를 7.6.0 코드로 잼)', () => {
+  it('안 고르면 7.6.0과 같은 결과(봇 10년 시드 3, 기록 칸을 뺀 상태 해시를 7.6.0 코드로 잼. 7.8.0 새 차체는 자른다)', () => cut780(() => {
     const g = run(Game.create({ seed: 3, difficulty: 'normal' }), 120), j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion;
-    expect(createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' ? undefined : v))).digest('hex')).toBe('73c10c3bfb08b48c7224685054ae8a1a07b9f279');
+    expect(createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' || k === 'ptw' ? undefined : v))).digest('hex')).toBe('73c10c3bfb08b48c7224685054ae8a1a07b9f279');
     expect(allGens(g.state).every((x) => x.segment2 === undefined)).toBe(true);
-  });
+  }));
   it('보조를 고르는 봇: 보조가 붙고 풀체인지·위임이 물려받는다', () => {
     const g = run(Game.create({ seed: 3, difficulty: 'normal' }), 120, steadyExec({ best: true, seg2: true })), G = allGens(g.state);
     expect(G.length).toBeGreaterThan(2); expect(G.every((x) => x.segment2 && x.segment2 !== x.segment)).toBe(true);

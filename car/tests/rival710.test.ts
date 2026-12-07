@@ -14,7 +14,7 @@ import { dropRival } from '../src/sim/rivalry';
 import { staffCap, staffCount } from '../src/sim/company';
 import { bidTargets, busy, closeness, compareScores, nemAuto, nemChoiceError, nemMonthEnd, nemMonthStart, nemRoom, nemesisInfo, pickError, startBid, startTalent } from '../src/sim/nemesis';
 import type { CarState, GameEvent, Generation } from '../src/sim/types';
-import { ok, toMonthEnd, oldTiers } from './util';
+import { ok, toMonthEnd, oldTiers, cut780 } from './util';
 
 vi.setConfig({ testTimeout: 600_000 });
 const N = config.nemesis;
@@ -22,7 +22,7 @@ const FIX = 'car/tests/fixtures/save-v24.json'; // 7.0.0 코드로 형식 23 픽
 const raw = (f = FIX) => JSON.parse(readFileSync(f, 'utf8')) as CarState;
 const load = () => Game.fromJSON(raw());
 // 7.7.0 기록 칸(고객층별 판매 segSold·개발 시작 주 devFrom)은 결과를 바꾸지 않으므로 빼고 7.6.0 기준값과 비교한다
-const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' ? undefined : v)).replace(/원을 (\d+)개월에 나눠/g, '원를 $1개월에 나눠')).digest('hex'); }; // 7.1.1 랜드마크 위임 보고 글의 조사('원를' → '원을')만 바꾼 것은 옛 기준값과 비교할 때 되돌린다
+const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' || k === 'ptw' ? undefined : v)).replace(/원을 (\d+)개월에 나눠/g, '원를 $1개월에 나눠')).digest('hex'); }; // 7.1.1 랜드마크 위임 보고 글의 조사('원를' → '원을')만 바꾼 것은 옛 기준값과 비교할 때 되돌린다
 const clone = (g: Game) => Game.fromJSON(JSON.parse(JSON.stringify(g.toJSON())));
 const nameOf = (g: Generation) => `차${g.id}`;
 /** 숙적을 직접 정한 판(자동으로 바뀌지 않게 user) */
@@ -33,7 +33,7 @@ function withNem(g: Game, id?: string): string {
 }
 
 describe('7.1.0 숙적 정하기·바꾸기', () => {
-  it('옛 저장(형식 24)은 켠 채로 열리고, 첫 연말에 국내에서 가장 가깝게 붙은 회사가 자동으로 숙적이 된다', () => {
+  it('옛 저장(형식 24)은 켠 채로 열리고, 첫 연말에 국내에서 가장 가깝게 붙은 회사가 자동으로 숙적이 된다(7.8.0 새 칸은 잘라 7.1.0 픽스처 그대로)', () => cut780(() => {
     const g = load(), s = g.state;
     expect(s.saveVersion).toBe(SAVE_VERSION); expect(s.nemesis).toBeDefined(); expect(s.nemesis!.id).toBeUndefined();
     expect(closeness(s).length).toBeGreaterThan(0);
@@ -42,7 +42,7 @@ describe('7.1.0 숙적 정하기·바꾸기', () => {
     expect(s.nemesis!.id).toBe(top); expect(s.nemesis!.by).toBe('auto');
     expect(s.nemesis!.log.some((l) => l.k === 'pick')).toBe(true);
     expect(s.events.news.some((n) => n.text.startsWith('[숙적]'))).toBe(true);
-  });
+  }));
   it('직접 지목: 지난 숙적은 기록으로 넘어가고, 다시 바꾸려면 3년을 기다린다. 직접 고른 숙적은 자동으로 바뀌지 않는다', () => {
     const g = load(), s = g.state, a = withNem(g); s.nemesis!.by = 'auto';
     const b = s.rivals.find((r) => r.id !== a && !isOut(s, r.id))!.id, c = s.rivals.find((r) => r.id !== a && r.id !== b && !isOut(s, r.id))!.id;

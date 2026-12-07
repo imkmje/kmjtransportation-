@@ -8,7 +8,7 @@ import { rivalCycle } from '../src/sim/market';
 import { rivalHistory, rivalLineup, rivalModelName, rivalModelsIn } from '../src/sim/rivals';
 import { hash32 } from '../src/sim/rng';
 import type { CarState } from '../src/sim/types';
-import { launched } from './util';
+import { cut780, launched } from './util';
 
 vi.setConfig({ testTimeout: 120_000 });
 const names = (s: CarState) => s.rivals.flatMap((r, ri) => Object.keys(r.models).sort().map((b) => rivalModelName(s.seed, ri, r.id, b)));
@@ -125,7 +125,7 @@ describe('2.0.0 경쟁 모델', () => {
       expect(names(g.state).slice(0, names(Game.create({ seed, difficulty: 'normal' }).state).length)).toEqual(names(Game.create({ seed, difficulty: 'normal' }).state)); // 이름은 시작 연도와 무관(2015년 시작에는 그 전에 나타난 테슬러가 뒤에 더 있다)
     }
   });
-  it('기존 판 결과 불변: 같은 시드의 판매·현금·난수·장부·경쟁 차가 2.0.0 이전(1.6.1)과 같다', () => {
+  it('기존 판 결과 불변: 같은 시드의 판매·현금·난수·장부·경쟁 차가 2.0.0 이전(1.6.1)과 같다(7.8.0 새 차체는 자른다)', () => cut780(() => {
     const h = (x: unknown) => { const s = JSON.stringify(x); let v = 7; for (let i = 0; i < s.length; i++) v = hash32(v, s.charCodeAt(i)); return v; };
     const run = (seed: number, years: number, bot = steadyExec(), startYear?: number) => {
       const g = Game.create({ seed, difficulty: 'normal', ...(startYear ? { startYear } : {}) });
@@ -149,5 +149,5 @@ describe('2.0.0 경쟁 모델', () => {
       { cash: 52624735.88964106, sold: 869654, rng: 3791600701, ledger: 1494045141, rivals: 769045974 }, // (3.7.1: 51269056.79/823653)
       { cash: 96625424.71161187, sold: 313477, rng: 3559479520, ledger: 549864667, rivals: 3651925573 }, // (3.7.1: 95369860.97/312140)
     ]);
-  });
+  }));
 });

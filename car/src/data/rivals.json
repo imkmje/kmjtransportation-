@@ -18,7 +18,11 @@
    "suv": 0,
    "suvL": -0.15,
    "pickup": -0.2,
-   "sports": -0.2
+   "sports": -0.2,
+   "sedanC": 0.1,
+   "offroader": -0.05,
+   "van": 0.15,
+   "cuv": 0.1
   },
   "desc": "값에 비해 넉넉한 차를 낸다. 연비와 실용이 좋고 성능과 품질은 평범하다.",
   "shape": {
@@ -40,7 +44,11 @@
    "suv": "산타페오",
    "suvL": "팰리세드",
    "pickup": "포타",
-   "sports": "제네시아"
+   "sports": "제네시아",
+   "sedanC": "엘란투라",
+   "offroader": "갤로파",
+   "van": "그레이수",
+   "cuv": "코나르"
   },
   "legacy": [
    "한빛",
@@ -81,7 +89,13 @@
    "suv": 0.1,
    "suvL": 0.2,
    "pickup": 0.2,
-   "sports": 0
+   "sports": 0,
+   "sedanC": -0.05,
+   "offroader": 0.2,
+   "van": 0.15,
+   "roadster": 0,
+   "cuv": 0.05,
+   "super": 0
   },
   "desc": "큰 차와 픽업에 강하다. 힘과 적재를 앞세우고 연비는 뒤처진다.",
   "shape": {
@@ -103,7 +117,13 @@
    "suv": "익스플로라",
    "suvL": "엑스페디션",
    "pickup": "P-170",
-   "sports": "머스탕"
+   "sports": "머스탕",
+   "sedanC": "콘투아",
+   "offroader": "브롱코스",
+   "van": "트랜짓트",
+   "roadster": "선더 로드",
+   "cuv": "엣지스",
+   "super": "GT-04"
   },
   "legacy": [
    "메사",
@@ -144,7 +164,13 @@
    "suv": 0.05,
    "suvL": 0.05,
    "pickup": 0,
-   "sports": 0.05
+   "sports": 0.05,
+   "sedanC": 0.15,
+   "offroader": 0.2,
+   "van": 0.1,
+   "roadster": -0.05,
+   "cuv": 0.1,
+   "super": -0.05
   },
   "desc": "거의 모든 차급에 차를 낸다. 품질이 높고 고장이 적으며 디자인은 무난하다.",
   "shape": {
@@ -166,7 +192,13 @@
    "suv": "하이랜드",
    "suvL": "랜드크루자",
    "pickup": "하이락스",
-   "sports": "수프로"
+   "sports": "수프로",
+   "sedanC": "코로나도",
+   "offroader": "포러나",
+   "van": "하이에이즈",
+   "roadster": "MR-S2",
+   "cuv": "해리어스",
+   "super": "LF-AR"
   },
   "legacy": [
    "아스텔라",
@@ -205,7 +237,11 @@
    "suvS": 0,
    "suv": 0.1,
    "suvL": 0.1,
-   "sports": 0.2
+   "sports": 0.2,
+   "sedanC": -0.05,
+   "roadster": 0.15,
+   "cuv": 0.05,
+   "super": 0.1
   },
   "desc": "중대형 세단·쿠페·스포츠카에 강한 고급 브랜드. 성능과 디자인이 좋고 값이 비싸다. 경차와 픽업은 내지 않는다.",
   "shape": {
@@ -226,7 +262,11 @@
    "suvS": "V-2",
    "suv": "V-5",
    "suvL": "V-8",
-   "sports": "ZR-4"
+   "sports": "ZR-4",
+   "sedanC": "2시리스",
+   "roadster": "ZR-3",
+   "cuv": "V-4",
+   "super": "MR-1"
   },
   "regions": {
    "na": 1.0,
@@ -253,7 +293,11 @@
    "suv": 0.05,
    "suvL": -0.15,
    "pickup": -0.2,
-   "sports": 0
+   "sports": 0,
+   "sedanC": 0.15,
+   "roadster": 0.05,
+   "cuv": 0.1,
+   "super": 0.05
   },
   "desc": "소형차에 강하다. 연비와 내구성이 좋고 엔진을 잘 만든다. 대형차와 픽업은 약하다.",
   "shape": {
@@ -275,7 +319,11 @@
    "suv": "CR-W",
    "suvL": "파일롯",
    "pickup": "릿지레인",
-   "sports": "SR-200"
+   "sports": "SR-200",
+   "sedanC": "인테그로",
+   "roadster": "S-6600",
+   "cuv": "ZR-W",
+   "super": "NSR-X"
   },
   "regions": {
    "na": 1.1,
@@ -299,7 +347,8 @@
    "suv": 0.15,
    "suvL": 0.1,
    "sports": 0.05,
-   "pickup": -0.05
+   "pickup": -0.05,
+   "cuv": 0.05
   },
   "desc": "2010년쯤 생긴 전기차 전문 회사. 기술은 앞서지만 품질이 들쭉날쭉하다. 전기차가 퍼질수록 세진다.",
   "shape": {
@@ -315,7 +364,8 @@
    "suv": "모델 Y2",
    "suvL": "모델 X2",
    "sports": "로드스타",
-   "pickup": "사이버트렉"
+   "pickup": "사이버트렉",
+   "cuv": "모델 Y3"
   },
   "regions": {
    "na": 1.15,

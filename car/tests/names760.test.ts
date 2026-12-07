@@ -54,7 +54,7 @@ describe('7.6.0 문자+숫자 이름', () => {
   });
   it('유래 한 줄: 묶음 이름과 문자+숫자, 그 밖은 없음', () => {
     expect(NM.nameOrigin('헬리온')).toEqual({ theme: '원소', from: '헬륨: 수소 다음으로 가벼운 기체', fit: ['kei', 'sedanS'] });
-    expect(NM.nameOrigin('N9')!.fit).toEqual(['sedanL', 'suvL']);
+    expect(NM.nameOrigin('N9')!.fit).toEqual(['sedanL', 'suvL', 'super']); // 7.8.0 슈퍼카도 9
     expect(NM.nameOrigin('아리아')).toBeNull(); expect(NM.nameOrigin('K5')).toBeNull();
   });
 });

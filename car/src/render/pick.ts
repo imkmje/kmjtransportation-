@@ -108,7 +108,7 @@ const ALL: Record<FacePart, string[]> = {
 };
 /** 얼굴 부품별 선택지. 시대 표에 없는 부품은 흐리게. 팝업은 스포츠·쿠페만, 전기차는 그릴 없음(2030 패널 제외) */
 export function faceChoices(look: CarLook): Record<FacePart, Choice[]> {
-  const T = ERA_FACE[eraOf(look)], ev = look.powertrain === 'ev', sporty = look.bodyId === 'sports' || look.bodyId === 'coupe';
+  const T = ERA_FACE[eraOf(look)], ev = look.powertrain === 'ev', sporty = ['sports', 'coupe', 'roadster', 'super'].includes(look.bodyId);
   const can: Record<FacePart, Set<string>> = {
     lamp: new Set(T.lamp.filter((x) => x !== 'popup' || sporty).map((x) => look.bodyId === 'kei' && x === 'swept' ? 'oval' : x === 'popup' && !sporty ? 'rect' : x)),
     bar: new Set(T.bar > 0 || (ev && eraOf(look) >= 2010) ? ['on', 'off'] : ['off']),

@@ -12,7 +12,7 @@ import { crisisCap, eraNow, eraTimeline, pendingChoices } from '../src/sim/event
 import { rivalValue } from '../src/sim/rivalry';
 import { monthOf } from '../src/sim/time';
 import type { CarState, GameEvent } from '../src/sim/types';
-import { ok, toMonthEnd } from './util';
+import { cut780, ok, toMonthEnd } from './util';
 
 vi.setConfig({ testTimeout: 600_000 });
 const C = config.crisis;
@@ -125,13 +125,13 @@ describe('6.1.0 안전선', () => {
 });
 
 describe('6.1.0 설정', () => {
-  it("끔(또는 설정 없음)이면 변화 0: 봇 25년이 6.0.1과 같은 값, 위기·경쟁사 사건·대비 비용 없음", () => {
+  it("끔(또는 설정 없음)이면 변화 0: 봇 25년이 6.0.1과 같은 값, 위기·경쟁사 사건·대비 비용 없음(7.8.0 새 차체는 자른다)", () => cut780(() => {
     for (const mode of [undefined, 'off'] as const) {
       const { g } = run(1, mode, 25), s = g.state;
       expect({ cash: Math.round(s.cash), rep: Math.round(s.reputation * 10) / 10, sold12: s.ledger.slice(-12).reduce((a, e) => a + e.sold, 0) }).toEqual({ cash: 254171878, rep: 245.3, sold12: 160774 }); // patch601·museum600과 같은 값(7.6.0 권역 평판 공식으로 다시 잼)
       expect(s.crisis?.cur).toBeUndefined(); expect(s.crisis?.rv ?? []).toEqual([]); expect(s.ledger.every((e) => !e.crisis)).toBe(true);
     }
-  });
+  }));
   it('진행 중인 판에서 끄면 진행 중인 위기가 끝나고 빠진 평판을 돌려받으며, 다시 켤 수 있다', () => {
     const g = load(), s = g.state, rep0 = s.reputation, pc = force(g, 'crisisPress'); ok(g.command({ type: 'resolveEvent', eventId: pc.id, choice: 2 }));
     expect(s.reputation).toBeLessThan(rep0);

@@ -392,7 +392,7 @@ describe('직원 경험(9.1)과 경쟁 차 교체(8.4)', () => {
 
 describe('시장 규모(7.3, 7.5): 달마다 매끄럽게, 연도 사이는 비율 보간', () => {
   it('연초에도 전달 대비 +15% 이내, 기준점(1970·1990)은 3단계와 같은 연 규모, 2020년은 115만(0.5.0 시장 포화: 180만 → 115만)', () => {
-    const bodies = Object.keys(MARKET.domestic.bodyShare);
+    const bodies = Object.keys(MARKET.domestic.bodyShare).filter((b) => !config.rivals.bodies780.includes(b)); // 7.8.0 새 6칸은 연 규모 위에 얹은 수요
     const total = (m: number) => bodies.reduce((a, b) => a + cellMonthly(b, monthTime(m)), 0);
     for (let m = 1; m < 12 * 60; m++) {
       expect(total(m) / total(m - 1)).toBeLessThan(1.15);

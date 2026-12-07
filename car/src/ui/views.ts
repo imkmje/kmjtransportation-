@@ -183,3 +183,16 @@ export function statsMain(s: CarState, range: Q.StatsRange, names: { pt: (id: st
       <section><p class="lbl">누적 이익(매출 − 원가 − 광고 − 리콜)</p>${carBars(d.cars.map((c) => ({ name: c.name, v: c.profit })), (v) => money(v, true))}</section></div></div>
     <div class="card st-card"><h3>시대별 판매 비중 <small class="hint">10년 단위</small></h3>${d.mix.length ? `<p class="lbl">동력</p>${mixTable(d.mix, 'pt', names.pt)}<p class="lbl" style="margin-top:10px">차체</p>${mixTable(d.mix, 'body', names.body)}` : '<p class="hint">차를 팔기 시작하면 나옵니다.</p>'}</div>`;
 }
+/** 7.8.0 동력별 점유: 동력 하나의 색 이름(전기는 강조색, 나머지는 자료 순서대로 차종 색) */
+export const ptCls = (id: string, i: number): string => (id === config.events.charging.powertrain ? 'pt-ev' : `cat${[6, 0, 3, 2, 5, 1][i % 6]}`);
+/** 7.8.0 동력별 점유 연도별 추이: 동력마다 꺾은선(0~100%), 전기는 굵게 */
+export function ptChart(rows: { year: number; share: Record<string, number> }[], ids: string[], name: (id: string) => string): string {
+  if (rows.length < 2) return '<p class="hint">두 해 이상 지나면 추이 그래프가 나옵니다.</p>';
+  W = 480;
+  const step = (W - X0 - 8) / (rows.length - 1), X = (i: number) => X0 + 4 + i * step, Y = (v: number) => 6 + (1 - v) * (H - 12);
+  const lines = ids.map((id, k) => `<polyline class="pt-ln ${ptCls(id, k)}" points="${rows.map((r, i) => `${X(i).toFixed(1)},${Y(r.share[id] ?? 0).toFixed(1)}`).join(' ')}"><title>${esc(name(id))}</title></polyline>`).join('');
+  const ev = ids.find((id) => id === config.events.charging.powertrain), last = rows.at(-1)!;
+  const dots = ev ? rows.map((r, i) => `<circle class="pt-dot" cx="${X(i).toFixed(1)}" cy="${Y(r.share[ev] ?? 0).toFixed(1)}" r="${i === rows.length - 1 ? 3.5 : 0}"><title>${r.year}년 ${esc(name(ev))} ${Math.round((r.share[ev] ?? 0) * 100)}%</title></circle>`).join('') : '';
+  const legend = ids.map((id, k) => `<span><i class="${ptCls(id, k)}"></i>${esc(name(id))} ${Math.round((last.share[id] ?? 0) * 100)}%</span>`).join('');
+  return `<svg class="fin-chart pt-chart" viewBox="0 0 ${W} ${H + 18}" width="100%" role="img" aria-label="동력별 판매 비중 추이">${axis('100%', '0%', `${rows[0].year}`, `${last.year}`, null)}<line class="ax" x1="${X0}" x2="${W}" y1="${Y(0.5).toFixed(1)}" y2="${Y(0.5).toFixed(1)}"/>${lines}${dots}</svg><div class="fin-legend">${legend}</div>`;
+}

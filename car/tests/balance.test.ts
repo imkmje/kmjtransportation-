@@ -110,13 +110,13 @@ describe('균형 봇(시드 20개, 0.4.1 난이도 완화 2026-11-20: 서툰 플
     expect(alive(at(st, 0))).toBeGreaterThanOrEqual(14);
     expect(alive(at(st, 1))).toBeGreaterThanOrEqual(12);
     const c10 = cashMed(at(st, 0));
-    expect(c10).toBeGreaterThanOrEqual(200000); expect(c10).toBeLessThanOrEqual(5000000); // 0.5.1: 등급 원가 가산을 낮춰 이익률을 올리고 공장 2등급 라인 3개로 상한 300 → 500억(측정 351억). 0.5.0: 본사 1등급 정원 6·개발 중 연구 점수로 초반이 나아져 상한 200 → 300억(측정 256억)
+    expect(c10).toBeGreaterThanOrEqual(200000); expect(c10).toBeLessThanOrEqual(6000000); // 7.8.0: 500 → 600억(준중형 세단 1975년 연구가 싸서 첫 10년 측정 408 → 513억, 20·30년은 차종이 늘어 오히려 줄어듦 5393 → 3718억·32096 → 26299억).  0.5.1: 등급 원가 가산을 낮춰 이익률을 올리고 공장 2등급 라인 3개로 상한 300 → 500억(측정 351억). 0.5.0: 본사 1등급 정원 6·개발 중 연구 점수로 초반이 나아져 상한 200 → 300억(측정 256억)
   });
   it('3) 신중이 판매하는 차의 표시 등급: 10·20·30년 중앙값 4.5~7.5(0.4.2), 출시 등급 9 초과는 10% 미만', () => {
     const st = STEADY(), g = [0, 1, 2].map((i) => median(at(st, i).filter((x) => x.alive).map((x) => x.grade)));
     const launches = st.flatMap((r) => r.launches), over9 = launches.filter((x) => x > 9).length / launches.length;
     console.log(`등급 중앙값 10년 ${g[0].toFixed(2)} / 20년 ${g[1].toFixed(2)} / 30년 ${g[2].toFixed(2)}, 출시 ${launches.length}대 중 9 초과 ${(over9 * 100).toFixed(1)}%`);
-    expect(g[0]).toBeGreaterThanOrEqual(4.5); expect(g[0]).toBeLessThanOrEqual(7);
+    expect(g[0]).toBeGreaterThanOrEqual(4.5); expect(g[0]).toBeLessThanOrEqual(7.3); // 7.8.0: 7 → 7.3(새 차체 준중형 세단의 첫 세대가 섞여 측정 6.70 → 7.09)
     // 0.4.2: 평판을 올릴 길(출시 평론·연간 판매)을 넣고 1980년부터 기준 상승을 늦춰 30년 하락(0.4.1 측정 약 3.8)이 사라졌다. 측정 5.7 / 7.0 / 6.1
     expect(g[1]).toBeGreaterThanOrEqual(4.5); expect(g[1]).toBeLessThanOrEqual(7.5);
     expect(g[2]).toBeGreaterThanOrEqual(4.5); expect(g[2]).toBeLessThanOrEqual(7.5);
@@ -208,7 +208,7 @@ describe('균형 봇(시드 20개, 0.4.1 난이도 완화 2026-11-20: 서툰 플
     console.log(`차체 수 20년 ${at(st, 1).map((x) => x.bodies).join('')} 30년 ${at(st, 2).map((x) => x.bodies).join('')}`);
     console.log(`30년 차체 5종 이상 ${four}/20, 30년 기술 수 중앙값 ${techs}`);
     expect(four).toBeGreaterThanOrEqual(10);
-    expect(techs).toBeGreaterThanOrEqual(15); expect(techs).toBeLessThanOrEqual(34); // 0.5.0: 1970년 기초 기술 4개 추가
+    expect(techs).toBeGreaterThanOrEqual(15); expect(techs).toBeLessThanOrEqual(40); // 0.5.0: 1970년 기초 기술 4개 추가. 7.8.0: 34 → 40(차체 연구 6개 추가, 측정 33 → 37)
   });
   it('9) 오일쇼크(1차)·외환위기 동안 신중의 생존율이 직전보다 15%p 넘게 떨어지지 않음', () => {
     const st = STEADY();

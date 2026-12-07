@@ -214,7 +214,7 @@ export function carBody(p: Chassis, E: EraStyle, o: BodyOpts) {
   // 창 구간: 옆 유리가 있는 x 범위와 기둥(B·C) 위치
   const pilX = !p.pil && p.doors.length <= 2 ? [] : (p.pil ?? [.5]).map(t => cR + (p.cF - cR) * t); // 2도어(쿠페·스포츠카)는 옆 창 하나
   const fast = p.roofType === 'fast' ? .5 : p.roofType === 'semi' ? .28 : 0;
-  const winX0 = p.deck ? cR - p.rr * fast + (fast ? 0 : .1) : p.bed != null ? cR + .05 : cR + .1;
+  const winX0 = p.blind ? cR + (p.cF - cR) * p.blind : p.deck ? cR - p.rr * fast + (fast ? 0 : .1) : p.bed != null ? cR + .05 : cR + .1; // 7.8.0 상용 밴은 앞좌석 창만
   const pw = o.era >= 2010 ? .06 : o.era >= 1990 ? .075 : .055;
   const bBlack = o.era >= 1990, cBlack = sd.blackPillar;
   for (let i = 0; i < gx.length - 1; i++) {

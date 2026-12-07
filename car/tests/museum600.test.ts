@@ -8,7 +8,7 @@ import { steadyExec } from '../src/sim/bots';
 import { chronicle, chronicleYears, museumItems, museumRecords } from '../src/sim/museum';
 import { monthOf } from '../src/sim/time';
 import type { CarState } from '../src/sim/types';
-import { ok, toMonthEnd } from './util';
+import { cut780, ok, toMonthEnd } from './util';
 
 vi.setConfig({ testTimeout: 180_000 });
 const raw = (v: number | string) => JSON.parse(readFileSync(`car/tests/fixtures/save-v${v}.json`, 'utf8')) as CarState;
@@ -117,7 +117,7 @@ describe('6.0.0 회사 연대기', () => {
 });
 
 describe('6.0.0 균형 변화 0·결정론', () => {
-  it('같은 시드의 봇 25년(해마다 박물관·연대기를 읽음)이 5.9.0과 현금·평판·판매가 같다', () => {
+  it('같은 시드의 봇 25년(해마다 박물관·연대기를 읽음)이 5.9.0과 현금·평판·판매가 같다(7.8.0 새 차체는 자른다)', () => cut780(() => {
     // 5.9.0 커밋(a0972a9) 작업 트리에서 같은 봇으로 잰 값
     const want: Record<number, { cash: number; rep: number; sold12: number }> = { 1: { cash: 254171878, rep: 245.3, sold12: 160774 }, 3: { cash: 191295187, rep: 198.4, sold12: 133381 } }; // 7.6.0 권역 평판 공식으로 다시 잼
     for (const seed of [1, 3]) {
@@ -126,7 +126,7 @@ describe('6.0.0 균형 변화 0·결정론', () => {
       const s = g.state;
       expect({ cash: Math.round(s.cash), rep: Math.round(s.reputation * 10) / 10, sold12: s.ledger.slice(-12).reduce((a, e) => a + e.sold, 0) }).toEqual(want[seed]);
     }
-  });
+  }));
 
   it('결정론: 같은 저장을 두 번 열면 박물관·기록·연대기가 같다', () => {
     const a = load(17).state, b = load(17).state;

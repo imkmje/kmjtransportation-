@@ -12,7 +12,7 @@ const body = (g: THREE.Group) => g.children.find((o): o is THREE.Mesh => o insta
 const digest = (g: THREE.Group) => { let h = 0; g.traverse((o) => { if (o instanceof THREE.Mesh) { const a = o.geometry.getAttribute('position').array; for (let i = 0; i < a.length; i += 7) h = (h * 31 + Math.round(a[i] * 1e4)) | 0; } }); return h; };
 
 describe('5.0.0 차 생성기', { timeout: 60000 }, () => {
-  it('차급 12종 × 1985·2020년: 같은 입력이면 같은 모양, 곡면 차체·유리·바퀴 4개가 있고 치수가 차대 값과 맞는다', () => {
+  it('차급 18종 × 1985·2020년: 같은 입력이면 같은 모양, 곡면 차체·유리·바퀴 4개가 있고 치수가 차대 값과 맞는다', () => {
     for (const id of Object.keys(BODY) as BodyId[]) for (const era of [1985, 2020] as const) {
       const l = look(id, era), a = buildCar(l, M), b = buildCar(l, M), c = chassisOf(l);
       expect(digest(a)).toBe(digest(b));
@@ -21,7 +21,7 @@ describe('5.0.0 차 생성기', { timeout: 60000 }, () => {
       expect(a.children.filter((o) => o instanceof THREE.Group).length).toBe(4); // 바퀴
       const box = new THREE.Box3().setFromObject(m);
       expect(Math.abs(box.max.x - box.min.x - c.L)).toBeLessThan(.02);
-      expect(Math.abs(box.max.y - c.roof)).toBeLessThan(.08);
+      expect(Math.abs(box.max.y - c.roof)).toBeLessThan(BODY[id].open ? .1 : .08); // 7.8.0 컨버터블: 지붕 높이 = 허리선 덮개, 앞유리 틀이 조금 위
       // 보닛 끝선: 범퍼 높이의 앞 끝이 보닛 높이의 앞 끝보다 앞에 있다(보닛이 앞으로 둥글게 말려 덮이지 않는다)
       const pa = m.geometry.getAttribute('position'), front = (y0: number, y1: number) => { let x = -9; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); if (y > y0 && y < y1) x = Math.max(x, pa.getX(i)); } return x; };
       const hood = c.belt - .12, bump = c.clr + (c.belt - c.clr) * .45; // 5.2.0 범퍼 높이: 코(얼굴에서 가장 앞)는 바닥~허리선의 약 절반

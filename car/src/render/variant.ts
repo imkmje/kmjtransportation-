@@ -93,7 +93,7 @@ export function chassisOf(look: CarLook): Chassis {
   if (!b.deck) dev.deck = 0;
   if (b.suv && dev.roof < 0) dev.roof *= .45; // SUV는 지붕이 많이 낮아지면 왜건처럼 보인다
   // 지붕선 유형: 트렁크 있는 차만(쿠페·스포츠카는 패스트백이 더 흔하다)
-  const rt = has ? r() : 0, sporty = look.bodyId === 'coupe' || look.bodyId === 'sports';
+  const rt = has ? r() : 0, sporty = look.bodyId === 'coupe' || look.bodyId === 'sports' || look.bodyId === 'super' || look.bodyId === 'roadster';
   const roofType: RoofType = look.show === 'concept' && b.deck ? 'fast' : !b.deck ? 'notch' : !has ? (sporty ? 'fast' : 'notch') : rt < (sporty ? .3 : .5) ? 'notch' : rt < (sporty ? .6 : .8) ? 'semi' : 'fast'; // 5.1.0 시드 없는 기본 스포츠카·쿠페는 패스트백(세단처럼 보이지 않게)
   const s = E.len * (1 + VARY.len * dev.len) * (look.show === 'concept' ? 1.06 : 1), h = b.L * s / 2, tmin = b.deck ? MIN_TRUNK : .2;
   let rf = b.rf * s * (1 + VARY.rake * dev.rake) * E.rake, rr = b.rr * s * (1 + VARY.rear * dev.rear);
@@ -121,11 +121,11 @@ export function chassisOf(look: CarLook): Chassis {
   const n = b.doors.length, at = (d: number) => cR + (cF - cR) * (d * s - b.cR * s) / ((b.cF - b.cR) * s);
   const doors = b.doors.map((d, i) => i > 0 && (i < n - 1 || !b.deck) ? at(d) : d * s);
   const ch: Chassis = {
-    ...b, dev, side: look.variant === 'offroad' ? { ...side, rack: true, clad: true } : look.variant === 'cabrio' || look.variant === 'taxi' ? { ...side, rack: false, sunroof: false } : side, roofType, persona: pc, L: b.L * s, W: b.W + VARY.wid * dev.wid, belt, roof: Math.max(b.roof + E.roofD + VARY.roof * dev.roof - (look.show === 'concept' ? .17 : look.show ? .07 : 0), belt + MIN_ROOF_GAP), // 5.9.0 전시용은 지붕이 낮다
+    ...b, dev, side: look.variant === 'offroad' ? { ...side, rack: true, clad: true } : look.variant === 'cabrio' || look.variant === 'taxi' || b.open ? { ...side, rack: false, sunroof: false } : side, roofType, persona: pc, L: b.L * s, W: b.W + VARY.wid * dev.wid, belt, roof: Math.max(b.roof + E.roofD + VARY.roof * dev.roof - (look.show === 'concept' ? .17 : look.show ? .07 : 0), belt + MIN_ROOF_GAP), // 5.9.0 전시용은 지붕이 낮다
     cR, cF, rr, rf: base - cF, wb, archGap, archY, archR, archTrim: side.clad ? Math.max(b.archTrim, .065) : b.archTrim,
     wr: wr0 + WHEEL_GROW[look.wheel ?? 1], doors, wedge,
   };
-  if (look.variant === 'cabrio') ch.roof = ch.belt + .05; // 7.7.0 컨버터블: 지붕을 접어 허리선 바로 위의 덮개만 남긴다(앞유리·머리 받침은 carBuilder)
+  if (look.variant === 'cabrio' || b.open) ch.roof = ch.belt + .05; // 7.7.0 컨버터블: 지붕을 접어 허리선 바로 위의 덮개만 남긴다(앞유리·머리 받침은 carBuilder)
   return ch;
 }
 
@@ -159,7 +159,8 @@ const WORDS: Record<MKey, [string, string]> = {
 /** 실제 치수가 차체 평균에서 가장 많이 벗어난 특징 2개(설명·테스트 공용) */
 export function chassisWords(look: CarLook): string[] {
   const m = measureChassis(chassisOf(look)), st = chassisStats(look);
-  return (Object.keys(WORDS) as MKey[]).map(k => [k, st[k][1] > 1e-6 ? (m[k] - st[k][0]) / st[k][1] : 0] as const)
+  const open = BODY[look.bodyId]?.open; // 7.8.0 지붕 없는 차체는 지붕·뒤 유리 설명을 빼고 앞유리까지만
+  return (Object.keys(WORDS) as MKey[]).filter(k => !(open && (k === 'roof' || k === 'rear'))).map(k => [k, st[k][1] > 1e-6 ? (m[k] - st[k][0]) / st[k][1] : 0] as const)
     .filter(([, z]) => Math.abs(z) > DESC_Z).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2)
     .map(([k, z]) => WORDS[k][z > 0 ? 0 : 1]);
 }
@@ -169,9 +170,11 @@ export function chassisWords(look: CarLook): string[] {
 function classFace(f: FaceSpec, id: string, era: number): FaceSpec {
   const old = era <= 1980;
   switch (id) {
+    case 'offroader': return { ...f, lamp: 'round', grille: 'bars', grilleW: f.grilleW * 1.2, grilleH: f.grilleH * 1.4, bumper: 'black', intake: 'slim' }; // 7.8.0 둥근 눈·세로 막대 그릴
+    case 'van': return { ...f, grille: 'wide', grilleW: f.grilleW * 1.2, grilleH: f.grilleH * .8, bumper: 'black', intake: 'slim', lampW: f.lampW * 1.1 };
     case 'pickup': case 'suvL': return { ...f, grille: 'bars', grilleW: f.grilleW * 1.15, grilleH: f.grilleH * 1.35, bumper: 'black', intake: 'slim', lampW: f.lampW * 1.1 };
-    case 'suv': case 'suvS': return { ...f, grille: era >= 2010 ? 'hex' : f.grille, grilleW: f.grilleW * 1.05, grilleH: f.grilleH * 1.2, bumper: 'black', intake: 'wide' };
-    case 'sports': case 'coupe': return { ...f, lamp: era === 1980 ? 'popup' : era >= 2010 ? 'slim' : f.lamp, lampW: f.lampW * .85, grilleW: f.grilleW * .7, grilleH: f.grilleH * .55, intake: 'wide' };
+    case 'suv': case 'suvS': case 'cuv': return { ...f, grille: era >= 2010 ? 'hex' : f.grille, grilleW: f.grilleW * 1.05, grilleH: f.grilleH * 1.2, bumper: 'black', intake: 'wide' };
+    case 'sports': case 'coupe': case 'roadster': case 'super': return { ...f, lamp: era === 1980 ? 'popup' : era >= 2010 ? 'slim' : f.lamp, lampW: f.lampW * .85, grilleW: f.grilleW * .7, grilleH: f.grilleH * .55, intake: 'wide' };
     case 'kei': return { ...f, lamp: old ? 'round' : 'oval', lampW: f.lampW * 1.3, grilleW: f.grilleW * .55, grilleH: f.grilleH * .6, intake: 'slim' };
     case 'sedanL': return { ...f, grille: 'vertical', grilleW: f.grilleW * .9, grilleH: f.grilleH * 1.4, intake: era >= 2000 ? 'fog' : f.intake };
     case 'minivan': return { ...f, lampW: f.lampW * 1.2, grille: old ? f.grille : 'wide', grilleH: f.grilleH * .8, intake: 'wide' };
@@ -202,7 +205,7 @@ export function faceOf(look: CarLook): FaceSpec {
   }
   if (look.lamp) { f.lamp = look.lamp; f.bar &&= look.lamp === 'slim' || look.lamp === 'rect' || look.lamp === 'swept'; } // 5.7.5 디자인 언어(라이트 바는 바를 그릴 수 있는 전조등만)
   if (look.grille) f.grille = look.grille;
-  if (f.lamp === 'popup' && look.bodyId !== 'sports' && look.bodyId !== 'coupe') f.lamp = 'rect'; // 팝업 램프는 스포츠카·쿠페만
+  if (f.lamp === 'popup' && !['sports', 'coupe', 'roadster', 'super'].includes(look.bodyId)) f.lamp = 'rect'; // 팝업 램프는 스포츠카·쿠페·컨버터블·슈퍼카만
   if (look.bodyId === 'kei' && f.lamp === 'swept') f.lamp = 'oval'; // 경차는 날 선 램프 대신 둥글고 순한 눈
   if (ev && f.grille !== 'panel') f.grille = 'none'; // 전기차는 막힌 그릴(2030년대 빛나는 패널은 그대로)
   // 1.5.0 파생 모델 전용 얼굴(바탕 얼굴 위에 덮어쓴다): 고성능판은 큰 흡기구·그물 그릴·스포크 휠, 전기차판은 막힌 차체색 얼굴·가로 라이트 바·공력 휠

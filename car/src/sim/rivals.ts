@@ -23,7 +23,7 @@ export function legacyModelName(seed: number, ri: number, id: string, body: stri
   const d = defOf(id);
   if (!d.legacy) return undefined;
   const order = d.legacy.map((n, i) => [hash01(seed, 8, ri, i), n] as const).sort((a, b) => a[0] - b[0]);
-  return order[Object.keys(d.cells).sort().indexOf(body)]?.[1];
+  return order[Object.keys(d.cells).filter((b) => !config.rivals.bodies780.includes(b)).sort().indexOf(body)]?.[1]; // 7.8.0 새 칸은 옛 목록에 없었다
 }
 
 /** 지난 세대 포함 한 칸의 세대 목록(오래된 것부터). 시작 달은 지금 모델에서 주기를 거꾸로 빼서 셈하고, 기본 A는 갱신 규칙(updateRivals)의 해시로 다시 셈한다.

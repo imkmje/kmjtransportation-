@@ -79,12 +79,12 @@ describe('경쟁사와 저장 호환', () => {
     expect(a.state.status).toBe('playing');
     expect(JSON.stringify(b.toJSON())).toBe(JSON.stringify(a.toJSON()));
   });
-  it('옛 픽스처(형식 1~4)도 모두 열리고 경쟁사 칸이 12종 모두 찬다', () => {
+  it('옛 픽스처(형식 1~4)도 모두 열리고 경쟁사 칸이 자료대로 모두 찬다(처음 3곳은 기존 12종 전부)', () => {
     for (const f of ['save-v1.json', 'save-v2.json', 'save-v3.json', 'save-v4.json', 'save-v4b.json']) {
       const s = Game.fromJSON(load(f)).state;
       expect(s.saveVersion).toBe(27);
       for (const r of s.rivals) expect(Object.keys(r.models).sort(), f).toEqual(Object.keys(RIVALS.find((x) => x.id === r.id)!.cells).sort()); // 4.0.0: 처음 3곳은 12종, 비엠브이는 경차·픽업이 없다
-      expect(s.rivals.slice(0, 3).every((r) => Object.keys(r.models).length === BODIES.length)).toBe(true);
+      expect(s.rivals.slice(0, 3).every((r) => BODIES.slice(0, 12).every((b) => b.id in r.models))).toBe(true);
     }
   });
 });
