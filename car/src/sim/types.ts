@@ -160,7 +160,7 @@ export interface Edition {
 /** 세대: 차체·동력 종류·고객층이 같은 한 묶음 */
 /** 4.0.0 세대의 권역 수출: on 수출 목록에 있음, price 수동 권역 가격(없으면 자동), ap·apAt·apEd 자동 가격과 셈한 달·판 수, sold·demand 지난달 판매·주문, total·profit 누적 판매·이익(관세·운송비 뺀 값), no 자동 수출이 적자로 뺀 차(다시 넣지 않음) */
 export interface GenWorld { on: boolean; price?: number; ap?: number; apAt?: number; apEd?: number; sold: number; demand: number; total: number; rev: number; profit: number; no?: true; nl?: true; ls?: number; loc?: number } // ls: 연속 적자 개월, loc(5.5.0): 지난달 판매 중 현지 공장에서 만든 대수
-/** 4.0.0 진출한 권역: since 진출 달, aw 브랜드 인지도(0~1, 차 인지도에 곱한다), rep 권역 평판, office 판매 법인 등급(0~3), auto 자동 수출, 지난달 sold·rev·profit·share(권역 시장 점유), 누적 total·totalProfit, blocked 규제로 못 판 차 수 */
+/** 4.0.0 진출한 권역: since 진출 달, aw 브랜드 인지도(0~1, 차 인지도에 곱한다), rep 권역 평판, office 판매 법인 등급(0~4, 7.5.0 4등급), auto 자동 수출, 지난달 sold·rev·profit·share(권역 시장 점유), 누적 total·totalProfit, blocked 규제로 못 판 차 수 */
 export interface WorldRegion { id: string; since: number; aw: number; rep: number; office: number; auto: boolean; sold: number; rev: number; profit: number; share: number; total: number; totalProfit: number; tariff: number; ship: number; plant?: LocalPlant }
 /** 5.5.0 현지 공장(판매 법인 2등급부터, 1~3등급): build 공사 중인 다음 등급, cars 현지 생산 차종(없으면 자동: 관세·운송비가 큰 차부터), made 지난달 만든 대수, saved 누적 손익(현지 생산 차의 이익 − 건설비 − 유지비), total 누적 생산, since 첫 완공 달 */
 export interface LocalPlant { level: number; build: { level: number; doneMonth: number } | null; cars?: number[]; made: number; saved: number; total: number; since?: number }

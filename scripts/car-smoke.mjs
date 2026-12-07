@@ -4144,6 +4144,44 @@ if (on('factory730')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await fctx.close();
 }
 
+// ---- 7.5.0 판매 법인 4등급: 6.3.1로 만든 판(3권역 판매 법인 3등급·본사 7등급·2024년) → 세계 화면 등급 줄 5칸·4등급 조건·실제 값 안내 → 투자 창 → 4등급 → 공장 9등급 사용률 안내 (CAR_SMOKE_750=폴더면 캡처) ----
+if (on('corp750')) await page.click('#tabs button[data-tab="today"]').catch(() => {}); // 7.4.0 street와 같은 까닭: 첫 page가 차고 3D를 계속 그리면 큰 저장 불러오기가 120초를 넘긴다
+if (on('corp750')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+  const cctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
+  const cp = await cctx.newPage(); cp.on('pageerror', (e) => errors.push(String(e))); cp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const CG = (fn, a) => cp.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S750 = process.env.CAR_SMOKE_750 ?? '';
+  const shot = async (n, q) => { if (S750) { await CG((sel) => { document.getElementById('toasts').innerHTML = ''; if (sel) document.querySelector(sel)?.scrollIntoView({ block: 'start' }); }, q); await cp.waitForTimeout(500); await cp.screenshot({ path: `${S750}/${tag}-${n}.png` }); } };
+  const fits = (q) => CG((sel) => [...document.querySelectorAll(sel)].every((b) => !b.offsetParent || b.getBoundingClientRect().height >= 44) && document.documentElement.scrollWidth <= innerWidth, q);
+  const stepsFit = () => CG(() => { const ol = document.querySelector('.w-reg .w-steps'), r = ol.getBoundingClientRect(); return [...ol.children].every((li) => { const b = li.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1 && Math.abs(b.top - ol.children[0].getBoundingClientRect().top) < 2; }); });
+  const sel = async (rid) => { await CG(() => window.__car.goCo('world')); await cp.waitForSelector('.wmap'); await cp.locator(`.wmap [data-act="wSel"][data-v="${rid}"]`).click(); await cp.waitForTimeout(150); };
+  await cp.goto(URL0); await cp.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([cp.waitForEvent('filechooser'), cp.locator('[data-act="import"]').tap()]); await ch.setFiles('car/tests/fixtures/save-v22.json'); }
+  await cp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await CG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; }); await sel('na');
+  const o3 = await cp.locator('.w-reg .w-office').innerText();
+  check(`7.5.0 북미 판매 법인 3등급: 등급 줄 5칸(4번째가 지금), 4등급 상한 30% → 50%·조건(본사 7등급·북미 평판 120)·실제 값 안내, 투자 단추 3조(${tag})`, (await cp.locator('.w-reg .w-steps li').count()) === 5 && (await cp.locator('.w-reg .w-steps li.on b').innerText()) === '3' && o3.includes('30% → 50%') && o3.includes('본사 7등급') && o3.includes('북미 평판 120') && /이번 달 이 권역 주문 약 [\d,]+대 · 지금 상한 [\d,]+대 · 승급 뒤 상한 [\d,]+대/.test(o3) && (await cp.locator('.w-reg [data-act="wOffice"]').isEnabled()) && (await cp.locator('.w-reg [data-act="wOffice"]').innerText()).includes('판매 법인 4등급 투자 · 3조') && await stepsFit() && await fits('.w-reg button'), o3.replace(/\s+/g, ' ').slice(0, 260));
+  await shot('office3', '.w-reg .w-office');
+  await CG(() => { const c = window.__car; c.game.state.hqLevel = 6; c.render(); }); await sel('na');
+  check(`7.5.0 본사 6등급이면 4등급 투자가 막히고 이유(본사 7등급부터)(${tag})`, (await cp.locator('.w-reg [data-act="wOffice"]').isDisabled()) && (await cp.locator('.w-reg .w-office').innerText()).includes('본사 7등급부터'));
+  await CG(() => { const c = window.__car, s = c.game.state; s.hqLevel = 7; s.world.regions.find((r) => r.id === 'eu').rep = 100; }); await sel('eu');
+  check(`7.5.0 유럽 평판 100이면 4등급 투자가 막히고 이유(유럽 평판 120 이상)(${tag})`, (await cp.locator('.w-reg [data-act="wOffice"]').isDisabled()) && (await cp.locator('.w-reg .w-office').innerText()).includes('유럽 평판 120 이상이 필요합니다'));
+  await CG(() => { window.__car.game.state.world.regions.find((r) => r.id === 'eu').rep = 150; }); await sel('na');
+  await cp.locator('.w-reg [data-act="wOffice"]').click(); await cp.waitForSelector('#sheet [data-act="wOfficeDo"]');
+  const sh = await cp.locator('#sheet').innerText();
+  check(`7.5.0 4등급 투자 창: 판매 상한·이번 달 주문 어림·필요한 본사·필요한 권역 평판(${tag})`, sh.includes('판매 법인 4등급') && sh.includes('이번 달 주문 어림') && sh.includes('필요한 본사') && sh.includes('필요한 권역 평판') && await fits('#sheet button'), sh.replace(/\s+/g, ' ').slice(0, 200));
+  await shot('sheet');
+  const c0 = await CG(() => window.__car.game.state.cash);
+  await cp.locator('#sheet [data-act="wOfficeDo"]').click(); await cp.waitForTimeout(200); await sel('na');
+  const o4 = await cp.locator('.w-reg .w-office').innerText();
+  check(`7.5.0 [투자] → 북미 판매 법인 4등급: 투자비 3조가 나감, 등급 줄 5번째, 가장 높은 등급, 상한 칸이 시장의 50%(${tag})`, (await CG((c) => { const s = window.__car.game.state; return s.world.regions.find((r) => r.id === 'na').office === 4 && Math.round((c - s.cash) / 1e8) === 3; }, c0)) && (await cp.locator('.w-reg .w-steps li.on b').innerText()) === '4' && o4.includes('4등급') && o4.includes('가장 높은 등급') && (await cp.locator('.w-reg [data-act="wOffice"]').count()) === 0 && await stepsFit(), o4.replace(/\s+/g, ' ').slice(0, 200));
+  await shot('office4', '.w-reg .w-office');
+  await CG(() => { const c = window.__car, s = c.game.state; for (const r of s.world.regions) r.office = 4; s.factory = { level: 8, build: null }; s.hqLevel = 8; s.reputation = 400; c.tick(4); c.game.state.events.pending.length = 0; c.goCo('factory'); }); await cp.waitForSelector('#panel .fac-steps');
+  const f9 = await cp.locator('#panel .fac-next').innerText(), use = Number((/증설 뒤 능력의 (\d+)%를 씁니다/.exec(f9) ?? [])[1] ?? -1);
+  check(`7.5.0 판매 법인 4등급 뒤 공장 8등급: 다음 9등급 사용률 안내가 숫자로 나옴(${use}%)(${tag})`, f9.includes('9등급') && use > 0 && use <= 100, f9.replace(/\s+/g, ' ').slice(0, 200));
+  await shot('fac9-use', '#panel .fac-next');
+  await cctx.close();
+}
+
 // ---- 7.4.0 거리 풍경(움직임 켬): 6.4.0으로 만든 판(2030년·해외 3곳) → 시장 › 거리 → 캔버스 화소 표본 → 요약·범례 → 차 누르기 띠 → 권역·화질 → 시간 흐름(같은 장면·차 자리 그대로) → 탭 떠났다 오기 → 사진 저장 → 움직임 줄이기. 가로·세로 ----
 if (on('street')) await page.click('#tabs button[data-tab="today"]').catch(() => {}); // 첫 page가 차고 3D를 계속 그리면(빠른 점검: core·oldsave가 차고에서 끝남) 소프트웨어 렌더를 나눠 써 큰 저장 불러오기가 120초를 넘겼다
 if (on('street')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {

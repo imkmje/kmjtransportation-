@@ -119,8 +119,12 @@ export function chronicle(s: CarState): ChronItem[] {
     for (const x of up) { lv++; add(x.m, 1, 'factory', `공장 ${lv}등급 증설 착수`); } }
   { const up = cmds.filter((x) => x.c.type === 'buildBatteryPlant'); let lv = s.batteryPlant.level + (s.batteryPlant.build ? 1 : 0) - up.length;
     for (const x of up) { lv++; add(x.m, 1, 'battery', lv === 1 ? '배터리 공장 건설 착수' : `배터리 공장 ${lv}등급 증설 착수`); } }
-  // 해외: 진출(권역 기록), 현지 공장(명령 기록)
-  for (const r of s.world?.regions ?? []) add(r.since, 3, 'region', `${regionName(r.id)} 진출`);
+  // 해외: 진출(권역 기록), 판매 법인(7.5.0, 명령 기록의 횟수로 등급을 되짚는다. 4등급만 중요도 2), 현지 공장(명령 기록)
+  for (const r of s.world?.regions ?? []) {
+    add(r.since, 3, 'region', `${regionName(r.id)} 진출`);
+    const up = cmds.filter((x) => x.c.type === 'investOffice' && x.c.region === r.id); let lv = r.office - up.length;
+    for (const x of up) { lv++; add(x.m, lv >= config.world.office.cost.length ? 2 : 1, 'office', `${regionName(r.id)} 판매 법인 ${lv}등급`); }
+  }
   { const n = new Map<string, number>();
     for (const x of cmds) if (x.c.type === 'buildPlant') { const k = x.c.region, lv = (n.get(k) ?? 0) + 1; n.set(k, lv); add(x.m, lv === 1 ? 2 : 1, 'plant', `${regionName(k)} 현지 공장 ${lv === 1 ? '건설' : `${lv}등급 증설`} 착수`); } }
   // 자회사: 설립·인수(지금 있는 곳은 자회사 기록, 판 곳은 명령 기록), 상장, 매각, 고급 브랜드 격(뉴스)

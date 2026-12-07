@@ -68,6 +68,7 @@ export interface SteadyOptions {
   future?: 'low' | 'full' | 'delegate' | 'boost'; // 5.8.0 측정용: 열린 미래 기술 과제를 달마다 낮음 / 전력으로, delegate = 연구소장 '미래 기술 투자 자동 조정' 위임(steadyExec), boost = 전력 + 전용 연구소(현금이 건설비 + 운영비 12개월 치 이상이면 다음 등급) + 직속 전담팀 배치(elite와 함께, 남은 진척이 가장 큰 과제) + 공동 개발(기술 제휴가 있으면, rivalry와 함께)
   special?: 'concept' | 'all' | 'delegate'; // 5.9.0 측정용: concept = 콘셉트카만(24개월마다, 현금의 10% 안 가장 큰 단계), all = + 초고급차(8년마다, 현금의 15% 안, 고급 브랜드 이름·전담팀)·맞춤 제작 부서(현금의 20% 안이면 다음 등급), delegate = 기획 임원 '콘셉트카·특별 주문 자동 처리' 위임 + 부서는 all처럼(steadyExec)
   mobility?: 'big' | 'small' | 'delegate'; // 6.3.0 측정용: big = 열린 사업마다 국내·판매 법인 권역에 '크게'로 진출(진출비 + 운영비 24개월 치가 남을 때, 투입 차 자동), small = 국내만 '작게', delegate = 기획 임원 '모빌리티 사업 자동 운영' 위임(steadyExec)
+  corpMax?: number; // 7.5.0 측정용: 판매 법인을 이 등급까지 키운다(조건·현금 기준은 다른 등급과 같다). 빼면 3등급에서 멈춘다(7.4.0과 같은 투자)
   facMax?: number; // 7.3.0 측정용: 국내 공장을 이 등급까지 키운다(8 이상이면 현지 공장도 4등급까지, 조건·현금 기준은 다른 등급과 같다). 빼면 7등급·현지 3등급에서 멈춘다(7.2.1과 같은 증설)
   hq8?: boolean; // 6.4.0 측정용: 본사를 8등급까지 키운다(현금이 승급비 × bots.hq8CashMult + 여유분 이상일 때). 빼면 7등급에서 멈춘다(6.3.1과 같은 결과)
   unveil?: 'max' | 'delegate' | 'seat'; // 7.0.0 측정용: max = 새 차종·풀체인지·파생 모델을 낼 때마다 열 수 있는 가장 큰 공개 행사(장소는 사전 계약이 가장 많이 붙는 곳), delegate = 기획 임원 '신차 공개 행사 자동 결정' 위임(steadyExec), seat = 기획 임원 자리만 채우고 위임은 끔(위임 봇의 비교 기준). 빼면 조용히 출시(6.4.0과 같은 결과)
@@ -109,7 +110,7 @@ export function steady(opts: Partial<SteadyOptions> = {}): Bot {
       if (o.rescue) rescue(g);
       if (o.subs && g.state.week % config.time.weeksPerMonth === 0) { manageSubs(g, o.lux === 'none'); if (o.lux === 'rare' || o.lux === 'mass') manageLux(g, o.lux); if (o.lux575 && (o.lux === 'rare' || o.lux === 'mass')) manageLux575(g, o.lux); if (o.subDirect) manageSubsDirect(g); }
       if (o.rivalry && g.state.week % config.time.weeksPerMonth === 0) manageRivalry(g);
-      if (o.world && g.state.week % config.time.weeksPerMonth === 0) { manageWorld(g); if (o.world2) manageWorld2(g, (o.facMax ?? 7) >= 8); }
+      if (o.world && g.state.week % config.time.weeksPerMonth === 0) { manageWorld(g, o.corpMax ?? 3); if (o.world2) manageWorld2(g, (o.facMax ?? 7) >= 8); }
       if (o.elite && g.state.week % config.time.weeksPerMonth === 0) manageElite(g);
       if (o.motor && g.state.week % config.time.weeksPerMonth === 0) manageMotor(g, o.motor, !!o.motorElite);
       if (o.future && o.future !== 'delegate' && g.state.week % config.time.weeksPerMonth === 0) manageFuture(g, o.future);
@@ -241,12 +242,12 @@ function manageLux575(g: Game, how: 'rare' | 'mass'): void {
  *  브랜드 자회사는 상장할 수 있으면 다음 단계 지분까지 판다, 인수는 가장 싼 경쟁사를 값 + 고정비 acquireMonths개월 치가 있을 때. 여유 현금 기준은 config.bots.rivalry */
 /** 4.0.0 수출 봇: 진출비가 싼 권역부터, 현금이 진출비 + 고정비 reserveMonths개월 치를 넘으면 진출. 진출한 권역의 지난달 판매가 판매 상한의 worldFill 이상이고
  *  지난달 권역 이익이 흑자면 판매 법인 다음 등급에 투자(같은 현금 기준). 수출 목록·권역 가격은 자동에 맡긴다 */
-function manageWorld(g: Game): void {
+function manageWorld(g: Game, corpMax: number): void {
   const s = g.state, reserve = fixedCost(s) * B.reserveMonths, m = monthOf(s.week);
   for (const r of [...REGIONS].sort((a, b) => a.entry - b.entry || (a.id < b.id ? -1 : 1))) {
     const open = regionOf(s, r.id);
     if (!open) { if (!openError(s, r.id) && s.cash >= entryCost(s, r.id) + reserve) g.command({ type: 'openRegion', region: r.id }); continue; }
-    if (!officeError(s, r.id) && s.cash >= officeCost(r.id, open.office + 1) + reserve && open.profit > 0 && open.sold >= regionCap(s, open, m) * B.worldFill) g.command({ type: 'investOffice', region: r.id });
+    if (open.office < corpMax && !officeError(s, r.id) && s.cash >= officeCost(r.id, open.office + 1) + reserve && open.profit > 0 && open.sold >= regionCap(s, open, m) * B.worldFill) g.command({ type: 'investOffice', region: r.id });
   }
 }
 /** 5.5.0 2부 봇: 무역 협정은 자동 승인(규칙대로: 아끼는 관세가 로비 비용보다 크면 로비), 현지 공장은 다음 등급이 지난달 수출의 60% 이상을 맡고 아끼는 관세·운송비가 유지비보다 크면 짓는다 */
