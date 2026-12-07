@@ -20,7 +20,8 @@ const F = config.factory.levels, P = config.world.plant.levels;
 const FIX = 'car/tests/fixtures/save-v22.json'; // 6.3.1로 만든 2024년 판: 공장 7등급, 본사 7등급, 평판 552, 현금 26조, 3권역 판매 법인 3등급·현지 공장 3등급
 const load = () => Game.fromJSON(JSON.parse(readFileSync(FIX, 'utf8')) as CarState);
 const months = (g: Game, n: number) => { for (let i = 0; i < n; i++) toMonthEnd(g); };
-const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j)).digest('hex'); };
+// 7.7.0 기록 칸(고객층별 판매 segSold·개발 시작 주 devFrom)은 결과를 바꾸지 않으므로 빼고 7.6.0 기준값과 비교한다
+const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' ? undefined : v))).digest('hex'); };
 
 describe('7.3.0 국내 공장 8~10등급', () => {
   it('등급 표: 한도·라인·유지비가 늘고 승급비가 크게 뛴다, 조건은 본사 7·7(+평판)·8등급', () => {

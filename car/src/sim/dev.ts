@@ -17,6 +17,7 @@ export function specError(state: CarState, s: ProjectSpec): string | null {
   const body = BODIES.find((b) => b.id === s.body);
   if (!body || !unlockedIds(state, 'body').has(body.id)) return '아직 쓸 수 없는 차체입니다(연구가 필요합니다).';
   if (!SEGMENTS.some((x) => x.id === s.segment)) return '없는 고객층입니다.';
+  if (s.segment2 !== undefined && (s.segment2 === s.segment || !SEGMENTS.some((x) => x.id === s.segment2))) return '보조 겨냥 고객층은 겨냥 고객층과 다른 고객층으로 고르세요.'; // 7.7.0
   const pt = POWERTRAINS.find((p) => p.id === s.powertrain);
   if (!pt || !unlockedIds(state, 'powertrain').has(pt.id)) return '아직 쓸 수 없는 동력입니다(연구가 필요합니다).';
   if (!Number.isInteger(s.tier) || s.tier < 1 || s.tier > pt.tiers.length) return `동력 등급은 1~${pt.tiers.length} 중에서 고르세요.`;

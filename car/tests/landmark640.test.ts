@@ -167,14 +167,14 @@ describe('6.4.0 쓰지 않은 판', () => {
     for (let w = 0; w < 40 * 48 && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
     const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion;
     expect(g.state.hqLevel).toBe(7); expect(g.state.land).toBeUndefined();
-    expect(createHash('sha1').update(JSON.stringify(j)).digest('hex')).toBe('918946158a2c3f218f6133f2979afc5f63fc164d'); // 7.6.0 권역 평판 공식으로 다시 잼
+    expect(createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' ? undefined : v))).digest('hex')).toBe('918946158a2c3f218f6133f2979afc5f63fc164d'); // 7.6.0 권역 평판 공식으로 다시 잼. 7.7.0 기록 칸(segSold·devFrom)은 빼고 비교
   }));
 });
 
 describe('6.4.0 저장 형식 23', () => {
   it('형식 22 픽스처(6.3.1 코드): 8등급 미달·랜드마크 없음으로 열리고, 착공·저장 왕복 뒤 같은 결과', () => {
-    const r = raw(); expect(r.saveVersion).toBe(22); expect(SAVE_VERSION).toBe(26);
-    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(26); expect(g.state.land).toBeUndefined(); expect(g.state.hqLevel).toBeLessThan(8);
+    const r = raw(); expect(r.saveVersion).toBe(22); expect(SAVE_VERSION).toBe(27);
+    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(27); expect(g.state.land).toBeUndefined(); expect(g.state.hqLevel).toBeLessThan(8);
     ok(g.command({ type: 'landBuild', id: 'hall' })); ok(g.command({ type: 'upgradeHQ' })); months(g, 2);
     const back = Game.fromJSON(g.toJSON()); months(g, 20); months(back, 20);
     expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(g.toJSON()));
@@ -182,7 +182,7 @@ describe('6.4.0 저장 형식 23', () => {
   });
   it('형식 8~22가 모두 열리고 1년 이어진다', () => {
     for (let v = 8; v <= 22; v++) {
-      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(26);
+      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(27);
       months(g, 12); expect(g.state.status).toBe('playing');
     }
   });

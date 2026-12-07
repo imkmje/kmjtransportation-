@@ -25,7 +25,7 @@ import { DIFFICULTIES, diffOf } from './difficulty';
 import { applyLateStart, applyScenarioStart, challengeError, eraStartOf, failChallenge, hasChallenge, newScenRun, scenDef, scenMonth, startCash, startOptionsError, type ScenId } from './start';
 import { setTrait, traitAdd, traitMonth } from './trait';
 import { bestPrice } from './queries';
-import { ensureHist, newPnl, noteCar, pnlOf, startHist } from './history';
+import { ensureHist, newPnl, noteBuy, noteCar, pnlOf, startHist } from './history';
 import { clearError, clearPriceOf, fixError, fixTeam } from './insight';
 import { presidents, subCommand, subsMonthStart, subsSettle } from './subs';
 import { chiefs, lux575, luxEligible, newLux } from './lux';
@@ -47,7 +47,7 @@ import { STATS, type CarState, type Command, type CommandResult, type Edition, t
 
 /** 저장 형식 번호. 2: 차종의 일생(페이스리프트·풀체인지·3D 시드·경쟁 차 교체). 3: 직원·본사·공장(9장). 4: 연구·시대 사건·조합 노트·차체 10종(10·11장, 5.5).
  *  형식 1·2·3은 fromJSON이 올린다 */
-export const SAVE_VERSION = 26; // 26(7.2.0): 라인업 로드맵(roadmap). 옛 저장은 빈 로드맵(roadmap 없음과 같다). 25(7.1.0): 숙적 구도(nemesis, 결정의 nm, 연대기 기록은 nemesis.log). 옛 저장은 켠 채로 연다. 24(7.0.0): 신차 공개 행사(unveil, 세대의 show, 장부의 unveil·차 줄의 pre). 23(6.4.0): 본사 8등급, 랜드마크(land, 장부의 land, 연 기록의 land, 연대기 기록 k 'land'). 22(6.3.0): 모빌리티 신사업(mob, 장부의 mob·mobRev·mobUnits·mobInv, 차 줄의 fleet, 연 기록의 mob, 연대기 기록 k 'mob'). 21(6.2.0): 회사 성향(trait, 옛 판은 traitPick으로 한 번 고름)·시나리오(start.scen). 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
+export const SAVE_VERSION = 27; // 27(7.7.0): 보조 겨냥 고객층(개발·세대의 segment2), 세대의 고객층별 판매 기록(buy)·개발 시작 주(devFrom). 옛 저장은 보조 없음, 기록은 이 버전부터 쌓는다. 26(7.2.0): 라인업 로드맵(roadmap). 옛 저장은 빈 로드맵(roadmap 없음과 같다). 25(7.1.0): 숙적 구도(nemesis, 결정의 nm, 연대기 기록은 nemesis.log). 옛 저장은 켠 채로 연다. 24(7.0.0): 신차 공개 행사(unveil, 세대의 show, 장부의 unveil·차 줄의 pre). 23(6.4.0): 본사 8등급, 랜드마크(land, 장부의 land, 연 기록의 land, 연대기 기록 k 'land'). 22(6.3.0): 모빌리티 신사업(mob, 장부의 mob·mobRev·mobUnits·mobInv, 차 줄의 fleet, 연 기록의 mob, 연대기 기록 k 'mob'). 21(6.2.0): 회사 성향(trait, 옛 판은 traitPick으로 한 번 고름)·시나리오(start.scen). 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
 /** difficulty: 생략하면 'easy'(0.4.1 새 게임 기본) */
 export interface GameOptions { seed: number; companyName?: string; difficulty?: Difficulty; startYear?: number; condition?: StartCondition; challenges?: Challenge[]; crisis?: CrisisMode; trait?: TraitId; scenario?: ScenarioId; nemesis?: boolean } // 7.1.0 숙적 구도(생략하면 끔: 7.0.0과 같은 판. 새 게임 화면은 켬을 넘긴다). 6.2.0 회사 성향(생략·none = 성향 없음)·시나리오(생략·free = 자유 판, 시작 연도·위기는 시나리오가 정한다). 6.1.0 위기 사건(생략하면 끔: 6.0.1과 같은 판. 새 게임 화면은 보통을 넘긴다). 1.5.0 시작 연도(기본 1970)·조건(기본 보통)·도전 과제(기본 없음)
 
@@ -241,8 +241,9 @@ export class Game {
     const mobOrd = config.mobility.on && (s.mob || mobDelegated(s)) ? mobPlan(s, ev, m, (c) => this.spend(c)) : []; // 6.3.0 위임 계획·현금 보호·사업부 차 주문(판매 계산 전)
     const gens = sellingGens(s), cars = gens.map((g) => { const c = toSaleCar(g, m), k = warPriceMult(s, g.body, m); return k === 1 ? c : { ...c, price: c.price * k }; }); // 3.5.0 가격 전쟁에서 따라 내린 가격
     const due = gens.map((g) => preDue(g)); // 7.0.0 사전 계약 인도 몫
+    const segs = gens.map((): Record<string, number> => ({})); // 7.7.0 고객층별 국내 수요 몫(판매 기록용, 결과는 바꾸지 않는다)
     const demand = gens.map((g, i) => {
-      let d = monthlyDemand(s, cars[i], cars.filter((_, j) => j !== i), monthTime(m));
+      let d = monthlyDemand(s, cars[i], cars.filter((_, j) => j !== i), monthTime(m), { bySeg: segs[i] });
       if (g.rebuy > 0 && m - g.launchMonth < LC.fullChange.rebuyMonths) d += g.rebuy; // 기존 고객 재구매(풀체인지 첫 12개월)
       if (g.launchMonth === m) d *= (m * wpm + wpm - g.launchWeek) / wpm; // 출시 달은 판매한 주만큼
       const ed = currentEdition(g);
@@ -282,6 +283,7 @@ export class Game {
       g.lastDemand = totals[i]; g.lostSales = Math.max(0, totals[i] - made[i]);
       const f = fleet[i], fr = fleetRev[i], fc = f * uc * (1 + otShare * MO.cost); // 6.3.0 사업부가 사 간 차(판매 대수에 더한다). shortcut: 해외 사업부 차도 국내 판매로 센다(관세·운송비 없음), 해외 사업 몫이 커지면 권역 판매로 옮긴다
       g.sales.push(n + f); g.totalSold += n + f; sold += n + f; dom += n + f;
+      noteBuy(g, segs[i], n + f, m); // 7.7.0 고객층별 판매
       revenue += n * unitRev + fr; cogs += n * uc + fc; marketing += mk;
       g.profit += n * (unitRev - uc) - mk + fr - fc;
       const pre = due[i] ? preDeliver(g, due[i], totals[i] > 0 ? made[i] / totals[i] : 0, m) : 0; // 7.0.0 생산에 막힌 사전 계약은 다음 달로
@@ -473,7 +475,7 @@ export class Game {
         const el = fullChangeEligibility(s, cmd.nameplateId);
         if (!el.ok) return fail(el.reason!);
         const n = nameplateById(s, cmd.nameplateId)!;
-        const spec: ProjectSpec = { name: n.name, body: cmd.body, segment: cmd.segment, powertrain: cmd.powertrain, tier: cmd.tier, options: cmd.options, ...(cmd.equip ? { equip: cmd.equip } : {}), ...(cmd.battery ? { battery: cmd.battery } : {}), direction: cmd.direction, budget: cmd.budget, designWeeks: cmd.designWeeks };
+        const spec: ProjectSpec = { name: n.name, body: cmd.body, segment: cmd.segment, ...(cmd.segment2 ? { segment2: cmd.segment2 } : {}), powertrain: cmd.powertrain, tier: cmd.tier, options: cmd.options, ...(cmd.equip ? { equip: cmd.equip } : {}), ...(cmd.battery ? { battery: cmd.battery } : {}), direction: cmd.direction, budget: cmd.budget, designWeeks: cmd.designWeeks };
         syncOptions(spec);
         const team = this.teamFor(cmd.team), err = this.teamError(team) ?? specError(s, spec) ?? seedError(cmd.chassisSeed) ?? seedError(cmd.faceSeed) ?? (typeof team === 'string' ? team : null);
         if (err) return fail(err);
@@ -481,7 +483,7 @@ export class Game {
         return OK;
       }
       case 'startDerivative': { // 1.3.0 파생 모델: 바탕 세대의 차대·장비, 짧은 설계(종류별), 비용은 바탕 세대 개발비의 일부
-        const plan = derivativePlan(s, cmd.generationId, cmd.variant, { name: cmd.name, segment: cmd.segment, battery: cmd.battery });
+        const plan = derivativePlan(s, cmd.generationId, cmd.variant, { name: cmd.name, segment: cmd.segment, segment2: cmd.segment2, battery: cmd.battery });
         if (typeof plan === 'string') return fail(plan);
         syncOptions(plan.spec);
         const team = this.teamFor(cmd.team), err = this.teamError(team) ?? specError(s, { ...plan.spec, designWeeks: config.dev.designWeeks[0] }) ?? (typeof team === 'string' ? team : null);
@@ -935,7 +937,7 @@ export class Game {
     const s = this.state, id = s.nextId++;
     const p: Project = {
       id, startWeek: s.week, kind, targetId, chassisSeed, faceSeed, name: spec.name,
-      body: spec.body, segment: spec.segment, powertrain: spec.powertrain, tier: spec.tier, level: levelForTier(s, spec.powertrain, spec.tier), options: withRequired(s, spec.options), ...(spec.equip ? { equip: equipOf(spec, s) } : {}), ...(spec.powertrain === EV && spec.battery ? { battery: spec.battery } : {}), // 1.2.0 배터리(전기차만). 의무 장비는 자동으로 넣는다(0.4.2). 1.1.0: 장비 구성도 의무 장비는 기본 장비로
+      body: spec.body, segment: spec.segment, ...(spec.segment2 && spec.segment2 !== spec.segment ? { segment2: spec.segment2 } : {}), powertrain: spec.powertrain, tier: spec.tier, level: levelForTier(s, spec.powertrain, spec.tier), options: withRequired(s, spec.options), ...(spec.equip ? { equip: equipOf(spec, s) } : {}), ...(spec.powertrain === EV && spec.battery ? { battery: spec.battery } : {}), // 1.2.0 배터리(전기차만). 의무 장비는 자동으로 넣는다(0.4.2). 1.1.0: 장비 구성도 의무 장비는 기본 장비로
       direction: { ...spec.direction }, budget: spec.budget, designWeeks: spec.designWeeks,
       phase: 'design', weeksDone: 0, testWeeks: 0, points: zeroStats(), defects: 0, defectEst: 0, spent: 0,
     };
@@ -1055,6 +1057,7 @@ export class Game {
         reviews, reviewAvg: avg, masterpiece: avg >= c.masterpiece, sales: [], totalSold: 0, lastDemand: 0, lostSales: 0, allocShare: null, devCost: p.spent, profit: 0, recalls: 0, pnl: newPnl(p.spent),
         plan: { direction: { ...p.direction }, budget: p.budget, designWeeks: p.designWeeks, opts: optionsAt(s).map((o) => o.id) }, // 0.8.0 풀체인지가 물려받을 기획 값
         ...(plat ? { evPlatform: true as const } : {}), ...(p.variant ? { variant: p.variant } : {}), ...(deriv ? { fromGen: deriv.id } : {}),
+        ...(p.segment2 ? { segment2: p.segment2 } : {}), devFrom: p.startWeek, // 7.7.0 보조 겨냥, 손익 이력의 시작
       };
       gen.editions.push(edition(stats, 'initial', headline));
       if (prev?.world) { const on = Object.entries(prev.world).filter(([, w]) => w.on).map(([rid]) => rid); if (on.length) gen.world = Object.fromEntries(on.map((rid) => [rid, { on: true, sold: 0, demand: 0, total: 0, rev: 0, profit: 0 }])); } // 4.0.0 풀체인지는 전 세대의 수출 권역을 이어받는다
@@ -1117,6 +1120,7 @@ export class Game {
     if ((st.saveVersion as number) === 23) (st as { saveVersion: number }).saveVersion = 24; // 형식 23 → 24(7.0.0): 공개 행사 없음(unveil·show 없음과 같다)
     if ((st.saveVersion as number) === 24) { st.nemesis = newNemesis(); (st as { saveVersion: number }).saveVersion = 25; } // 형식 24 → 25(7.1.0): 숙적 구도를 켠 채로 연다(숙적은 연말에 정해진다)
     if ((st.saveVersion as number) === 25) (st as { saveVersion: number }).saveVersion = 26; // 형식 25 → 26(7.2.0): 빈 로드맵(roadmap 없음과 같다)
+    if ((st.saveVersion as number) === 26) (st as { saveVersion: number }).saveVersion = 27; // 형식 26 → 27(7.7.0): 보조 겨냥 없음, 고객층별 판매·개발 시작 주 기록은 비어 있다(앞으로 쌓는다)
     fillRivalCells(st); // 0.6.0 소형·대형 SUV처럼 나중에 더한 칸(저장 형식은 그대로 4)
     return new Game(st);
   }

@@ -66,6 +66,8 @@ function shapeOf(look: CarLook): BodyShape {
   if (look.variant === 'wagon') { const L = b.L + (b.deck ? 0 : .3), cR = -L / 2 + .42; return { ...b, L, deck: false, cR, rr: .24, doors: [b.doors[0], b.doors[1], cR + .5], pil: [.3, .62], spoiler: false }; } // 1.5.0 해치백 바탕 왜건은 뒤를 .3m 늘린다(바탕과 거의 같아 보여서)
   if (look.show) { const c = look.show === 'concept'; return { ...b, clr: Math.max(.07, b.clr - (c ? .07 : .05)), W: b.W + (c ? .14 : .1), archTrim: Math.max(b.archTrim, .05) }; } // 5.9.0 전시용: 더 낮고 넓게
   if (look.variant === 'gt') return { ...b, clr: Math.max(.08, b.clr - .05), W: b.W + .08, archTrim: Math.max(b.archTrim, .05) }; // 1.5.0 넓은 차폭·두꺼운 검은 휠 아치(펜더는 carBuilder에서 더 부풀린다)
+  if (look.variant === 'long') return { ...b, L: b.L + .42, wb: b.wb + .21, cR: b.cR - .34, doors: b.doors.map((d, i) => i === 0 ? d : d - (i === b.doors.length - 1 && b.deck ? .38 : .2)) }; // 7.7.0 롱바디: 뒷좌석 몫만큼 길이·휠베이스·객실을 늘린다
+  if (look.variant === 'offroad') return { ...b, clr: b.clr + .09, archTrim: Math.max(b.archTrim, .08), sill: b.sill + .06, nose: Math.min(b.nose ?? .2, .12) }; // 7.7.0 오프로드: 높은 차고, 두꺼운 아치 몰딩
   return b;
 }
 
@@ -118,11 +120,13 @@ export function chassisOf(look: CarLook): Chassis {
   // 가운데 도어 선은 객실 안 같은 비율 자리를 따라간다(필러와 어긋나지 않게)
   const n = b.doors.length, at = (d: number) => cR + (cF - cR) * (d * s - b.cR * s) / ((b.cF - b.cR) * s);
   const doors = b.doors.map((d, i) => i > 0 && (i < n - 1 || !b.deck) ? at(d) : d * s);
-  return {
-    ...b, dev, side, roofType, persona: pc, L: b.L * s, W: b.W + VARY.wid * dev.wid, belt, roof: Math.max(b.roof + E.roofD + VARY.roof * dev.roof - (look.show === 'concept' ? .17 : look.show ? .07 : 0), belt + MIN_ROOF_GAP), // 5.9.0 전시용은 지붕이 낮다
+  const ch: Chassis = {
+    ...b, dev, side: look.variant === 'offroad' ? { ...side, rack: true, clad: true } : look.variant === 'cabrio' || look.variant === 'taxi' ? { ...side, rack: false, sunroof: false } : side, roofType, persona: pc, L: b.L * s, W: b.W + VARY.wid * dev.wid, belt, roof: Math.max(b.roof + E.roofD + VARY.roof * dev.roof - (look.show === 'concept' ? .17 : look.show ? .07 : 0), belt + MIN_ROOF_GAP), // 5.9.0 전시용은 지붕이 낮다
     cR, cF, rr, rf: base - cF, wb, archGap, archY, archR, archTrim: side.clad ? Math.max(b.archTrim, .065) : b.archTrim,
     wr: wr0 + WHEEL_GROW[look.wheel ?? 1], doors, wedge,
   };
+  if (look.variant === 'cabrio') ch.roof = ch.belt + .05; // 7.7.0 컨버터블: 지붕을 접어 허리선 바로 위의 덮개만 남긴다(앞유리·머리 받침은 carBuilder)
+  return ch;
 }
 
 /** 옆모습 치수(설명용). 눈에 보이는 길이: 보닛은 앞 끝 ~ 앞유리 높이 절반, 트렁크는 뒤 끝 ~ 뒤 유리 높이 절반 */

@@ -108,6 +108,7 @@ export function logoSvg(spec: LogoSpec, size = 26): string {
     + `<path d="${F.d}" fill="url(#clg-sheen)"/></svg>`;
 }
 
+const SHOWN = ['wagon', 'gt', 'ev', 'cabrio', 'long', 'offroad', 'taxi']; // 렌더가 모양을 바꾸는 파생 종류(쿠페판은 차체를 바꾼다)
 /** sim 차 값 → 3D 모양. 렌더에 없는 차체는 중형 세단 모양으로 대신한다. year는 출시(기획) 연도 */
 export function lookOf(v: { body: string; powertrain: string; tier: number; color: string; wheels: 0 | 1 | 2; year: number; chassisSeed?: number; faceSeed?: number; variant?: string; face?: { lamp: string; grille: string } | null }): CarLook {
   if (v.variant === 'coupe') v = { ...v, body: 'coupe' }; // 1.3.0 파생 모델 표시: 쿠페판은 쿠페 차체로, 고성능판은 스포일러·큰 휠·낮은 차고, 왜건은 긴 지붕
@@ -115,7 +116,7 @@ export function lookOf(v: { body: string; powertrain: string; tier: number; colo
   return {
     bodyId: (v.body in BODY ? v.body : 'sedanM') as BodyId,
     powertrain: (['gas', 'diesel', 'hybrid', 'ev'].includes(pt) ? pt : 'gas') as CarLook['powertrain'],
-    color: v.color, wheel: gt ? 2 : v.wheels, sporty: gt || v.tier >= 3, ...(gt || v.variant === 'wagon' || v.variant === 'ev' ? { variant: v.variant as 'wagon' | 'gt' | 'ev' } : {}),
+    color: v.color, wheel: gt || v.variant === 'offroad' ? 2 : v.wheels, sporty: gt || v.tier >= 3, ...(v.variant && SHOWN.includes(v.variant) ? { variant: v.variant as NonNullable<CarLook['variant']> } : {}), // 7.7.0 오프로드판은 큰 바퀴
     era: v.year as CarLook['era'], // 연도를 그대로 넘기면 render(eraOf)가 4시대로 나눈다
     chassisSeed: v.chassisSeed, faceSeed: v.faceSeed,
     ...(v.face ? { lamp: v.face.lamp as CarLook['lamp'], grille: v.face.grille as CarLook['grille'] } : {}), // 5.7.5 디자인 언어

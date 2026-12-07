@@ -1,4 +1,4 @@
-// 1.3.0 파생 모델(왜건·쿠페·고성능판·전기차판): 판매 중인 세대를 바탕으로 짧고 싸게 개발하는 별도 차종.
+// 1.3.0 파생 모델(왜건·쿠페·고성능판·전기차판, 7.7.0 컨버터블판·롱바디판·오프로드판·택시·법인판): 판매 중인 세대를 바탕으로 짧고 싸게 개발하는 별도 차종.
 // 자기 고객층·가격·판매 집계를 갖고, 바탕 차종과 계보(Nameplate.baseOf)로 이어지며 생산 라인을 함께 쓴다. 종류별 수치는 data/variants.json
 import { config } from '../config';
 import { VARIANTS, bodyById, powertrainById } from '../data';
@@ -23,7 +23,7 @@ export const derivativeWeekCost = (baseDevCost: number, v: VariantDef): number =
 export interface DerivativePlan { base: Generation; baseNp: Nameplate; v: VariantDef; into: Nameplate | null; spec: ProjectSpec; cost: number; weeks: number }
 /** 파생 개발 계획(검증 포함, 문제가 있으면 이유 문자열). 같은 종류의 파생 차종이 이미 있으면 그 다음 세대(into)가 된다.
  *  차체·동력 등급·장비는 바탕 세대의 지금 판 그대로, 동력은 종류가 정하면 그것(전기차판), 고객층은 직접 고르거나 이전 파생 세대·종류 기본값 */
-export function derivativePlan(s: CarState, generationId: number, variant: string, o: { name?: string; segment?: string; battery?: Battery } = {}): DerivativePlan | string {
+export function derivativePlan(s: CarState, generationId: number, variant: string, o: { name?: string; segment?: string; segment2?: string | null; battery?: Battery } = {}): DerivativePlan | string {
   const v = variantById(variant);
   if (!v) return '없는 파생 모델 종류입니다.';
   const baseNp = nameplateOfGen(s, generationId), base = baseNp?.generations.find((g) => g.id === generationId);
@@ -38,19 +38,20 @@ export function derivativePlan(s: CarState, generationId: number, variant: strin
   if (prevD?.fromGen === base.id) return `「${into!.name}」${josa(into!.name, '은/는')} 이미 이 세대를 바탕으로 나왔습니다.`;
   if (s.projects.some((p) => p.kind === 'derivative' && p.variant === v.id && nameplateOfGen(s, p.targetId)?.id === baseNp.id)) return `이 차종의 ${v.name}${josa(v.name, '을/를')} 이미 개발하고 있습니다.`;
   const ed = currentEdition(base), battery = pt === EV ? o.battery ?? (prevD ? currentEdition(prevD).battery : undefined) ?? ed.battery : undefined;
+  const segment = o.segment ?? prevD?.segment ?? v.segment ?? base.segment, seg2 = o.segment2 === null ? undefined : o.segment2 ?? prevD?.segment2; // 7.7.0 보조 겨냥: 직접 고르거나(null = 없음) 이전 파생 세대 것
   const spec: ProjectSpec = {
-    name: o.name?.trim() || into?.name || `${baseNp.name} ${v.suffix}`, body: base.body, segment: o.segment ?? prevD?.segment ?? v.segment ?? base.segment, powertrain: pt, tier: ed.tier,
+    name: o.name?.trim() || into?.name || `${baseNp.name} ${v.suffix}`, body: base.body, segment, ...(seg2 && seg2 !== segment ? { segment2: seg2 } : {}), powertrain: pt, tier: ed.tier,
     options: [...ed.options], ...(ed.equip ? { equip: { ...ed.equip } } : {}), ...(battery ? { battery } : {}),
     direction: base.plan ? { ...base.plan.direction } : { P: 2, E: 2, U: 2, D: 2, Q: 2 }, budget: 'normal', designWeeks: v.designWeeks,
   };
   return { base, baseNp, v, into, spec, cost: base.devCost * v.devShare, weeks: v.designWeeks + config.dev.minTestWeeks };
 }
 
-/** 화면용: 이 세대로 만들 수 있는 파생 모델 4종(가능 여부·이유, 기본 이름, 고객층, 예상 비용(설계 + 최소 시험), 주 수, 이어 갈 파생 차종 ID) */
+/** 화면용: 이 세대로 만들 수 있는 파생 모델 8종(가능 여부·이유, 기본 이름, 고객층, 예상 비용(설계 + 최소 시험), 주 수, 이어 갈 파생 차종 ID) */
 export function derivativeOptions(s: CarState, generationId: number) {
   return VARIANTS.map((v) => {
     const p = derivativePlan(s, generationId, v.id), ok = typeof p !== 'string';
-    return { id: v.id, name: v.name, suffix: v.suffix, info: v.info, ok, reason: ok ? null : p, defaultName: ok ? p.spec.name : '', segment: ok ? p.spec.segment : v.segment ?? null,
+    return { id: v.id, name: v.name, suffix: v.suffix, info: v.info, ok, reason: ok ? null : p, defaultName: ok ? p.spec.name : '', segment: ok ? p.spec.segment : v.segment ?? null, segment2: ok ? p.spec.segment2 ?? null : null,
       cost: ok ? p.cost : 0, weeks: v.designWeeks + config.dev.minTestWeeks, into: ok ? p.into?.id ?? null : null, powertrain: v.powertrain ?? null };
   });
 }

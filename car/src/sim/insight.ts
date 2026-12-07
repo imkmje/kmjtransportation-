@@ -84,6 +84,48 @@ export function nameplatePnL(s: CarState, nameplateId: number): NameplatePnL | n
   return { nameplateId: n.id, name: n.name, gens, revenue: sum('revenue'), profit, devTotal, net: profit - devTotal, recovered: profit >= devTotal, estimated: gens.some((x) => x.estimated) };
 }
 
+/** 7.7.0 차 한 대(세대)의 손익 이력: 누적 이익 꺾은선(월 번호 → 그때까지의 이익 − 그때까지 쓴 개발비), 본전 달·예상 달.
+ *  개발 시작 주(devFrom, 형식 27부터)가 있으면 개발 기간 동안 처음 개발비를 고르게 쓴 것으로 그리고, 없으면 출시 달에 한꺼번에 뺀다.
+ *  페이스리프트 개발비는 그 판이 나온 달, 긴급 개선은 마친 달, 의무 장비 소급은 출시 달에 뺀다(달별 기록이 없는 몫). 월별 이익은 장부의 세대 몫(GenPnl.months) 그대로 */
+export interface PnlHistory {
+  generationId: number; sold: number; revenue: number; cogs: number; marketing: number; recall: number; profit: number; devTotal: number; net: number;
+  line: { month: number; v: number }[]; devStart: number | null; launchMonth: number;
+  breakeven: number | null; eta: number | null; // breakeven: 마지막으로 0선을 넘어선 달(지금 0 이상일 때), eta: 아직이면 최근 6개월 평균 이익으로 어림한 달(이익이 없으면 null)
+  estimated: boolean;
+}
+export function pnlHistory(s: CarState, generationId: number): PnlHistory | null {
+  const g = genOf(s, generationId), P = g ? modelPnL(s, generationId) : null;
+  if (!g || !P) return null;
+  const L = g.launchMonth, devStart = g.devFrom !== undefined ? monthOf(g.devFrom) : null, line: { month: number; v: number }[] = [];
+  const spent = new Map<number, number>(), put = (m: number, v: number) => spent.set(m, (spent.get(m) ?? 0) + v);
+  const lift = g.editions.find((e) => e.kind === 'facelift');
+  put(L, P.dev.retro); if (lift) put(monthOf(lift.launchWeek), P.dev.lift); else put(L, P.dev.lift); if (g.fixed) put(monthOf(g.fixed.week), P.dev.fix); else put(L, P.dev.fix);
+  let cum = 0;
+  if (devStart !== null && devStart < L) { line.push({ month: devStart, v: 0 }); for (let m = devStart + 1; m <= L; m++) line.push({ month: m, v: -P.dev.base * (m - devStart) / (L - devStart) }); cum = -P.dev.base; }
+  else { cum = -P.dev.base; line.push({ month: L, v: cum }); }
+  const at0 = line.length - 1; // 출시 달 점(이 달의 판매는 아래에서 더한다)
+  P.monthly.forEach((v, i) => { cum += v - (spent.get(L + i) ?? 0); if (i === 0) line[at0].v = cum; else line.push({ month: L + i, v: cum }); });
+  if (!P.monthly.length) line[at0].v = cum - (spent.get(L) ?? 0);
+  let breakeven: number | null = null;
+  const last = line[line.length - 1];
+  if (last.v >= 0) for (let i = line.length - 1; i >= 0 && line[i].v >= 0; i--) breakeven = line[i].month;
+  const rec = P.monthly.slice(-6), avg = rec.length ? rec.reduce((a, v) => a + v, 0) / rec.length : 0;
+  const eta = last.v < 0 && avg > 0 && g.status !== 'discontinued' ? last.month + Math.ceil(-last.v / avg) : null;
+  return { generationId, sold: g.totalSold, revenue: P.revenue, cogs: P.cogs, marketing: P.marketing, recall: P.recall, profit: P.profit, devTotal: P.devTotal, net: P.net, line, devStart, launchMonth: L, breakeven, eta, estimated: P.estimated };
+}
+/** 7.7.0 차종 합계: 세대마다 이력, 합계 꺾은선(달마다 세대 값의 합, 끝난 세대는 마지막 값 유지) */
+export function nameplateHistory(s: CarState, nameplateId: number): { gens: PnlHistory[]; line: { month: number; v: number }[]; net: number; devTotal: number; profit: number; sold: number; breakeven: number | null } | null {
+  const n = s.nameplates.find((x) => x.id === nameplateId);
+  if (!n) return null;
+  const gens = n.generations.map((g) => pnlHistory(s, g.id)!).filter(Boolean);
+  if (!gens.length) return null;
+  const m0 = Math.min(...gens.map((h) => h.line[0].month)), m1 = Math.max(...gens.map((h) => h.line[h.line.length - 1].month)), line: { month: number; v: number }[] = [];
+  for (let m = m0; m <= m1; m++) line.push({ month: m, v: gens.reduce((a, h) => { if (m < h.line[0].month) return a; const p = [...h.line].reverse().find((x) => x.month <= m); return a + (p?.v ?? 0); }, 0) });
+  let breakeven: number | null = null;
+  if (line[line.length - 1].v >= 0) for (let i = line.length - 1; i >= 0 && line[i].v >= 0; i--) breakeven = line[i].month;
+  return { gens, line, net: gens.reduce((a, h) => a + h.net, 0), devTotal: gens.reduce((a, h) => a + h.devTotal, 0), profit: gens.reduce((a, h) => a + h.profit, 0), sold: gens.reduce((a, h) => a + h.sold, 0), breakeven };
+}
+
 // ---------- 2. 판매 요인 ----------
 export type FactorKey = 'price' | 'awareness' | 'ads' | 'life' | 'grade' | 'compat' | 'rivals' | 'ours' | 'era' | 'equip' | 'range' | 'capacity'; // equip(1.1.0): 장비 기대, range(1.2.0): 전기차 주행 거리·충전
 /** impact: 실제 수요 ÷ (이 요인만 기준 상태로 돌린 수요) − 1. 음수면 판매를 깎는 요인. units: 실제 − 기준(월 대수, 생산 한도 전). cf: 기준 상태 수요 */
@@ -146,7 +188,7 @@ export function salesFactors(s: CarState, generationId: number): SalesFactors | 
   const avg = avgGrade(ed.stats, y);
   add('grade', '등급', `등급 평균 ${avg.toFixed(1)}(그해 기준 보통 ${mid})`, avg >= mid ? '등급이 보통보다 높아 판매를 돕습니다.' : '해마다 기준이 올라 등급이 낮아집니다. 다음 세대에서 설계 기간·예산·팀을 늘리고, 페이스리프트는 디자인을 조금 올립니다.');
   // 궁합(공개된 조합만)
-  if (patches.compat) { const v = COMPAT[g.body]?.[g.segment] ?? 1, seg = segmentById(g.segment).name; add('compat', '궁합', `${bodyById(g.body).name} × ${seg} ${compatMark(v)}`, v >= 1 ? '차체와 고객층이 잘 맞습니다.' : '차체와 주 고객층이 덜 맞습니다. 풀체인지 때 고객층이나 차체를 바꿀 수 있습니다.'); }
+  if (patches.compat) { const v = COMPAT[g.body]?.[g.segment] ?? 1, seg = segmentById(g.segment).name; add('compat', '궁합', `${bodyById(g.body).name} × ${seg} ${compatMark(v)}`, v >= 1 ? '차체와 고객층이 잘 맞습니다.' : '차체와 겨냥 고객층이 덜 맞습니다. 풀체인지 때 고객층이나 차체를 바꿀 수 있습니다.'); }
   // 경쟁 차
   const strongest = [...s.rivals].sort((a, b) => (b.cells[g.body] ?? 0) - (a.cells[g.body] ?? 0) || (a.id < b.id ? -1 : 1))[0];
   add('rivals', '경쟁사 세기', `${bodyById(g.body).name} 칸의 경쟁 차, 가장 센 곳 ${strongest?.name ?? '없음'}`, '경쟁 차는 4~7년마다 바뀝니다. 낡을 때를 기다리거나 가격·광고로 버팁니다.');

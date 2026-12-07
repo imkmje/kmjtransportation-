@@ -48,7 +48,7 @@ type Draft = ProjectSpec & { equip?: EQ.Equip; equipMode?: 'rec' | 'prev' | 'cus
 interface LiftSet { genId: number; faceSeed: number; options: string[]; tier: number; team: number[]; equip?: EQ.Equip } // 1.1.0 equip: 장비 구성(options는 sim에 넘기는 파생값)
 type RecTab = 'cars' | 'hall' | 'awards' | 'combo' | 'news' | 'years' | 'stats' | 'past'; // awards: 3.5.0 시상식 // stats·past: 1.5.0 통계·지난 판의 차
 type CoTab = 'chron' | 'sum' | 'staff' | 'hq' | 'factory' | 'exec' | 'sub' | 'world' | 'mob' | 'land'; // 6.4.0 'land': 그룹 › 랜드마크 // 6.3.0 'mob': 그룹 › 모빌리티 // 4.0.0 'world': 세계 시장 // 1.0.0 첫 화면 'sum'(요약 칸)
-type GSort = 'name' | 'launch' | 'price' | 'sold' | 'unit' | 'profit' | 'life' | 'review'; // 0.9.0 차고 요약 표 정렬
+type GSort = 'name' | 'launch' | 'price' | 'sold' | 'unit' | 'profit' | 'life' | 'review' | 'net'; // net(7.7.0): 개발비 뺀 누적 이익 // 0.9.0 차고 요약 표 정렬
 type View = { ov: string; panel: string; look?: CarLook | null; office?: OfficeView; keys?: string }; // keys: 0.9.0 무대 아래 핵심 수치 띠
 interface LaunchSet { pid: number; price: number; marketing: number; color: string; wheels: 0 | 1 | 2; show?: number; venue?: string } // show·venue(7.0.0): 공개 행사 규모(0 = 조용히 출시)·장소
 /** 1.3.0 파생 모델 고르기: 바탕 세대, 고른 종류, 이름(새 파생 차종일 때만), 팀, 전기차판 배터리 */
@@ -286,7 +286,7 @@ export function startApp(): void {
     ms = NT.noteMs(cat, ms, config.notify.dailyMs);
     if (batchQ && cat && !relay && !key && kind !== 'bad' && !noteFixed(cat) && cat !== 'act' && cat !== 'pause') { batchQ.push({ text, kind, head, ms, open, cat }); return; } // 3.6.0 알림 묶기: 시간 진행 중의 알림은 모았다가 한 번에
     const box = $('#toasts');
-    setVar(box, '--tt', `${Math.round($('#top').getBoundingClientRect().bottom + 8)}px`); // 폰: 상단바 바로 아래
+    setVar(box, '--tt', `${Math.round(($('#alertbar').hidden ? $('#top') : $('#alertbar')).getBoundingClientRect().bottom + 8)}px`); // 폰: 상단바 바로 아래(7.7.0 경고 띠가 있으면 그 아래, 본문은 padToasts가 밀어 내린다)
     const undo = !open && undoFresh(); // 0.8.0: 되돌릴 수 있는 조작 직후의 알림에 [되돌리기]
     if (undo) { dropUndoBtns(); open = { label: '되돌리기', fn: doUndo }; ms = Math.max(ms, 8000); undoShown = true; } // 되돌릴 수 있는 것은 하나뿐: 이전 알림의 버튼은 없앤다
     const live = (x: HTMLElement | undefined) => !!x?.isConnected && !x.classList.contains('out');
@@ -354,6 +354,16 @@ export function startApp(): void {
     setVar(box, '--ot', `${Math.round((band?.bottom ?? st.top) + 8)}px`);
     setVar(box, '--or', `${Math.round(innerWidth - st.right + 12)}px`);
   }
+
+  /** 7.7.0 좁은 화면(폭 899px 이하): 위쪽에 뜬 알림이 본문 첫 줄을 덮지 않게, 알림 높이만큼 본문을 밀어 내린다(알림이 사라지면 되돌린다).
+   *  알림 상자의 크기가 바뀔 때(뜨고 사라질 때)와 화면 크기가 바뀔 때 다시 잰다. 움직임 없이 바로 바뀐다 */
+  function padToasts(): void {
+    const m = $('#main'), box = $('#toasts');
+    let pad = 0;
+    if (innerWidth <= 899 && box.querySelector('.toast:not(.folded), .more')) { const b = box.getBoundingClientRect(), r = m.getBoundingClientRect(); if (b.height > 0 && b.top < r.top + r.height / 2) pad = Math.ceil(b.bottom + 6 - r.top); }
+    m.style.paddingTop = pad > 12 ? `${pad}px` : '';
+  }
+  new ResizeObserver(padToasts).observe($('#toasts'));
 
   /** 화면 안 확인 창(alert/confirm 대신) */
   function ask(text: string, yes = '예', danger = false, no = '아니요'): Promise<boolean> {
@@ -481,7 +491,7 @@ export function startApp(): void {
     const band = document.querySelector<HTMLElement>('#ov .ofc');
     $('#office').style.setProperty('--office-top-inset', `${band ? Math.round(band.getBoundingClientRect().height) : 0}px`);
   }
-  addEventListener('resize', () => { if (officeOn) setOfficeInset(); placeToasts(); if (game && title.hidden && (screen === 'garage' || screen === 'launch')) { lastPanel = ''; render(); } }); // 사무실의 크기 감시(ResizeObserver)보다 먼저 돈다
+  addEventListener('resize', () => { if (officeOn) setOfficeInset(); placeToasts(); padToasts(); if (game && title.hidden && (screen === 'garage' || screen === 'launch')) { lastPanel = ''; render(); } }); // 사무실의 크기 감시(ResizeObserver)보다 먼저 돈다
   function officeView(p?: Project): OfficeView {
     const s = game!.state;
     return {
@@ -1549,7 +1559,7 @@ export function startApp(): void {
   const lastCarRow = (g: Generation) => game!.state.ledger.at(-1)?.cars?.find((c) => c.id === g.id);
   /** 지난달 이 차의 월 이익: 장부 값(매출 − 원가 − 광고 − 리콜). 예전 장부면 지난달 판매 × 대당 이익 − 광고비 */
   const carMonthProfit = (g: Generation): number => { const r = lastCarRow(g); return r ? r.revenue - r.cogs - r.marketing - r.recall : (g.sales.at(-1) ?? 0) * Q.generationUnitProfit(g, game!.state) - config.awareness.marketingCost[g.marketing]; };
-  const gVal = (g: Generation, k: GSort): number | string => k === 'name' ? nameOf(g) : k === 'launch' ? g.launchWeek : k === 'price' ? currentEdition(g).price : k === 'sold' ? g.sales.at(-1) ?? 0
+  const gVal = (g: Generation, k: GSort): number | string => k === 'net' ? Q.modelPnL(game!.state, g.id)?.net ?? 0 : k === 'name' ? nameOf(g) : k === 'launch' ? g.launchWeek : k === 'price' ? currentEdition(g).price : k === 'sold' ? g.sales.at(-1) ?? 0
     : k === 'unit' ? Q.generationUnitProfit(g, game!.state) : k === 'profit' ? carMonthProfit(g) : k === 'life' ? Q.lifeBar(game!.state, g) : g.reviewAvg;
   /** 차고에서 넘겨 보는 순서 = 요약 표의 정렬 순서(같으면 ID 순) */
   const garageList = (): Generation[] => {
@@ -1598,18 +1608,20 @@ export function startApp(): void {
   const evLine = (g: Generation): string => { const e = Q.genEvInfo(game!.state, g.id); return e ? `<p class="hint ev-line" style="margin:-6px 0 10px">주행 거리 <b class="${e.short ? 'neg' : ''}">${num(e.rangeKm)}km</b>(이 차급 기대 ${num(e.expectedKm)}km)${ib('term:주행 거리')} · ${e.batteryName} 배터리 · 10→80% 충전 ${e.chargeMinutes}분 · 전용 플랫폼 ${e.platform ? '적용' : '미적용'}</p>` : ''; };
   const lifeMini = (v: number) => `<span class="g-life g-opt"><i class="life"><u style="width:${(v * 100).toFixed(1)}%"></u></i><small>${Math.round(v * 100)}%</small></span>`;
   /** 전 차종 한 줄 요약 표 + 개발 중·단종 구역 + 비교 줄 */
+  /** 7.7.0 전 차종 비교의 '누적 이익·본전' 칸: 개발비 뺀 누적 이익과 본전 달(아직이면 예상 달) */
+  const netCell = (g: Generation): string => { const H = Q.pnlHistory(game!.state, g.id); if (!H) return '<span class="g-num g-opt"></span>'; return `<span class="g-num g-opt ${H.net >= 0 ? 'pos' : 'neg'}">${money(H.net, true)}<small>${H.breakeven !== null ? `본전 ${esc(Q.monthLabel(H.breakeven))}` : H.eta !== null ? `예상 ${esc(Q.monthLabel(H.eta))}` : '본전 전'}</small></span>`; };
   function garageTable(): View {
     const s = game!.state, L = garageList(), all = allGens(s), gaCol = gaInfo().available || gaInfo().cars.some((c) => c.on); // 1.3.0 위임 칸(위임할 수 있거나 위임한 차가 있을 때)
     for (const id of cmpSel) if (!L.some((g) => g.id === id)) cmpSel.delete(id);
     const H = (k: GSort | '', label: string, cls = '') => k ? `<button class="sh${cls ? ` ${cls}` : ''}" data-act="gSort" data-v="${k}" aria-pressed="${gSort.k === k}">${label}${gSort.k === k ? `<i aria-hidden="true">${gSort.desc ? '▼' : '▲'}</i>` : ''}</button>` : `<span class="${cls}">${label}</span>`;
-    const head = `<div class="gtr-w head"><span class="s-pick"></span><div class="gtr head"><span></span>${H('name', '차종')}${H('launch', '출시', 'g-opt')}${H('price', '가격', 'r g-opt')}${H('sold', '지난달 판매', 'r')}${H('unit', '대당 이익', 'r g-opt')}${H('profit', '월 이익', 'r')}${H('life', '수명', 'g-opt')}${H('review', '평론', 'r g-opt')}${H('', '상태', 'g-opt')}</div>${gaCol ? `<span class="g-auto hd">위임${ib('term:세대교체 위임')}</span>` : ''}</div>`;
+    const head = `<div class="gtr-w head"><span class="s-pick"></span><div class="gtr head"><span></span>${H('name', '차종')}${H('launch', '출시', 'g-opt')}${H('price', '가격', 'r g-opt')}${H('sold', '지난달 판매', 'r')}${H('unit', '대당 이익', 'r g-opt')}${H('profit', '월 이익', 'r')}${H('net', '누적 이익·본전', 'r g-opt')}${H('life', '수명', 'g-opt')}${H('review', '평론', 'r g-opt')}${H('', '상태', 'g-opt')}</div>${gaCol ? `<span class="g-auto hd">위임${ib('term:세대교체 위임')}</span>` : ''}</div>`;
     const row = (g: Generation) => {
       const e = currentEdition(g), up = Q.generationUnitProfit(g, s), mp = carMonthProfit(g), name = nameOf(g);
       const dl = derivLine(g), np = Q.nameplateOf(s, g.id)!;
       return `<div class="gtr-w${dl ? ' deriv' : ''}"><button class="s-pick" data-act="cmpPick" data-id="${g.id}" aria-pressed="${cmpSel.has(g.id)}" aria-label="${esc(name)} 비교에 넣기"></button><button class="gtr" data-act="gopen" data-id="${g.id}">
         <span class="g-th">${thumb(genLook(g), -0.65, 160, 100)}</span><span class="g-name" title="${esc(EQ.equipLine(edEquip(e)))}"><b>${dl ? '<i class="d-mark" aria-hidden="true">↳</i>' : ''}${esc(name)}</b><small>${g.number}세대 · ${dl ? esc(dl) : bodyById(g.body).name}</small></span>
         <span class="g-when g-opt">${Q.monthLabel(g.launchMonth)}<small>${ageText(g)}</small></span><span class="g-num g-opt">${num(e.price)}<small>${policyShort(g)}</small></span>
-        <span class="g-num">${qty(g.sales.at(-1) ?? 0)}대</span><span class="g-num g-opt ${up >= 0 ? 'pos' : 'neg'}">${money(up, true)}</span><span class="g-num ${mp >= 0 ? 'pos' : 'neg'}">${money(mp, true)}</span>
+        <span class="g-num">${qty(g.sales.at(-1) ?? 0)}대</span><span class="g-num g-opt ${up >= 0 ? 'pos' : 'neg'}">${money(up, true)}</span><span class="g-num ${mp >= 0 ? 'pos' : 'neg'}">${money(mp, true)}</span>${netCell(g)}
         ${lifeMini(Q.lifeBar(s, g))}<span class="g-num g-opt">${score(g.reviewAvg)}${g.opus ? '<small class="opus-s">수작</small>' : g.masterpiece ? '<small>명차</small>' : ''}${g.awards?.length ? '<small class="aw-s">수상</small>' : ''}</span><span class="g-st">${genBadges(g)}</span></button>${gaCol ? (g.status === 'onSale' ? gaBtn(np.id, true) : '<span class="g-auto" aria-hidden="true"></span>') : ''}</div>`;
     };
     // 1.0.0 같은 네모로 비교(2~4대)와 여러 대 한 번에 바꾸기(자동 가격·광고)
@@ -1867,7 +1879,11 @@ export function startApp(): void {
     // 0.9.0 넓어진 패널은 두 칸: 왼쪽 가격 카드 + 판매 요인(접힘), 오른쪽 성적 + 이 차의 손익(접힘)·다음 단계(태블릿 가로에서 가격과 성적이 스크롤 없이 함께 보이게)
     const F = Q.salesFactors(s, g.id), P = Q.modelPnL(s, g.id);
     const fac = F ? fold('fac', '판매 요인', esc(F.summary ?? '판매를 크게 깎거나 올리는 요인이 없습니다'), I.factorsCard(s, g.id)) : '';
-    const pnl = (P ? fold('pnl', '이 차의 손익', `개발비 뺀 이익 <b class="${P.net >= 0 ? 'pos' : 'neg'}">${money(P.net, true)}</b>${P.recovered ? ' · 회수함' : ''}`, I.pnlCard(s, g.id)) : '')
+    const H = Q.pnlHistory(s, g.id), B = Q.genBuyers(g), pc = (x: number) => Math.round(x * 100);
+    const buy = fold('buy', `구매층${ib('term:구매층')}`, B && B.last.length ? esc(B.last.slice(0, 3).map((x) => `${segName(x.seg)} ${pc(x.share)}%`).join(' · ')) : '7.7.0부터 기록',
+      B && (B.last.length || B.tot.length) ? `<div class="card buyers-card">${B.last.length ? `<p class="lbl buy-h">지난달 <small class="hint">국내 ${num(g.sales.at(-1) ?? 0)}대</small></p>${buyBar(B.last)}` : ''}${B.tot.length ? `<p class="lbl" style="margin-top:10px">누적 <small class="hint">${esc(Q.monthLabel(B.since))}부터 국내 ${num(B.totalUnits)}대</small></p>${buyBar(B.tot)}` : ''}<p class="note">차는 모든 고객층에 팔립니다. 겨냥 고객층 ${esc(segName(g.segment))}${g.segment2 ? `, 보조 겨냥 ${esc(segName(g.segment2))}` : ''}에서는 더 잘 알려집니다.</p></div>`
+        : `<div class="card buyers-card"><p class="hint">이 차의 고객층별 판매는 7.7.0부터 기록합니다. 다음 결산부터 보입니다.</p></div>`); // 7.7.0
+    const pnl = buy + (P ? fold('pnl', '이 차의 손익', `개발비 뺀 이익 <b class="${P.net >= 0 ? 'pos' : 'neg'}">${money(P.net, true)}</b>${P.recovered ? ' · 회수함' : ''}${H && H.breakeven !== null ? ` · 본전 ${esc(Q.monthLabel(H.breakeven))}` : H?.eta ? ` · 본전 예상 ${esc(Q.monthLabel(H.eta))}` : ''}`, I.historyCard(s, g.id) + I.pnlCard(s, g.id)) : '')
       + fold('crit', '평론가 시승기', `평론 평균 ${score(g.reviewAvg)}`, critiqueList(g.id)) + (g.wins?.length ? fold('wins', '직원 성과', `개발 중 ${g.wins.length}건`, winsList(g.wins)) : ''); // 1.3.0
     // 키 큰 화면(1366×1024 등): 성적 카드(판매 그래프·조언)를 무대 아래로 옮겨 무대를 차에 맞는 비율로 줄이고 오른쪽 칸 스크롤을 줄인다
     const t = false && tallStage(), c1 = t ? '' : card1; // 5.0.0 무대가 화면 높이를 다 쓰고 아래 칸은 스크롤이라 성적 카드는 패널에
@@ -2028,7 +2044,7 @@ export function startApp(): void {
     if (!cheatOn) return '';
     const s = game!.state, F = carFit(s, Q.grades(currentEdition(g).stats, yearOf(s.week)), g.body);
     return `<div class="card fit-card cheat-car"><p class="lbl">치트 · 이 차가 잘 맞는 고객층 ${ib('cheat:car', '고객층 매력')}</p><div class="tblwrap"><table class="tbl"><tr><th>순위</th><th>고객층</th><th class="r">매력</th><th class="r">손님 비중</th><th class="r">궁합</th></tr>
-      ${F.map((x, i) => `<tr${x.seg === g.segment ? ' class="on"' : ''}><td>${i + 1}</td><td>${esc(segName(x.seg))}${x.seg === g.segment ? ' <small class="hint">주 고객층</small>' : ''}</td><td class="r">${x.attract.toFixed(2)}</td><td class="r">${pctT(x.share)}</td><td class="r">${x.compat.toFixed(1)}</td></tr>`).join('')}</table></div></div>`;
+      ${F.map((x, i) => `<tr${x.seg === g.segment ? ' class="on"' : ''}><td>${i + 1}</td><td>${esc(segName(x.seg))}${x.seg === g.segment ? ' <small class="hint">겨냥 고객층</small>' : ''}</td><td class="r">${x.attract.toFixed(2)}</td><td class="r">${pctT(x.share)}</td><td class="r">${x.compat.toFixed(1)}</td></tr>`).join('')}</table></div></div>`;
   }
   /** 로드맵: 맞는 내 차가 없는 고객층(판매 중인 내 차의 주 고객층도, 매력 1위 고객층도 아닌 곳) */
   function cheatWeak(): string {
@@ -2390,6 +2406,7 @@ export function startApp(): void {
     const base = newDraft(), int = (x: unknown) => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 0xffffffff;
     if (typeof d.name !== 'string') d.name = '';
     if (!SEGMENTS.some((g) => g.id === d.segment)) d.segment = base.segment;
+    if (d.segment2 !== undefined && (d.segment2 === d.segment || !SEGMENTS.some((g) => g.id === d.segment2))) delete d.segment2; // 7.7.0
     if (!(d.budget in BUDGET)) d.budget = base.budget;
     if (!config.dev.designWeeks.includes(d.designWeeks)) d.designWeeks = base.designWeeks;
     if (!STATS.every((k) => Number.isInteger(d.direction[k]) && d.direction[k] >= 0 && d.direction[k] <= config.dev.dirMax)) d.direction = { ...base.direction };
@@ -2423,7 +2440,7 @@ export function startApp(): void {
     const seeds = { nameplateId: npId, chassisSeed: Q.lookCandidates(s, npId, 'chassis')[0], faceSeed: Q.lookCandidates(s, npId, 'face', 'nextGen')[0], team: idleDev().map((x) => x.id) };
     if (n && prev) { // 0.8.0 전작 그대로: 고객층·동력·옵션에 개발 방향·예산·설계 기간까지(예전 저장의 세대는 기본값). 쓸 수 없게 된 값은 fixDraft가 맞춘다
       const e = currentEdition(prev), opts = new Set(Q.optionsAt(s).map((o) => o.id)), pl = prev.plan, req = new Set(Q.requiredOptions(s));
-      const d: Draft = { name: n.name, body: prev.body, segment: prev.segment, powertrain: prev.powertrain, tier: e.tier, options: e.options.filter((o) => opts.has(o) && !req.has(o)), direction: pl ? { ...pl.direction } : { P: 2, E: 2, U: 2, D: 2, Q: 2 }, budget: pl?.budget ?? 'normal', designWeeks: pl?.designWeeks ?? config.dev.designWeeks[1] ?? config.dev.designWeeks[0], color: PAINT[(Math.max(0, PAINT.findIndex((p) => p[1] === e.color)) + 3) % PAINT.length][1], mode: 'sum', ...seeds }; // 1.0.0 풀체인지는 새 색을 제안
+      const d: Draft = { name: n.name, body: prev.body, segment: prev.segment, ...(prev.segment2 ? { segment2: prev.segment2 } : {}), powertrain: prev.powertrain, tier: e.tier, options: e.options.filter((o) => opts.has(o) && !req.has(o)), direction: pl ? { ...pl.direction } : { P: 2, E: 2, U: 2, D: 2, Q: 2 }, budget: pl?.budget ?? 'normal', designWeeks: pl?.designWeeks ?? config.dev.designWeeks[1] ?? config.dev.designWeeks[0], color: PAINT[(Math.max(0, PAINT.findIndex((p) => p[1] === e.color)) + 3) % PAINT.length][1], mode: 'sum', ...seeds }; // 1.0.0 풀체인지는 새 색을 제안
       // 1.0.0 풀체인지 기본 모양: 전작과 충분히 다른 첫 후보(옆모습·얼굴)
       const base = lookOf({ body: d.body, powertrain: d.powertrain, tier: d.tier, color: d.color, wheels: 1, year: yearOf(s.week), chassisSeed: d.chassisSeed, faceSeed: d.faceSeed });
       d.chassisSeed = LP.firstDistinct('chassis', planCtx(d, 'chassis', base)); d.faceSeed = LP.firstDistinct('face', planCtx(d, 'face', { ...base, chassisSeed: d.chassisSeed }));
@@ -2556,11 +2573,11 @@ export function startApp(): void {
       body = `${cmp}<p class="lbl"${cmp ? ' style="margin-top:14px"' : ''}>옆모습(차대) 후보</p>${LP.candHtml('chassis', planCtx(d, 'chassis', look), d.chassisSeed, thumb, 'pick')}
         <p class="lbl" style="margin-top:14px">얼굴(앞뒤 모습) 후보</p>${LP.candHtml('face', planCtx(d, 'face', look), d.faceSeed, thumb, 'pick')}
         <p class="note">모양은 겉모습만 바꾸며 능력치와는 관계가 없습니다. 고른 모양은 무대의 차에 바로 반영됩니다.</p>`;
-    } else if (planTab === 'seg') body = `<div class="opts">${SEGMENTS.filter((g) => !sub || (SUBS.kinds[sub.kind] as { segments?: string[] }).segments?.includes(g.id)).map((g) => {
+    } else if (planTab === 'seg') body = `<p class="lbl">겨냥 고객층${ib('term:겨냥 고객층')}</p><div class="opts">${SEGMENTS.filter((g) => !sub || (SUBS.kinds[sub.kind] as { segments?: string[] }).segments?.includes(g.id)).map((g) => {
       const top = (Object.entries(g.w) as [Stat, number][]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => STAT_NAME[k]).join('·');
       const mk = Q.comboMark(s, d.body, g.id), tag = mk ? `<span class="tag mk">${mk} ${MARK_WORD[mk]}</span>` : '<span class="tag q">? 출시해 보면 알 수 있습니다</span>';
       return `<button class="opt" data-act="pick" data-k="segment" data-v="${g.id}" data-tip="seg:${g.id}" aria-pressed="${d.segment === g.id}">${ib(`seg:${g.id}`, g.name)}<b>${esc(g.name)}</b><small class="appeal">매력 <b>${score(teamPv({ ...d, segment: g.id }).segmentScore)}</b>${g.id === tp.bestSegment ? ' · 가장 맞음' : ''}</small><small>중시: ${top}</small><small>${g.eps >= 2 ? '가격에 민감함' : '가격보다 만족도 중시'}</small>${tag}</button>`;
-    }).join('')}</div><p class="note">궁합${ib('term:궁합')} 차체와 고객층에는 궁합(◎ 잘 맞음 · ○ 무난 · △ 덜 맞음 · × 안 맞음)이 있습니다. 한 번 출시해 본 조합만 궁합이 보입니다. 기록 탭의 조합 노트에 모입니다.</p>`;
+    }).join('')}</div>${sub ? '' : seg2Box(d)}${buyerBox(d, tp.stats)}<p class="note">궁합${ib('term:궁합')} 차체와 고객층에는 궁합(◎ 잘 맞음 · ○ 무난 · △ 덜 맞음 · × 안 맞음)이 있습니다. 한 번 출시해 본 조합만 궁합이 보입니다. 기록 탭의 조합 노트에 모입니다.</p>`;
     else if (planTab === 'power') {
       const open = new Set(Q.powertrainsAt(s).map((x) => x.id)), pt = powertrainById(d.powertrain), add = Q.ptCostAdd(s, d.powertrain, d.battery, Q.projectPlatform(s, d));
       body = `<p class="lbl">동력 종류 <span class="lblterms">동력 단계${ib('term:동력 단계')}</span></p><div class="seg pts">${POWERTRAINS.map((x) => { const t = UNLOCK_TECH.get(`powertrain:${x.id}`); return open.has(x.id) || !t
@@ -2599,6 +2616,23 @@ export function startApp(): void {
     const sum = `<div class="plan-sum" id="plan-sum" data-live><span>예상 등급${ib('term:예상 등급')} <b>${score(est.min)}~${score(est.max)}</b></span><span>고객층 매력${ib('term:고객층 매력')} <b>${score(tp.segmentScore)}</b> · ${esc(segName(d.segment))}</span>${tp.bestSegment !== d.segment ? `<button class="btn sum-best" data-act="pick" data-k="segment" data-v="${tp.bestSegment}">더 맞는 고객층: ${esc(segName(tp.bestSegment))}</button>` : ''}</div>`;
     return { ov: ovh, panel: (onSum ? '' : sum) + card1 + cheatPlan(d.body, tp.grades) + card2, look };
   }
+  /** 7.7.0 보조 겨냥 고르기(없음 + 겨냥 고객층이 아닌 다섯 층) */
+  function seg2Box(d: Draft): string {
+    return `<p class="lbl" style="margin-top:14px">보조 겨냥 <small class="hint">선택</small></p><div class="seg seg2" role="group" aria-label="보조 겨냥 고객층"><button data-act="pick" data-k="segment2" data-v="" aria-pressed="${!d.segment2}">없음</button>${SEGMENTS.filter((g) => g.id !== d.segment).map((g) => `<button data-act="pick" data-k="segment2" data-v="${g.id}" aria-pressed="${d.segment2 === g.id}">${esc(g.name)}</button>`).join('')}</div>`;
+  }
+  /** 7.7.0 예상 구매층 막대(국내, 아직 모르는 궁합은 보통으로 어림) */
+  const BUY_COL: Record<string, string> = { youth: '#FFC94A', family: '#0B1F3A', worker: '#5B7DB1', rich: '#9AA7B8', fleet: '#3F5675', enthusiast: '#E0A82E' };
+  function buyBar(mix: { seg: string; share: number }[], cls = ''): string {
+    const pc = (x: number) => Math.round(x * 100);
+    return `<div class="buy-bar${cls ? ` ${cls}` : ''}" role="img" aria-label="${esc(mix.map((x) => `${segName(x.seg)} ${pc(x.share)}%`).join(', '))}">${mix.map((x) => `<i style="flex:${x.share.toFixed(4)};background:${BUY_COL[x.seg] ?? '#9AA7B8'}" title="${esc(segName(x.seg))} ${pc(x.share)}%"></i>`).join('')}</div><p class="buy-line">${mix.filter((x) => pc(x.share) >= 1).map((x) => `<span><i style="background:${BUY_COL[x.seg] ?? '#9AA7B8'}"></i>${esc(segName(x.seg))} ${pc(x.share)}%</span>`).join('')}</p>`;
+  }
+  function buyerBox(d: Draft, stats: Stats): string {
+    const s = game!.state, B = Q.buyerMix(s, d, stats);
+    if (!B.mix.length) return '';
+    const g = B.guessed.filter((x) => B.mix.some((m) => m.seg === x && m.share >= 0.01)), of = (m: typeof B.mix, k: string) => m.find((x) => x.seg === k)?.share ?? 0;
+    const flat = d.segment2 && Math.abs(of(B.mix, d.segment2) - of(Q.buyerMix(s, { ...d, segment2: undefined }, stats).mix, d.segment2)) < 0.005; // 인지도가 이미 가득이면 가산이 막힌다(상한 100%)
+    return `<div class="buyer-box"><p class="lbl" style="margin-top:14px">예상 구매층${ib('term:예상 구매층')} <small class="hint">겨냥 고객층 ${esc(segName(d.segment))}은 ${B.rank}위</small></p>${buyBar(B.mix)}${flat ? `<p class="note s2-note">지금 평판이면 출시 뒤 인지도가 곧 가득 차서, 보조 겨냥(${esc(segName(d.segment2!))})은 인지도가 오르는 출시 초기에만 차이가 납니다.</p>` : ''}${g.length ? `<p class="note">${g.map(segName).join('·')}${josa(segName(g[g.length - 1]), '은/는')} 이 차체로 아직 출시해 보지 않아 궁합을 보통으로 보고 어림했습니다.</p>` : ''}</div>`;
+  }
   /** 0.8.0 한 화면 요약: 항목마다 한 줄(누르면 그 항목 화면), 예상, [단계별로]·[프리셋]·[개발 시작] */
   function planSummary(d: Draft, est: { min: number; max: number; cost: number }, tp: ReturnType<typeof Q.teamPreview>, fcp: Q.FullChangePreview | null, compare: keyof typeof COMPARE, look: CarLook): string {
     const s = game!.state, pt = powertrainById(d.powertrain), left = dirLeft(d), reg = Q.regulationError(s, d), block = Q.regulationBlock(s), req = Q.requiredOptions(s).filter((o) => !d.options.includes(o));
@@ -2606,7 +2640,7 @@ export function startApp(): void {
     const roles = (['designer', 'engineer', 'tester'] as const).map((r) => [r, staff.filter((x) => x.role === r).length] as const).filter(([, n]) => n).map(([r, n]) => `${ROLE_NAME[r]} ${n}`).join(' · ');
     const rows: { tab: PlanTab; k: string; label: string; value: string; note?: string; bad?: boolean }[] = [
       { tab: 'body', k: 'body', label: '차체', value: bodyById(d.body).name, note: fcp?.bodyChanged ? '전작과 다른 차체: 이름값 절반' : '' },
-      { tab: 'seg', k: 'seg', label: '고객층', value: `${segName(d.segment)} · 매력 ${score(tp.segmentScore)}`, note: tp.bestSegment !== d.segment ? `더 맞는 고객층: ${segName(tp.bestSegment)}` : '가장 맞는 고객층' },
+      { tab: 'seg', k: 'seg', label: '겨냥 고객층', value: `${segName(d.segment)}${d.segment2 ? ` · 보조 ${segName(d.segment2)}` : ''} · 매력 ${score(tp.segmentScore)}`, note: tp.bestSegment !== d.segment ? `더 맞는 고객층: ${segName(tp.bestSegment)}` : '가장 맞는 고객층' },
       { tab: 'power', k: 'power', label: '동력', value: `${pt.name} ${tierName(d.powertrain, d.tier)} · ${Q.levelForTier(s, d.powertrain, d.tier)}단계${d.powertrain === EV ? (({ c }) => ` · ${c.name} 배터리 ${num(c.rangeKm)}km`)(batteryOf(d)) : ''}`, note: reg && !block ? reg : '', bad: !!reg && !block },
       { tab: 'opt', k: 'opt', label: `장비 · ${MODE_WORD[d.equipMode ?? 'custom']}`, value: EQ.equipLine(eqOf(d)), note: block ? '규제 의무 장비 연구 필요' : req.length ? `의무 장비 ${req.length}개 자동 포함` : '', bad: !!block },
       { tab: 'dir', k: 'dir', label: '개발 방향', value: STATS.every((k) => d.direction[k] === d.direction.P) ? `고르게 ${d.direction.P}점씩` : `${STATS.filter((k) => d.direction[k] > 2).sort((a, b) => d.direction[b] - d.direction[a]).map((k) => `${STAT_NAME[k]} ${d.direction[k]}`).join(' · ') || '낮춘 능력치 있음'} 중시`, note: left ? `${left}점 남음` : STATS.filter((k) => d.direction[k] < 2).map((k) => `${STAT_NAME[k]} ${d.direction[k]}`).join(' · '), bad: left > 0 },
@@ -2772,7 +2806,7 @@ export function startApp(): void {
     const bat = o.powertrain === 'ev' ? batteryBox({ body: g.body, powertrain: 'ev', tier: currentEdition(g).tier, battery: D.battery }, 'dvBattery') : '';
     const busy = busyReason();
     const card2 = `<div class="card dv-go"><p class="lbl">2. ${into ? '다음 세대' : '이름'}</p>${nameBox}${bat}
-      <div class="kpis" style="margin-top:10px">${kpi('개발비(설계 + 최소 시험)', money(o.cost))}${kpi('기간', `${o.weeks}<span>주~</span>`)}${kpi('고객층', esc(segName(spec?.segment ?? o.segment ?? g.segment)))}</div>
+      <div class="kpis" style="margin-top:10px">${kpi('개발비(설계 + 최소 시험)', money(o.cost))}${kpi('기간', `${o.weeks}<span>주~</span>`)}${kpi('겨냥 고객층', esc(segName(spec?.segment ?? o.segment ?? g.segment)) + (spec?.segment2 ? `<span> · 보조 ${esc(segName(spec.segment2))}</span>` : ''))}</div>
       ${teamPicker(D.team, 'dvTeam', spec)}
       <div class="row" style="margin-top:12px"><button class="btn" data-act="dvCancel">그만두기</button><button class="go" data-act="dvStart" ${busy ? 'disabled' : ''}>파생 모델 개발 시작 <span aria-hidden="true">→</span></button></div></div>`;
     return { ov: ovh, panel: pcols(card1, card2), look };
@@ -4499,6 +4533,8 @@ export function startApp(): void {
       case 'pick': {
         if (!draft) return; const k = el.dataset.k as keyof Draft;
         (draft as unknown as Record<string, unknown>)[k] = k === 'tier' || k === 'designWeeks' || k === 'chassisSeed' || k === 'faceSeed' ? Number(v) : v;
+        if (k === 'segment2' && !v) delete draft.segment2; // 7.7.0 보조 겨냥 '없음'
+        if (k === 'segment' && draft.segment2 === v) delete draft.segment2;
         if (k === 'powertrain') draft.tier = Math.min(draft.tier, powertrainById(v).tiers.length);
         render(); return;
       }
@@ -4526,7 +4562,8 @@ export function startApp(): void {
         if (!game || !draft) return;
         // 점수가 남았으면 문제 단계(개발 방향)로 데려가서 이유를 보여 준다
         if (dirLeft(draft) > 0) { planTab = 'dir'; lastPanel = ''; render(); panel.scrollTop = 0; return err(`개발 방향 점수가 ${dirLeft(draft)}점 남았습니다. ${config.dev.dirTotal}점을 모두 나눠야 합니다.`); }
-        const { color, nameplateId, team, year: _y, subId, equipMode: _e, mode: _m, ...spec } = draft; void _y; void _e; void _m;
+        const { color, nameplateId, team, year: _y, subId, equipMode: _e, mode: _m, ...spec0 } = draft; void _y; void _e; void _m;
+        const { segment2: _s2, ...subSpec } = spec0, spec: typeof spec0 = subId !== undefined ? subSpec : spec0; void _s2; // 7.7.0 자회사 차는 보조 겨냥 없음(자회사 판매 계산은 한 고객층 궁합)
         if (subId !== undefined) { // 3.1.0 자회사 신차 기획
           const nm = spec.name.trim() || Q.subModelName(game.state, game.state.subs!.find((x) => x.id === subId)!, spec.body);
           if (!run(game.command({ type: 'subPlanModel', subId, ...spec, name: nm, ...(planPlat === 'own' && game.state.subs!.find((x) => x.id === subId)?.lux ? { platform: 'own' as const } : {}) }))) return;
@@ -4534,7 +4571,7 @@ export function startApp(): void {
           void color; draft = null; toast(`「${nm}」 개발을 지시했습니다. 개발비는 ${game.state.subs!.find((x) => x.id === subId)?.name ?? '자회사'} 자본에서 나갑니다.`); subView = subId; go('dev'); return;
         }
         let r: CommandResult = { ok: false, reason: '' };
-        withMoved(team, () => { r = nameplateId ? game!.command({ type: 'startFullChange', nameplateId, body: spec.body, segment: spec.segment, powertrain: spec.powertrain, tier: spec.tier, options: spec.options, direction: spec.direction, budget: spec.budget, designWeeks: spec.designWeeks, chassisSeed: spec.chassisSeed, faceSeed: spec.faceSeed, team , ...{ equip: spec.equip }, ...(spec.battery ? { battery: spec.battery } : {}) })
+        withMoved(team, () => { r = nameplateId ? game!.command({ type: 'startFullChange', nameplateId, body: spec.body, segment: spec.segment, ...(spec.segment2 ? { segment2: spec.segment2 } : {}), powertrain: spec.powertrain, tier: spec.tier, options: spec.options, direction: spec.direction, budget: spec.budget, designWeeks: spec.designWeeks, chassisSeed: spec.chassisSeed, faceSeed: spec.faceSeed, team , ...{ equip: spec.equip }, ...(spec.battery ? { battery: spec.battery } : {}) })
           : game!.command({ type: 'startProject', ...spec, name: spec.name.trim() || defaultName(), team }); return r.ok; });
         if (!run(r)) return;
         const p = game.state.projects[game.state.projects.length - 1] as Project;

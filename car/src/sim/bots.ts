@@ -79,6 +79,7 @@ export interface SteadyOptions {
   world2?: boolean; // 5.5.0: world와 함께. 현지 공장(지난달 수출이 다음 등급 생산의 60% 이상이고 아끼는 관세·운송비가 유지비보다 클 때), 해외 담당 임원(steadyExec), 무역 협정 자동 승인(규칙대로)
   world?: boolean; // 4.0.0: 조건이 되면 해외 권역에 진출(싼 곳부터, 자동 수출·자동 가격 그대로)하고, 판매가 상한에 가까우면 판매 법인에 투자(선택, 기존 균형 봇은 쓰지 않는다)
   elite?: boolean; // 4.1.0: 직속 전담팀을 채우고(지난 1년 흑자·현금 여유) 쉬는 전담팀으로 풀체인지·새 차종을 만든다(선택, 기존 균형 봇은 쓰지 않는다)
+  seg2?: boolean; // 7.7.0 측정용: 새 차종·풀체인지에 보조 겨냥 고객층을 둔다(이 차급에서 궁합 × 손님 비중이 겨냥 고객층 다음으로 큰 층). 빼면 보조 없음(7.6.0과 같은 결과)
   subs?: boolean; // 3.0.0: 돈이 남으면 자회사를 세우고 투자(선택, 기존 균형 봇은 쓰지 않는다) // 1.0.0 옵션: 고객층에 맞는 것 / 넣지 않음 / 안 맞는 것(측정용) // 1.0.0 동력: 어림 이익이 큰 것 / 늘 가솔린(전환이 늦은 경우) / 쓸 수 있는 가장 새 동력(너무 이른 경우)
 }
 const STEADY: SteadyOptions = {
@@ -553,8 +554,9 @@ function start(g: Game, o: SteadyOptions, nameplateId: number | null, prev: Gene
   const segment = [...SEGMENTS].sort((a, b) => Number(used.has(a.id)) - Number(used.has(b.id)) || COMPAT[body][b.id] * mix[b.id] - COMPAT[body][a.id] * mix[a.id])[0].id;
   const options = stdOf(pickEquip(s, body, segment, 'gasoline', o.optPick)), powertrain = o.ptPick === 'gasoline' ? 'gasoline' : o.ptPick === 'newest' ? powertrainsAt(s).filter((x) => !specError(s, { name: '', body, segment, powertrain: x.id, tier: 2, options, direction: { P: 2, E: 2, U: 2, D: 2, Q: 2 }, budget: 'normal', designWeeks: config.dev.designWeeks[1] })).at(-1)!.id : bestPowertrain(s, body, segment, options, others, team);
   const equip = pickEquip(s, body, segment, powertrain, o.optPick);
+  const seg2 = o.seg2 ? [...SEGMENTS].filter((x) => x.id !== segment).sort((a, b) => COMPAT[body][b.id] * (mix[b.id] ?? 0) - COMPAT[body][a.id] * (mix[a.id] ?? 0) || (a.id < b.id ? -1 : 1))[0].id : undefined;
   const spec = {
-    body, segment, powertrain, tier: 2, options: stdOf(equip), equip, ...(powertrain === EV ? { battery: pickBattery(s, body, segment, stdOf(equip)) } : {}),
+    body, segment, ...(seg2 ? { segment2: seg2 } : {}), powertrain, tier: 2, options: stdOf(equip), equip, ...(powertrain === EV ? { battery: pickBattery(s, body, segment, stdOf(equip)) } : {}),
     direction: o.sloppy ? SLOPPY_DIRS[Math.floor(hash01(s.seed, 62, s.nextId) * SLOPPY_DIRS.length)] : { P: 2, E: 2, U: 2, D: 2, Q: 2 }, budget: o.budget, designWeeks: o.designWeeks,
   };
   // 직전 차보다 못한 차를 내지 않으려고, 예상 등급이 직전 세대 출시 당시보다 낮으면 기간·예산을 올린다

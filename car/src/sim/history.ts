@@ -1,6 +1,7 @@
 // 0.10.0 기록 쌓기: 직원 성장 기록, 세대 손익 누적(예전 저장은 추정으로 시작). game.ts·execs.ts가 부른다
 import { config } from '../config';
 import type { ExecRole, Generation, GenPnl, ProjectKind, Staff } from './types';
+import { SEGMENTS } from '../data';
 
 /** 새로 들어온 직원(채용·창업·인재 영입·교체 고용·외부 임원)의 기록 시작 */
 export const startHist = (x: Staff, week: number): Staff => { x.hist = { join: week, joinAbility: x.ability, since: week, years: {}, cars: [], execs: [] }; return x; };
@@ -26,3 +27,10 @@ export function estimatePnl(g: Generation): GenPnl {
 export const newPnl = (devBase: number): GenPnl => ({ rev: 0, cogs: 0, mk: 0, recall: 0, dev: { base: devBase, lift: 0, retro: 0, fix: 0 }, months: [] });
 /** 손익 기록(없으면 추정으로 만든다) */
 export const pnlOf = (g: Generation): GenPnl => (g.pnl ??= estimatePnl(g));
+/** 7.7.0 고객층별 판매 기록: 그달 국내 판매 n대를 고객층 수요 몫(share)대로 나눠 지난달·누적에 적는다(합 = n). 몫이 없으면 겨냥 고객층에 */
+export function noteBuy(g: Generation, share: Record<string, number>, n: number, month: number): void {
+  const b = (g.segSold ??= { last: {}, tot: {}, since: month }), t = SEGMENTS.reduce((a, x) => a + (share[x.id] ?? 0), 0);
+  b.last = {};
+  if (n <= 0) return;
+  for (const x of SEGMENTS) { const v = t > 0 ? n * (share[x.id] ?? 0) / t : x.id === g.segment ? n : 0; if (v > 0) { b.last[x.id] = v; b.tot[x.id] = (b.tot[x.id] ?? 0) + v; } }
+}
