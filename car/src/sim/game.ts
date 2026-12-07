@@ -2,7 +2,7 @@
 import { rmCancel, rmLaunch, rmStart, rmStatus, roadmapCommand } from './roadmap';
 import { won } from './won';
 import { config } from '../config';
-import { NAMES, RANDOM_EVENTS, RIVALS, TECHS, bodyById, optionById, techById } from '../data';
+import { NAMES, RANDOM_EVENTS, REGIONS, RIVALS, TECHS, bodyById, optionById, techById } from '../data';
 import { defectQMult, finalStats, grade, optionsAt, partStats, payOf, salaryOf, unitCost, zeroStats } from './cars';
 import { specError, staffOn, stepProject, withRequired } from './dev';
 import { derivativePlan, genCostMult, lineRoot, nameplateOfGen, sellingDerivs, variantById, variantStats } from './derive';
@@ -47,7 +47,7 @@ import { STATS, type CarState, type Command, type CommandResult, type Edition, t
 
 /** 저장 형식 번호. 2: 차종의 일생(페이스리프트·풀체인지·3D 시드·경쟁 차 교체). 3: 직원·본사·공장(9장). 4: 연구·시대 사건·조합 노트·차체 10종(10·11장, 5.5).
  *  형식 1·2·3은 fromJSON이 올린다 */
-export const SAVE_VERSION = 27; // 27(7.7.0): 보조 겨냥 고객층(개발·세대의 segment2), 세대의 고객층별 판매 기록(buy)·개발 시작 주(devFrom). 옛 저장은 보조 없음, 기록은 이 버전부터 쌓는다. 26(7.2.0): 라인업 로드맵(roadmap). 옛 저장은 빈 로드맵(roadmap 없음과 같다). 25(7.1.0): 숙적 구도(nemesis, 결정의 nm, 연대기 기록은 nemesis.log). 옛 저장은 켠 채로 연다. 24(7.0.0): 신차 공개 행사(unveil, 세대의 show, 장부의 unveil·차 줄의 pre). 23(6.4.0): 본사 8등급, 랜드마크(land, 장부의 land, 연 기록의 land, 연대기 기록 k 'land'). 22(6.3.0): 모빌리티 신사업(mob, 장부의 mob·mobRev·mobUnits·mobInv, 차 줄의 fleet, 연 기록의 mob, 연대기 기록 k 'mob'). 21(6.2.0): 회사 성향(trait, 옛 판은 traitPick으로 한 번 고름)·시나리오(start.scen). 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
+export const SAVE_VERSION = 28; // 28(7.10.0): 해외 권역 8곳. 옛 '신흥 시장'(em)의 진출·판매 법인·현지 공장·평판·판매 기록을 '동아시아'(ea)로 옮긴다(migrateV27), 새 권역 5곳은 진출 전. 27(7.7.0): 보조 겨냥 고객층(개발·세대의 segment2), 세대의 고객층별 판매 기록(buy)·개발 시작 주(devFrom). 옛 저장은 보조 없음, 기록은 이 버전부터 쌓는다. 26(7.2.0): 라인업 로드맵(roadmap). 옛 저장은 빈 로드맵(roadmap 없음과 같다). 25(7.1.0): 숙적 구도(nemesis, 결정의 nm, 연대기 기록은 nemesis.log). 옛 저장은 켠 채로 연다. 24(7.0.0): 신차 공개 행사(unveil, 세대의 show, 장부의 unveil·차 줄의 pre). 23(6.4.0): 본사 8등급, 랜드마크(land, 장부의 land, 연 기록의 land, 연대기 기록 k 'land'). 22(6.3.0): 모빌리티 신사업(mob, 장부의 mob·mobRev·mobUnits·mobInv, 차 줄의 fleet, 연 기록의 mob, 연대기 기록 k 'mob'). 21(6.2.0): 회사 성향(trait, 옛 판은 traitPick으로 한 번 고름)·시나리오(start.scen). 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
 /** difficulty: 생략하면 'easy'(0.4.1 새 게임 기본) */
 export interface GameOptions { seed: number; companyName?: string; difficulty?: Difficulty; startYear?: number; condition?: StartCondition; challenges?: Challenge[]; crisis?: CrisisMode; trait?: TraitId; scenario?: ScenarioId; nemesis?: boolean } // 7.1.0 숙적 구도(생략하면 끔: 7.0.0과 같은 판. 새 게임 화면은 켬을 넘긴다). 6.2.0 회사 성향(생략·none = 성향 없음)·시나리오(생략·free = 자유 판, 시작 연도·위기는 시나리오가 정한다). 6.1.0 위기 사건(생략하면 끔: 6.0.1과 같은 판. 새 게임 화면은 보통을 넘긴다). 1.5.0 시작 연도(기본 1970)·조건(기본 보통)·도전 과제(기본 없음)
 
@@ -1123,6 +1123,7 @@ export class Game {
     if ((st.saveVersion as number) === 24) { st.nemesis = newNemesis(); (st as { saveVersion: number }).saveVersion = 25; } // 형식 24 → 25(7.1.0): 숙적 구도를 켠 채로 연다(숙적은 연말에 정해진다)
     if ((st.saveVersion as number) === 25) (st as { saveVersion: number }).saveVersion = 26; // 형식 25 → 26(7.2.0): 빈 로드맵(roadmap 없음과 같다)
     if ((st.saveVersion as number) === 26) (st as { saveVersion: number }).saveVersion = 27; // 형식 26 → 27(7.7.0): 보조 겨냥 없음, 고객층별 판매·개발 시작 주 기록은 비어 있다(앞으로 쌓는다)
+    if ((st.saveVersion as number) === 27) migrateV27(st);
     fillSubAreas(st); // 7.9.0 7.8.0 전 저장의 자회사 맡을 영역에 새 차체(경쟁사 새 칸을 채우기 전에 판단)
     fillRivalCells(st); // 0.6.0 소형·대형 SUV처럼 나중에 더한 칸(저장 형식은 그대로 4)
     return new Game(st);
@@ -1135,6 +1136,30 @@ export class Game {
   get dateLabel(): string { return dateLabel(this.state.week); }
 }
 
+/** 저장 형식 27 → 28(7.10.0): 권역 ID 'em'(신흥 시장)을 'ea'(동아시아)로 바꾼다. 진출·판매 법인·현지 공장·평판·인지도·무역 사건·판매와 장부·연 기록·자회사 해외 판매·
+ *  모빌리티·해외 전시관·공개 행사·결정·명령 기록·임원 보고와 쉬는 제안 키까지 그대로 옮긴다. 새 권역(동남아·인도권·남미·중동·아프리카·오세아니아)은 진출 전 */
+export const OLD_EM = 'em', NEW_EM = 'ea';
+function migrateV27(st: CarState): void {
+  if (REGIONS.some((r) => r.id === OLD_EM)) { (st as { saveVersion: number }).saveVersion = 28; return; } // 7.9.0 권역 자료를 쓰는 판(테스트 도구 cut7100)은 그대로
+  const ren = <T>(o: Record<string, T> | undefined): void => { if (o && OLD_EM in o) { const v = o[OLD_EM]; delete o[OLD_EM]; o[NEW_EM] = v; } };
+  const rid = (o: { region?: string } | undefined | null): void => { if (o?.region === OLD_EM) o.region = NEW_EM; };
+  const w = st.world;
+  if (w) { for (const r of w.regions) if (r.id === OLD_EM) r.id = NEW_EM; for (const x of w.trade ?? []) rid(x); for (const x of w.deals ?? []) rid(x); ren(w.lastTrade); }
+  for (const np of st.nameplates) for (const g of np.generations) { ren(g.world); rid(g.show); }
+  for (const e of st.ledger) ren(e.world);
+  for (const y of Object.values(st.years ?? {})) { ren(y.world); ren(y.ptw); }
+  for (const x of st.subs ?? []) { ren(x.regions); ren(x.abroad); }
+  for (const u of Object.values(st.mob?.u ?? {})) ren(u);
+  for (const b of Object.values(st.land?.b ?? {})) rid(b);
+  for (const p of st.events.pending) rid(p.tr);
+  for (const h of st.history) rid(h.cmd as { region?: string });
+  const X = st.execs;
+  if (X) {
+    for (const r of X.reports) if (r.role === 'world' && (r.key.startsWith(`${OLD_EM}:`) || r.key === OLD_EM)) r.key = NEW_EM + r.key.slice(OLD_EM.length);
+    for (const k of Object.keys(X.cooldown)) { const n = k.replace(/^(world:[^:]+:)em(?=:|$)/, `$1${NEW_EM}`); if (n !== k) { X.cooldown[n] = X.cooldown[k]; delete X.cooldown[k]; } }
+  }
+  (st as { saveVersion: number }).saveVersion = 28;
+}
 /** 저장 형식 1 → 2: 새 필드를 채운다. 개발 원점수는 출시 능력치에서 거꾸로 계산(리콜로 결함이 0이 된 차는 품질 감점을 모르므로 0으로 본다) */
 function migrateV1(st: CarState): void {
   const fill = <T extends object>(o: T, k: keyof T, v: T[keyof T]) => { if (o[k] === undefined) o[k] = v; };

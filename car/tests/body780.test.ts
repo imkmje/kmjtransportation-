@@ -48,7 +48,7 @@ describe('7.8.0 새 차체 6종 자료', () => {
     expect(at('sedanC', 2000)).toBeGreaterThan(at('van', 2000)); expect(at('cuv', 2025)).toBeGreaterThan(at('van', 2025));
     expect(at('van', 2000)).toBeGreaterThan(at('offroader', 2000)); expect(at('offroader', 2000)).toBeGreaterThan(at('roadster', 2000));
     expect(at('super', 2025)).toBeLessThan(at('roadster', 2025));
-    for (const R of ['na', 'em']) expect(REGIONS.find((x) => x.id === R)!.bodyShare.offroader[4]).toBeGreaterThan(MARKET.domestic.bodyShare.offroader[4]); // 오프로더는 북미·신흥에서 강함
+    for (const R of ['na', 'mea']) expect(REGIONS.find((x) => x.id === R)!.bodyShare.offroader[4]).toBeGreaterThan(MARKET.domestic.bodyShare.offroader[4]); // 오프로더는 북미·중동·아프리카에서 강함(7.10.0 전에는 신흥 시장)
   });
   it('경쟁사가 새 칸마다 둘 이상 모델을 내고(이름은 경쟁사마다 다름), 새 게임 첫 달부터 그 칸에 경쟁 모델이 있다', () => {
     for (const id of NEW) expect(RIVALS.filter((r) => r.cells[id] !== undefined && r.models[id]).length, id).toBeGreaterThanOrEqual(2);

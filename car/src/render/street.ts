@@ -51,8 +51,15 @@ const STYLE: Record<string, { wall: string[]; roof: string; pitched: number; h: 
   domestic: { wall: ['#f1e4d3', '#e6d3c0', '#dde5ec', '#efd9c4', '#e1e7dc', '#ece6f0'], roof: '#8f7f74', pitched: .2, h: 1, tank: true, win: '#9fb8cc' },
   na: { wall: ['#c98f78', '#b97f69', '#e3d2bd', '#cdd6dc', '#d9b48f'], roof: '#6b5a50', pitched: .05, h: 1.15, tank: false, win: '#8ea7ba' },
   eu: { wall: ['#f3e6c8', '#ead6ae', '#efe2d1', '#dccfbb', '#e8d0c4'], roof: '#5d6672', pitched: .85, h: .8, tank: false, win: '#8fa3b5' },
-  em: { wall: ['#f6c8b6', '#bfe2d6', '#f4e19e', '#cdd8f2', '#f1c3d5', '#e8efc4'], roof: '#b8a38f', pitched: .1, h: .7, tank: true, win: '#a7c2cf' },
+  em: { wall: ['#f6c8b6', '#bfe2d6', '#f4e19e', '#cdd8f2', '#f1c3d5', '#e8efc4'], roof: '#b8a38f', pitched: .1, h: .7, tank: true, win: '#a7c2cf' }, // 7.9.0까지의 신흥 시장(옛 표 시험용)
+  ea: { wall: ['#e9edf2', '#d8dee6', '#f0e6da', '#dfe7e1', '#e6dcea', '#d3dbe4'], roof: '#7d838c', pitched: .15, h: 1.15, tank: true, win: '#8fb0c9' }, // 7.10.0 새 권역
+  sea: { wall: ['#f6c8b6', '#bfe2d6', '#f4e19e', '#cdd8f2', '#f1c3d5', '#e8efc4'], roof: '#b8a38f', pitched: .1, h: .7, tank: true, win: '#a7c2cf' },
+  ind: { wall: ['#f2c9a0', '#e8b4b8', '#f5dfa0', '#c9e0c3', '#e7c6e3', '#f0d2b5'], roof: '#a58c74', pitched: .05, h: .65, tank: true, win: '#b0c4cf' },
+  sa: { wall: ['#f3b6a0', '#a9d8e8', '#f7e09a', '#b9e0b4', '#f1b9cf', '#e9d4b0'], roof: '#9c7c66', pitched: .3, h: .8, tank: true, win: '#9fbccc' },
+  mea: { wall: ['#efdcbc', '#e6cfa8', '#f3e6cc', '#dcc7a3', '#efe1c9', '#e3d2b3'], roof: '#b49a76', pitched: 0, h: .75, tank: true, win: '#9ab3c0' },
+  oc: { wall: ['#efe3cf', '#d9e4e8', '#e8d6c2', '#dbe6d3', '#f0dccf'], roof: '#6f7a72', pitched: .6, h: .7, tank: false, win: '#93adbf' },
 };
+const WARM = ['em', 'sea', 'ind', 'sa', 'mea']; // 흙빛 땅·짙은 잎
 /** 시대 단계별: 층수 범위, 차로 수(방향마다), 길 색 */
 const ERA = [
   { floors: [2, 4], lanes: 1, road: '#8c9097', walk: '#d8cdbd', sign: .8, trees: 6 },
@@ -240,7 +247,7 @@ export class StreetScene implements ExtScene {
     const pick = <T>(a: T[]) => a[Math.floor(rnd() * a.length)];
     const half = .3 + lanes * LW, curb = half + PARK, walkOut = curb + WALK;
     // 땅·길·주차 칸·인도
-    k.box(0, -.3, -60, 600, .2, 400, sp.region === 'em' ? '#e4d6bd' : '#d9dcc8');
+    k.box(0, -.3, -60, 600, .2, 400, WARM.includes(sp.region) ? '#e4d6bd' : '#d9dcc8');
     k.box(0, -.05, 0, 2 * X + 80, .05, 2 * curb, E.road);
     for (const d of [1, -1]) {
       k.box(0, 0, d * (half + PARK / 2), 2 * X + 80, .012, PARK - .1, shade(E.road, .06)); // 주차 칸은 조금 밝게
@@ -262,7 +269,7 @@ export class StreetScene implements ExtScene {
         const x = -X + (i + .5) * (2 * X / treeN) + (rnd() - .5) * 3, z = d * (curb + WALK - 1.1);
         if (Math.abs(x - 22) < 3) continue;
         k.box(x, .16, z, .25, 2.2, .25, '#8a6b52');
-        const leaf = sp.region === 'em' ? '#6fbf73' : pick(['#7cbf7a', '#8ccf86', '#6fb57c']);
+        const leaf = WARM.includes(sp.region) ? '#6fbf73' : pick(['#7cbf7a', '#8ccf86', '#6fb57c']);
         if (sp.stage === 0 && rnd() < .5) k.add(CONE, leaf, mat(x, 1.6, z, 2.4, 4, 2.4)); else k.add(BALL, leaf, mat(x, 3.4, z, 3.2, 3, 3.2));
       }
       for (let x = -X + 8; x < X; x += lampEvery) {
@@ -315,7 +322,7 @@ export class StreetScene implements ExtScene {
     const front = -(walkOut + .5);
     row(front, 1, .65); row(front - 26, 1, 1.25); row(front - 60, 1, 2); // 앞줄은 낮게, 뒤로 갈수록 높게(길이 벽에 막혀 보이지 않게)
     // 가까운 쪽: 인도 뒤 잔디와 낮은 생울타리(건물을 두면 길이 가린다)
-    k.box(0, 0, walkOut + 3, 2 * X + 80, .08, 6, sp.region === 'em' ? '#cfe0a8' : '#bcdcae');
+    k.box(0, 0, walkOut + 3, 2 * X + 80, .08, 6, WARM.includes(sp.region) ? '#cfe0a8' : '#bcdcae');
     for (let x = -X; x < X; x += 7) k.box(x + 3, .08, walkOut + 1.2, 5.2, .9, 1, '#8cbf84');
     // 랜드마크
     if (sp.landmarks.includes('tower')) { k.box(-24, 0, front - 30, 16, 128, 16, '#c9dcea'); k.box(-24, 128, front - 30, 12, 8, 12, sp.myColor); for (let y = 8; y < 128; y += 8) k.box(-24, y, front - 30, 16.3, .5, 16.3, '#f2f6f9'); }

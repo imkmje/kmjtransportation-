@@ -47,9 +47,9 @@ describe('6.3.0 열림 조건', () => {
   it('해외는 판매 법인이 있는 권역만', () => {
     const s = load().state;
     expect(regionError(s, 'lease', 'na')).toBeNull();
-    openRegions(s).find((r) => r.id === 'em')!.office = 0;
-    expect(regionError(s, 'lease', 'em')).toContain('판매 법인');
-    expect(mobInfo(s).regions).not.toContain('em');
+    openRegions(s).find((r) => r.id === 'ea')!.office = 0;
+    expect(regionError(s, 'lease', 'ea')).toContain('판매 법인');
+    expect(mobInfo(s).regions).not.toContain('ea');
   });
 });
 
@@ -73,7 +73,7 @@ describe('6.3.0 진출·규모·투입 차', () => {
   it('규모가 크면 차대수 목표·유지비가 크다, 해외 권역은 배수만큼 작다', () => {
     const d = mobById('lease')!;
     expect(targetOf(d, 'domestic', 2)).toBeGreaterThan(targetOf(d, 'domestic', 0));
-    expect(targetOf(d, 'em', 2)).toBe(Math.round(d.fleet[2] * M.regionMult.em));
+    expect(targetOf(d, 'ea', 2)).toBe(Math.round(d.fleet[2] * M.regionMult.ea));
   });
   it('맞는 차를 넣으면 이용률이 높고 운영비가 낮다', () => {
     const run = (pick: 'best' | 'worst') => {
@@ -180,15 +180,15 @@ describe('6.3.0 쓰지 않은 판', () => {
 
 describe('6.3.0 저장 형식 22', () => {
   it('형식 21 픽스처(6.2.0 코드): 모빌리티 없음으로 열리고 진출·저장 왕복 뒤 같은 결과', () => {
-    const r = raw(); expect(r.saveVersion).toBe(21); expect(SAVE_VERSION).toBe(27);
-    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(27); expect(g.state.mob).toBeUndefined();
+    const r = raw(); expect(r.saveVersion).toBe(21); expect(SAVE_VERSION).toBe(28);
+    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(28); expect(g.state.mob).toBeUndefined();
     ok(g.command({ type: 'mobSet', biz: 'lease', region: 'domestic', size: 1 })); months(g, 2);
     const back = Game.fromJSON(g.toJSON()); months(g, 6); months(back, 6);
     expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(g.toJSON()));
   });
   it('형식 8~21이 모두 열리고 1년 이어진다', () => {
     for (let v = 8; v <= 21; v++) {
-      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(27);
+      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(28);
       months(g, 12); expect(g.state.status).toBe('playing');
     }
   });

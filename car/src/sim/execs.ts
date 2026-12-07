@@ -402,9 +402,10 @@ function marketIdeas(s: CarState): Idea[] {
 
 /** 5.5.0 해외 담당: 현지 공장(판매 법인 2등급, 지난달 수출이 다음 등급 생산의 60% 이상, 아끼는 관세·운송비 어림), 판매 법인(판매가 상한의 90% 이상), 새 권역 진출 */
 function worldIdeas(s: CarState): Idea[] {
-  const out: Idea[] = [], go: ExecGoto = { tab: 'company', sub: 'world' }, fixed = monthlyFixed(s), m = monthOf(s.week);
-  for (const v of regionViews(s)) {
-    if (!v.open) { if (!v.error) out.push({ kind: 'worldOpen', key: v.id, goto: go, facts: [`${v.name} 진출비 ${won(v.entry)}`, `한 달 시장 약 ${Math.round(v.market).toLocaleString()}대, 판매 상한 ${Math.round(v.cap).toLocaleString()}대`],
+  const out: Idea[] = [], go: ExecGoto = { tab: 'company', sub: 'world' }, fixed = monthlyFixed(s), m = monthOf(s.week), views = regionViews(s);
+  const can = views.filter((v) => !v.open && !v.error).sort((a, b) => b.market - a.market).slice(0, X.worldOpenMax).map((v) => v.id); // 7.10.0 권역 8곳: 진출 제안은 시장이 큰 곳부터 몇 곳만(보고함이 진출 제안으로 차지 않게)
+  for (const v of views) {
+    if (!v.open) { if (can.includes(v.id)) out.push({ kind: 'worldOpen', key: v.id, goto: go, facts: [`${v.name} 진출비 ${won(v.entry)}`, `한 달 시장 약 ${Math.round(v.market).toLocaleString()}대, 판매 상한 ${Math.round(v.cap).toLocaleString()}대`],
       text: ['아직 진출하지 않은 해외 권역이 있습니다.', `${v.name} 진출 조건을 채웠습니다. 진출을 검토해 보시죠.`, `${v.name} 진출 조건을 채웠습니다. 진출비 ${won(v.entry)}${J(won(v.entry), '으로/로')} 한 달 시장 약 ${Math.round(v.market).toLocaleString()}대에서 수출로 상한 ${Math.round(v.cap).toLocaleString()}대까지 팔 수 있습니다.`] }); continue; }
     const p = v.plant, n = p?.next;
     if (n && !n.error && s.cash >= n.cost + fixed * X.research.cashMonths && v.sold - (p?.made ?? 0) >= n.capacity * 0.6 && n.save > n.upkeep) {

@@ -3,7 +3,7 @@
 // 조회 전용: 상태와 판매 계산 캐시를 바꾸지 않는다(시드·달에서 다시 셈한다)
 import { config } from '../config';
 import { MARKET, POWERTRAINS, RIVALS, regionById } from '../data';
-import { REGION, chargingInfra, eraNow, marketMult, ptInfraMult, trendOf } from './events';
+import { REGION, eraNow, marketMult, ptInfraMult, regionInfra, trendOf } from './events';
 import { cellMonthly, interp } from './market';
 import { monthTime, yearOf } from './time';
 import type { CarState } from './types';
@@ -21,7 +21,7 @@ export function rivalPtMix(seed: number, region: string, m: number, company?: st
   for (const p of POWERTRAINS.slice(1)) {
     const c = P.curve[p.id];
     let v = c && t >= p.year ? interp(P.years, c, t) : 0;
-    if (v > 0) v *= (R?.pt[p.id] ? interp(R.years, R.pt[p.id], t) : 1) * trendOf(p.id, t, n) * (n.pt[p.id] ?? 1) * (k[p.id] ?? 1) * ptInfraMult(seed, m, p.id);
+    if (v > 0) v *= (R?.pt[p.id] ? interp(R.years, R.pt[p.id], t) : 1) * trendOf(p.id, t, n) * (n.pt[p.id] ?? 1) * (k[p.id] ?? 1) * ptInfraMult(seed, m, p.id, region);
     out[p.id] = v; sum += v;
   }
   if (sum > 1 - P.gasMin) { const f = (1 - P.gasMin) / sum; for (const id of ids.slice(1)) out[id] *= f; sum = 1 - P.gasMin; }
@@ -77,7 +77,7 @@ export function ptShareView(s: CarState, region = REGION): PtShareView {
     share: cur ? norm(cur.by) : norm(rivalPtMix(s.seed, region, m)), total: cur?.total ?? 0,
     mine: mine ? { total: mt, share: norm(mine), evOfMarket: cur && cur.by[EV] > 0 ? (mine[EV] ?? 0) / cur.by[EV] : 0 } : null,
     history: ys.map((y) => ({ year: y.year, share: norm(y.by) })),
-    infra: chargingInfra(s.seed, m),
+    infra: regionInfra(s.seed, m, region), // 7.10.0 권역 인프라
     rivals: s.rivals.filter((r) => !s.rivalry?.out.includes(r.id)).map((r) => ({ id: r.id, name: r.name, share: rivalPtMix(s.seed, region, m, r.id) })),
   };
 }

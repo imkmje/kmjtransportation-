@@ -17,6 +17,7 @@ vi.setConfig({ testTimeout: 180_000 });
 const FIX = 'car/tests/fixtures/save-v12.json'; // 5.2.0 코드로 만든 2004년 판: 본사 5등급, 세 권역 진출(판매 법인 신흥 0·유럽 1·북미 2등급), 고급 브랜드·인수 브랜드(포티)
 const raw = () => JSON.parse(readFileSync(FIX, 'utf8')) as CarState;
 const load = () => Game.fromJSON(raw());
+const mig = () => JSON.parse(JSON.stringify(load().toJSON())) as CarState; // 7.10.0 신흥 시장 → 동아시아로 옮긴 상태
 const P = config.world.plant;
 /** 북미 판매 법인 2등급(현지 공장 조건)인 판에 현지 공장 1등급을 짓고 완공까지 */
 function withPlant(): Game {
@@ -82,7 +83,7 @@ describe('5.5.0 현지 경쟁사', () => {
   });
   it('권역 순위에 현지 경쟁사(가장 강한 차급의 모델)·내 자회사가 보이고 점유 합 ≈ 1', () => {
     const g = load(); toMonthEnd(g);
-    for (const rid of ['na', 'eu', 'em']) {
+    for (const rid of ['na', 'eu', 'ea']) {
       const rk = regionRanking(g.state, rid), mk = rk.find((x) => x.maker)!;
       expect(mk.name).toBe(regionById(rid).makers[0].name); expect(mk.model).toBeTruthy();
       expect(rk.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 1);
@@ -105,7 +106,7 @@ describe('5.5.0 무역 사건', () => {
     expect(fxNow(s, 'na', m)).toBe(0.95); // 환율은 공장과 무관
   });
   it('굴림: 진출한 권역에만, 시드 해시(같은 시드·같은 달이면 같은 사건), 끝나고 gap개월은 다시 생기지 않는다', () => {
-    const run = () => { const s = raw(); s.events.pending = []; const ev: never[] = [], m0 = monthOf(s.week); for (let m = m0; m < m0 + 240; m++) { s.week = m * 4; worldMonthStart(s, ev, m); } return s; };
+    const run = () => { const s = mig(); s.events.pending = []; const ev: never[] = [], m0 = monthOf(s.week); for (let m = m0; m < m0 + 240; m++) { s.week = m * 4; worldMonthStart(s, ev, m); } return s; };
     const a = run(), b = run();
     expect(JSON.stringify(a.world)).toBe(JSON.stringify(b.world)); expect(JSON.stringify(a.events)).toBe(JSON.stringify(b.events));
     const news = a.events.news.filter((x) => /^\[(관세|환율|수입|무역)/.test(x.text));
@@ -113,7 +114,7 @@ describe('5.5.0 무역 사건', () => {
     const g0 = Game.create({ seed: 1, difficulty: 'normal' }), s0 = g0.state; worldMonthStart(s0, [], 0); expect(s0.world).toBeUndefined(); // 진출 전이면 아무 일도 없다
   });
   it('무역 협정(결정): 로비하면 비용을 내고 3개월 뒤, 기다리면 3년 뒤 그 권역 관세 × 0.5(영구). 오늘 탭 결정 목록에 나오고 자동 승인 종류에 있다', () => {
-    const find = (): { s: CarState; m: number } => { const s = raw(); s.events.pending = []; const m0 = monthOf(s.week); for (let m = m0; m < m0 + 600; m++) { s.week = m * 4; worldMonthStart(s, [], m); if (s.events.pending.some((p) => p.tr)) return { s, m }; } throw new Error('협정 없음'); };
+    const find = (): { s: CarState; m: number } => { const s = mig(); s.events.pending = []; const m0 = monthOf(s.week); for (let m = m0; m < m0 + 600; m++) { s.week = m * 4; worldMonthStart(s, [], m); if (s.events.pending.some((p) => p.tr)) return { s, m }; } throw new Error('협정 없음'); };
     for (const lobby of [true, false]) {
       const { s, m } = find(), g = Game.fromJSON(s), pc = g.state.events.pending.find((p) => p.tr)!, rid = pc.tr!.region, cash = g.state.cash;
       expect(pc.eventId).toBe('tradeDeal'); expect(pc.tr!.cost).toBeGreaterThanOrEqual(config.world.trade.minLobby);
@@ -131,7 +132,7 @@ describe('5.5.0 무역 사건', () => {
   });
   it('자동 승인: 켜 두면 규칙대로 답하고, 로비 비용이 현금의 안전선 이상이면 묻는다', () => {
     // 결정이 생기는 달(시드 해시로 미리 찾는다) 직전 상태에서 tick으로 굴린다
-    const base = raw(); base.events.pending = [];
+    const base = mig(); base.events.pending = [];
     let m0 = -1;
     { const s = JSON.parse(JSON.stringify(base)) as CarState, b0 = monthOf(s.week); for (let m = b0 + 1; m < b0 + 600; m++) { s.week = m * 4; worldMonthStart(s, [], m); if (s.events.pending.some((p) => p.tr)) { m0 = m; break; } } }
     expect(m0).toBeGreaterThan(0);
@@ -153,7 +154,7 @@ describe('5.5.0 자회사 해외 진출', () => {
     const sub = s.subs!.find((x) => x.kind === 'premium')!;
     expect(Object.values(sub.abroad ?? {}).reduce((a, x) => a + x.sold, 0)).toBeGreaterThan(0);
     const cash = s.cash;
-    for (const rid of ['na', 'eu', 'em']) ok(g.command({ type: 'setSubRegion', subId: sub.id, region: rid, on: false }));
+    for (const rid of ['na', 'eu', 'ea']) ok(g.command({ type: 'setSubRegion', subId: sub.id, region: rid, on: false }));
     expect(s.cash).toBe(cash);
     toMonthEnd(g); expect(sub.abroad).toBeUndefined();
     ok(g.command({ type: 'setSubMode', subId: sub.id, mode: 'direct' }));
@@ -165,12 +166,12 @@ describe('5.5.0 자회사 해외 진출', () => {
   });
   it('인수 브랜드는 그 회사가 가졌던 권역 세기의 일부를 권역 인지도로 이어받는다(본사 인지도가 더 높으면 그 값)', () => {
     const g = load(), s = g.state, acq = s.subs!.find((x) => x.from === 'porty')!, prem = s.subs!.find((x) => x.kind === 'premium')!;
-    for (const rid of ['na', 'eu', 'em']) {
+    for (const rid of ['na', 'eu', 'ea']) {
       const inh = (RIVALS.find((r) => r.id === 'porty')!.regions[rid]) * config.world.sub.inherit, hq = regionOf(s, rid)!.aw;
       expect(subRegionAw(s, acq, rid)).toBeCloseTo(Math.min(1, Math.max(hq, inh)));
       expect(subRegionAw(s, prem, rid)).toBeCloseTo(hq);
     }
-    regionOf(s, 'em')!.aw = 0.1; expect(subRegionAw(s, acq, 'em')).toBeGreaterThan(0.5); // 1부에서는 인수하면 해외에서 빠지던 몫
+    regionOf(s, 'ea')!.aw = 0.1; expect(subRegionAw(s, acq, 'ea')).toBeGreaterThan(0.5); // 1부에서는 인수하면 해외에서 빠지던 몫
   });
 });
 
@@ -186,9 +187,9 @@ describe('5.5.0 해외 담당 임원', () => {
     const g = withPlant(), s = g.state, h = Game.fromJSON(g.toJSON());
     const x = s.staff.filter((y) => y.role === 'sales' && y.projectId === null).sort((a, b) => b.ability - a.ability)[0] ?? s.staff.filter((y) => y.projectId === null)[0];
     ok(g.command({ type: 'appointExec', role: 'world', staffId: x.id }));
-    const r = regionOf(s, 'em')!; r.aw = 0.2; regionOf(h.state, 'em')!.aw = 0.2;
+    const r = regionOf(s, 'ea')!; r.aw = 0.2; regionOf(h.state, 'ea')!.aw = 0.2;
     toMonthEnd(g); toMonthEnd(h);
-    expect(regionOf(s, 'em')!.aw).toBeGreaterThan(regionOf(h.state, 'em')!.aw);
+    expect(regionOf(s, 'ea')!.aw).toBeGreaterThan(regionOf(h.state, 'ea')!.aw);
     const gen = sellingGens(s).find((y) => y.world?.na?.on)!;
     ok(g.command({ type: 'setRegionPrice', generationId: gen.id, region: 'na', price: gen.world!.na.ap! })); ok(g.command({ type: 'setRegionAuto', region: 'eu', on: false })); ok(g.command({ type: 'setPlantCars', region: 'na', cars: [gen.id] }));
     if (s.execs!.seats.world!.staff.ability < config.exec.delegateSkill) s.execs!.seats.world!.staff.ability = 80;
@@ -206,7 +207,7 @@ describe('5.5.0 저장 형식 13·결정론', () => {
   it('형식 12 fixture(5.2.0으로 만든 2004년 판)가 13(5.6.0부터 14)으로 올라오고 새 칸은 없으며, 이어서 돌린 결과와 저장 왕복이 같다', () => {
     const r0 = raw(); expect(r0.saveVersion).toBe(12);
     const a = Game.fromJSON(r0), s = a.state;
-    expect(s.saveVersion).toBe(27); expect(SAVE_VERSION).toBe(27);
+    expect(s.saveVersion).toBe(28); expect(SAVE_VERSION).toBe(28);
     expect(s.world!.regions.every((r) => !r.plant)).toBe(true); expect(s.world!.trade).toBeUndefined(); expect(s.subs!.every((x) => !x.regions)).toBe(true);
     for (let i = 0; i < 6; i++) toMonthEnd(a);
     const b = Game.fromJSON(JSON.parse(JSON.stringify(a.toJSON())));
@@ -222,7 +223,7 @@ describe('5.5.0 저장 형식 13·결정론', () => {
     expect(JSON.stringify(b.state)).toBe(JSON.stringify(a.state)); expect(JSON.stringify(c.state)).toBe(JSON.stringify(a.state));
   });
   it('신흥 시장 진출비 20억(5.5.0, 전에는 30억). 진출 전 화면 줄에 현지 공장·무역 사건은 없다', () => {
-    expect(regionById('em').entry).toBe(200000);
+    expect(regionById('ea').entry).toBe(200000);
     const v = regionViews(Game.create({ seed: 1, difficulty: 'normal' }).state);
     expect(v.every((x) => x.plant === null && !x.trade.length && x.deal === null)).toBe(true);
   });

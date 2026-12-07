@@ -491,9 +491,9 @@ export function buildCar(look: CarLook, M: CarMaterials): THREE.Group {
     pair(g => { if (!big && g < 0) return; for (const z of zs) { const H = at(-1, g * z * fw, p.clr + .05), x = (H ? H.p[0] : -h) + .02; const t = add(tip, M.chrome, x, p.clr + .045, g * z * fw); t.rotation.z = Math.PI / 2; const c = add(cap, M.dark, x - .045, p.clr + .045, g * z * fw); c.rotation.y = -Math.PI / 2; } });
   }
   if (look.powertrain === 'phev') { // 7.9.0 플러그인 하이브리드: 왼쪽 앞 펜더의 충전구 덮개(배기구는 그대로)
-    const cx = p.wb - p.archR - .1, cy = Math.min(B.beltLine(cx) - .07, p.clr + p.archR * 2.1), cz = B.sideZ(cx, cy);
-    add(new THREE.BoxGeometry(.12, .085, .006), M.dark, cx, cy, cz + .002);
-    add(new THREE.BoxGeometry(.1, .065, .006), M.paint, cx, cy, cz + .005);
+    const cx = p.wb - p.archR - .1, cy = Math.min(B.beltLine(cx) - .1, p.clr + p.archR * 2.1), cz = B.sideZ(cx, cy);
+    add(new THREE.BoxGeometry(.19, .14, .008), M.dark, cx, cy, cz + .002); // 7.10.0 작아서 잘 안 보여 키움(.12 × .085 → .19 × .14)
+    add(new THREE.BoxGeometry(.16, .11, .008), M.paint, cx, cy, cz + .006);
   }
   if (gt) { // 고성능판 에어로: 사이드 스커트, 뒤 디퓨저 지느러미, 보닛 통풍구
     const sx0 = -p.wb + p.archR + .03, sx1 = p.wb - p.archR - .03;

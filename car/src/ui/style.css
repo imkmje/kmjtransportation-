@@ -868,6 +868,12 @@ button.g-more[aria-expanded="true"]{background:var(--ink);border-color:var(--ink
 @container (max-width:860px) and (min-width:600px){ /* 세로: 썸네일·수명 막대도 숨김(차 상세에 있다) */
   .gtr{grid-template-columns:minmax(0,1.4fr) 68px minmax(0,.9fr) minmax(0,.75fr) minmax(0,.85fr) minmax(0,1fr) 46px minmax(116px,1fr)}.gtr>.g-th,.gtr>.g-lf{display:none}
 }
+@container (max-width:979px) and (min-width:861px){ /* 7.10.0 위임 칸이 있는 아이패드 가로: 줄이 62px 좁아져 가격·누적 이익이 잘렸다. 수명 막대를 숨기고(차 상세에 있다) 상태 칸을 줄인다 */
+  .gtable.ga .gtr{grid-template-columns:72px minmax(0,1.3fr) 70px minmax(64px,.9fr) minmax(0,.75fr) minmax(0,.85fr) minmax(0,1.1fr) 46px minmax(96px,.9fr)}.gtable.ga .gtr>.g-lf{display:none}
+}
+@container (max-width:860px) and (min-width:600px){ /* 7.10.0 세로 + 위임 칸: 상태 칸을 줄여 이름·가격 칸에 */
+  .gtable.ga .gtr{grid-template-columns:minmax(0,1.4fr) 70px minmax(64px,.9fr) minmax(0,.75fr) minmax(0,.85fr) minmax(0,1.05fr) 46px minmax(96px,.85fr)}
+}
 .g-st-all{flex-basis:100%;justify-content:flex-end;padding:0 8px 8px}
 .disc-ask{margin-top:8px;padding:10px;border-radius:12px;background:var(--soft)}.disc-ask .row{flex-wrap:wrap;margin-top:8px}.disc-ask .btn{min-height:44px}
 .g-life{display:flex;flex-direction:column;gap:2px}.g-life .life{display:block;height:8px;margin:0}.g-life small{font-size:12px;font-weight:700;color:var(--ink2)}
@@ -1330,20 +1336,24 @@ body.sub-premium #top .pill.pend{background:#c93f0c;border-color:#c93f0c} /* 3.1
 .w-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px;align-items:start}
 @media (max-width:1100px){.w-wrap{grid-template-columns:minmax(0,1fr)}}
 .wmap{width:100%;max-width:600px;height:auto;display:block;margin:4px auto 8px;background:var(--soft);border-radius:14px}
-.wm-rest{fill:var(--line)}
-.wm-r path{fill:var(--off);stroke:var(--card);stroke-width:1.5}
+.wm-r rect{fill:var(--off);stroke:var(--card);stroke-width:1.5} /* 7.10.0 권역 블록 */
 .wm-r text{font-size:9.5px;font-weight:800;fill:var(--ink);pointer-events:none}
 .wm-r .wm-sub{font-size:7.5px;font-weight:600;fill:var(--ink2)}
-.wm-r.ready path{fill:var(--accent-bg);stroke:var(--accent2);stroke-dasharray:3 2}
-.wm-r.open path{fill:var(--pos-bg);stroke:var(--pos)}
-.wm-r.home path{fill:var(--accent)}
-.wm-r.sel path{stroke:var(--ink);stroke-width:2.5;stroke-dasharray:none}
+.wm-r.ready rect{fill:var(--accent-bg);stroke:var(--accent2);stroke-dasharray:3 2}
+.wm-r.open rect{fill:var(--pos-bg);stroke:var(--pos)}
+.wm-r.home rect{fill:var(--accent)}
+.wm-r.sel rect{stroke:var(--ink);stroke-width:2.5;stroke-dasharray:none}
 .wm-r[data-act]{cursor:pointer}
-.wm-r[data-act]:focus-visible path{stroke:var(--accent);stroke-width:3}
+.wm-r[data-act]:focus-visible rect{stroke:var(--accent);stroke-width:3}
 .w-sum tr[data-act]{cursor:pointer}
 .w-sum tr[data-act] td{height:44px} /* 6.0.1 누르는 줄 44px */
 .w-sum tr.on td{background:var(--soft)}
 .w-sum td,.w-sum th{white-space:nowrap}
+.w-sum td small{display:block;font-size:11.5px;font-weight:600;color:var(--ink3)} /* 7.10.0 비교 표 둘째 줄 */
+.w-sum tr.shut td>b{color:var(--ink2)}
+.w-sum td.w-pref small{color:var(--ink2);white-space:normal;min-width:6.5em}
+.seg.pt-reg{display:flex;flex-wrap:wrap} /* 7.10.0 권역 9개: 줄을 넘기면 다음 줄로 */
+.seg.pt-reg button{flex:1 1 4.6em}
 .w-bars{display:grid;gap:4px;margin:6px 0 8px}
 .w-bar{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 3.6em;gap:8px;align-items:center;font-size:12.5px}
 .w-bar span{display:flex;align-items:center;gap:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

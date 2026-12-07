@@ -3,7 +3,7 @@
 // 사업 자체의 이익률은 본업보다 낮게, 대신 본업 이득(법인 판매 매력·소형·전기차 수요·연구 진척·재구매·평판)을 준다.
 // 쓰지 않은 판(s.mob 없음)은 아무것도 바뀌지 않는다. 수치는 config.mobility
 import { config } from '../config';
-import { bodyById, techById } from '../data';
+import { REGIONS, bodyById, techById } from '../data';
 import { grades } from './cars';
 import { addNews } from './events';
 import { addReport, delegationOn, monthlyFixed } from './execs';
@@ -29,7 +29,7 @@ export const mobState = (s: CarState): MobState => (s.mob ??= { u: {}, seen: [],
 /** 위임: 기획 임원 '모빌리티 사업 자동 운영' */
 export const mobDelegated = (s: CarState): boolean => delegationOn(s, 'product', 'autoMobility');
 const units = (s: CarState): [MobDef, string, MobUnit][] => MOB.flatMap((d) => Object.entries(s.mob?.u[d.id] ?? {}).sort(([a], [b]) => regionOrder(a) - regionOrder(b)).map(([r, x]) => [d, r, x] as [MobDef, string, MobUnit]));
-const regionOrder = (r: string): number => (r === REGION ? -1 : ['na', 'eu', 'em'].indexOf(r));
+const regionOrder = (r: string): number => (r === REGION ? -1 : REGIONS.findIndex((x) => x.id === r)); // 권역 자료 순서
 export const regionMult = (r: string): number => M.regionMult[r] ?? 1;
 export const mobRegionName = (r: string): string => (r === REGION ? '국내' : regionName(r));
 /** 차대수 목표 */

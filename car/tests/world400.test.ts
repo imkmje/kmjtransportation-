@@ -26,12 +26,12 @@ describe('4.0.0 진출', () => {
     g.state.hqLevel = 3; g.state.reputation = 30;
     const r = g.command({ type: 'openRegion', region: 'na' });
     expect(r.ok).toBe(false); if (!r.ok) expect(r.reason).toContain('평판 40');
-    ok(g.command({ type: 'openRegion', region: 'em' })); // 신흥 시장은 평판 25
-    const s = g.state, cost = regionById('em').entry;
+    ok(g.command({ type: 'openRegion', region: 'ea' })); // 동아시아(7.9.0까지 신흥 시장)는 평판 25
+    const s = g.state, cost = regionById('ea').entry;
     expect(s.cash).toBe(config.start.cash - cost);
-    expect(regionOf(s, 'em')).toMatchObject({ office: 0, auto: true, aw: config.world.awStart });
-    expect(regionOf(s, 'em')!.rep).toBeCloseTo(30 * config.world.repCarry);
-    expect(g.command({ type: 'openRegion', region: 'em' }).ok).toBe(false); // 이미 진출
+    expect(regionOf(s, 'ea')).toMatchObject({ office: 0, auto: true, aw: config.world.awStart });
+    expect(regionOf(s, 'ea')!.rep).toBeCloseTo(30 * config.world.repCarry);
+    expect(g.command({ type: 'openRegion', region: 'ea' }).ok).toBe(false); // 이미 진출
     toMonthEnd(g);
     expect(s.ledger.at(-1)!.worldInv).toBe(cost);
     expect(s.ledger.at(-1)!.oneOff).toBeGreaterThanOrEqual(cost);
@@ -45,8 +45,8 @@ describe('4.0.0 진출', () => {
   it('3.7.1 저장(형식 10)을 불러온 판도 조건을 채우면 바로 진출할 수 있다', () => {
     const g = load();
     expect(g.state.world).toBeUndefined();
-    for (const id of ['na', 'eu', 'em']) ok(g.command({ type: 'openRegion', region: id }));
-    expect(g.state.world!.regions.map((r) => r.id)).toEqual(['na', 'eu', 'em']);
+    for (const id of ['na', 'eu', 'ea']) ok(g.command({ type: 'openRegion', region: id }));
+    expect(g.state.world!.regions.map((r) => r.id)).toEqual(['na', 'eu', 'ea']);
   });
 });
 
@@ -98,11 +98,11 @@ describe('4.0.0 판매·원가·배분', () => {
 });
 
 describe('4.0.0 권역 취향·가격·자동 수출', () => {
-  it('취향: 같은 차라도 권역마다 잘 팔리는 차급이 다르다(북미 픽업·대형 SUV, 유럽 해치백, 신흥 시장 소형 세단)', () => {
+  it('취향: 같은 차라도 권역마다 잘 팔리는 차급이 다르다(북미 픽업·대형 SUV, 유럽 해치백, 동아시아(옛 신흥 시장) 소형 세단)', () => {
     const g = load(), s = g.state, m = monthOf(s.week);
-    for (const id of ['na', 'eu', 'em']) ok(g.command({ type: 'openRegion', region: id }));
+    for (const id of ['na', 'eu', 'ea']) ok(g.command({ type: 'openRegion', region: id }));
     const gen = onSale(s)[0], table: Record<string, Record<string, number>> = {};
-    for (const rid of ['na', 'eu', 'em']) for (const body of ['sedanS', 'hatch', 'sedanM', 'suvL', 'pickup']) {
+    for (const rid of ['na', 'eu', 'ea']) for (const body of ['sedanS', 'hatch', 'sedanM', 'suvL', 'pickup']) {
       const c0 = { ...regionCar(s, gen, regionOf(s, rid)!, m), body, awareness: 0.5 }, car = { ...c0, price: Math.round(carBasePrice(s, c0) * regionById(rid).priceMult) };
       (table[rid] ??= {})[body] = regionDemandOf(s, car, [], m, rid);
     }
@@ -110,8 +110,8 @@ describe('4.0.0 권역 취향·가격·자동 수출', () => {
     expect(r('na', 'pickup', 'hatch')).toBeGreaterThan(r('eu', 'pickup', 'hatch') * 3); // 북미는 픽업
     expect(r('na', 'suvL', 'sedanM')).toBeGreaterThan(r('eu', 'suvL', 'sedanM') * 2); // 북미는 대형 SUV
     expect(r('eu', 'hatch', 'sedanM')).toBeGreaterThan(r('na', 'hatch', 'sedanM') * 3); // 유럽은 해치백
-    expect(r('em', 'sedanS', 'sedanM')).toBeGreaterThan(r('na', 'sedanS', 'sedanM') * 2); // 신흥 시장은 소형 세단
-    expect(r('em', 'sedanS', 'sedanM')).toBeGreaterThan(r('eu', 'sedanS', 'sedanM'));
+    expect(r('ea', 'sedanS', 'sedanM')).toBeGreaterThan(r('na', 'sedanS', 'sedanM') * 2); // 동아시아는 소형 세단
+    expect(r('ea', 'sedanS', 'sedanM')).toBeGreaterThan(r('eu', 'sedanS', 'sedanM'));
   });
   it('유럽 내연기관 규제(2032년 전후)·앞선 안전 규제: 해당 차는 그 권역에서 팔 수 없다', () => {
     const g = load(), s = g.state, gen = onSale(s)[0];
@@ -121,7 +121,7 @@ describe('4.0.0 권역 취향·가격·자동 수출', () => {
     expect(regionBlock(s, gen, 'na')).toBeNull();
     s.week = (1994 - 1970) * 48; const ed = gen.editions.at(-1)!, keep = ed.options; ed.options = keep.filter((o) => o !== 'abs');
     expect(regionBlock(s, gen, 'na')).toMatch(/ABS/); // 북미는 국내보다 3년 먼저(국내 의무는 1995년 ± 1년)
-    expect(regionBlock(s, gen, 'em')).toBeNull();
+    expect(regionBlock(s, gen, 'ea')).toBeNull();
     ed.options = keep;
   });
   it('권역 가격: 자동은 권역 기준가 × (94~106%) 중 이익이 가장 큰 값, 수동은 범위 안에서만, null이면 자동으로', () => {
@@ -181,7 +181,7 @@ describe('4.0.0 경쟁사 6곳', () => {
   });
   it('저장 변환 10 → 11: 새 회사는 뒤에 붙고(순번 유지), 인수 브랜드·시상식의 옛 모델 이름이 새 이름으로, 테슬러는 등장 달이 지났으면 불러올 때', () => {
     const old = raw(), g = Game.fromJSON(old), s = g.state;
-    expect(s.saveVersion).toBe(27);
+    expect(s.saveVersion).toBe(28);
     expect(s.rivals.map((r) => r.id)).toEqual(['hyundae', 'porty', 'toyoda', 'bmv', 'hondi']);
     expect(s.rivalry!.out).toEqual(['porty']);
     const sub = s.subs!.find((x) => x.from === 'porty')!;
@@ -193,7 +193,7 @@ describe('4.0.0 경쟁사 6곳', () => {
     expect(Game.fromJSON(late).state.rivals.map((r) => r.id)).toContain('tesler');
   });
   it('저장 왕복: 해외에 진출한 판을 저장 → 불러오기 해도 이어서 같은 결과', () => {
-    const g = load(); ok(g.command({ type: 'openRegion', region: 'na' })); ok(g.command({ type: 'openRegion', region: 'em' }));
+    const g = load(); ok(g.command({ type: 'openRegion', region: 'na' })); ok(g.command({ type: 'openRegion', region: 'ea' }));
     for (let i = 0; i < 4; i++) toMonthEnd(g);
     const h = Game.fromJSON(g.toJSON());
     for (let i = 0; i < 8; i++) { toMonthEnd(g); toMonthEnd(h); }
@@ -207,7 +207,7 @@ describe('4.0.0 수출 봇', () => {
       const g = Game.create({ seed, difficulty: 'normal' }), bot = steadyExec({ best: true, world: true });
       for (let w = 0; w < 60 * 48 && g.state.status === 'playing'; w++) { bot.step(g); g.tick(); }
       expect(g.state.status).toBe('playing');
-      expect(g.state.world!.regions.length).toBe(3);
+      expect(g.state.world!.regions.length).toBeGreaterThanOrEqual(3); // 7.10.0부터 권역 8곳(봇은 이익이 나는 곳만)
       expect(g.state.world!.regions.some((r) => r.office > 0)).toBe(true);
     }
   });
