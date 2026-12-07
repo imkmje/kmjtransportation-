@@ -492,3 +492,25 @@ details[open]::details-content{block-size:auto;opacity:1}
 /* 움직임 줄이기(설정 또는 기기 동작 줄이기): 모든 전환·움직임을 바로. 길이 0이라 끝 이벤트는 그대로 온다 */
 :root.m-off *,:root.m-off *::before,:root.m-off *::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}
 :root.m-off ::details-content{transition-duration:0s!important} /* 따로 둔다: ::details-content를 모르는 브라우저가 위 규칙까지 버리지 않게 */
+/* 7.4.0 거리 풍경: 가로는 거리 장면(왼쪽, 넓게) + 패널(오른쪽), 세로는 위아래 한 칸 */
+body #main.street{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);grid-template-rows:minmax(0,1fr);gap:16px;padding:16px 20px}
+body #main.street>.stage{grid-column:1;grid-row:1;flex:none;min-height:0}
+body #main.street>#panel{grid-column:2;grid-row:1;overflow-y:auto}
+body #main.street>#keys{display:none}
+@media (max-width:899px){body #main.street{display:flex;flex-direction:column;padding:12px 14px;gap:10px}body #main.street>.stage{flex:0 0 clamp(300px,44dvh,560px)}body #main.street>#panel{flex:1;min-height:0}}
+body #main.street .stage .st-ov .eyebrow{display:inline-flex;background:#FFFFFFd9;color:#0B1F3A;padding:6px 10px;border-radius:10px}
+body #main.street .stage .ov.bl{color:#0B1F3A;background:#FFFFFFcc;padding:4px 8px;border-radius:8px}
+.ov.st-band{left:50%;transform:translateX(-50%);bottom:12px;pointer-events:auto;display:flex;align-items:center;gap:6px;background:#0B1F3Ae8;color:#FFFFFF;border-radius:14px;padding:6px 4px 6px 14px;max-width:calc(100% - 24px);width:max-content}
+.st-band span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.st-band b{font-size:15px}.st-band small{color:#F5F7FA;font-size:12px}
+.st-band .ab-x{color:#FFFFFF;min-width:44px;min-height:44px;border:0;background:transparent;font-size:22px}
+@media (min-width:900px){body #main.street .stage:has(.st-band) .ov.bl{display:none}}
+.st-sum{font-size:17px;margin:6px 0 2px}
+.st-top{margin:2px 0 4px}
+.st-reg{margin-bottom:8px}.st-q{margin-bottom:0}
+.st-leg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.st-lg{display:flex;align-items:center;gap:8px;min-height:44px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 10px;color:var(--ink)}
+.st-lg.on{border-color:#FFC94A;box-shadow:0 0 0 2px #FFC94A66}
+.st-lg i{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px #0B1F3A33}
+.st-lg span{display:flex;flex-direction:column;min-width:0}.st-lg b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st-lg small{color:var(--ink3);font-size:11.5px}
+.st-lg em{font-style:normal;font-size:11px;font-weight:700;color:#0B1F3A;background:#FFC94A;border-radius:6px;padding:0 5px;margin-left:4px}

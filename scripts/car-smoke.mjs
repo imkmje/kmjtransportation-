@@ -3,6 +3,14 @@
 import { createRequire } from 'node:module';
 import { preview } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
+// 7.4.0 묶음 고르기: --quick = 빠른 점검(core·oldsave만), --only a,b = 빠른 점검 + 고른 묶음(CAR_SMOKE_ONLY=a,b도 같다). 없으면 전체.
+// 묶음 이름은 아래 on('이름') 자리. flow는 core 뒤 같은 page를 이어 쓰므로 core 없이 돌 수 없다(core는 늘 돈다)
+let ONLY = process.env.CAR_SMOKE_ONLY ?? null;
+for (let i = process.argv.length - 1; i >= 2; i--) { const a = process.argv[i]; if (a === '--quick') { ONLY ??= ''; process.argv.splice(i, 1); } else if (a.startsWith('--only')) { const v = a.includes('=') ? a.split('=')[1] : process.argv[i + 1] ?? ''; ONLY = [ONLY, v].filter(Boolean).join(','); process.argv.splice(i, a.includes('=') ? 1 : 2); } }
+const want = ONLY === null ? null : new Set(['core', 'oldsave', ...ONLY.split(',').map((s) => s.trim()).filter(Boolean)]);
+const marks = []; // [묶음, 시작 시각, 돌렸는지]: 묶음별 소요 시간 표
+const on = (g) => { const run = !want || want.has(g); marks.push([g, Date.now(), run]); return run; };
+const timeTable = () => { const T = {}; marks.forEach(([g, t, r], i) => { if (r && g !== 'end') T[g] = (T[g] ?? 0) + (marks[i + 1]?.[1] ?? Date.now()) - t; }); return Object.entries(T).map(([g, ms]) => `${g} ${Math.round(ms / 1000)}초`).join(' · '); };
 // 같은 저장소에서 점검을 동시에 돌릴 때: CAR_SMOKE_PORT(기본 4191), CAR_SMOKE_DIST(빌드 폴더, 기본 dist)
 const PORT = Number(process.env.CAR_SMOKE_PORT) || 4191;
 const server = await preview({ preview: { port: PORT, strictPort: true }, ...(process.env.CAR_SMOKE_DIST ? { build: { outDir: process.env.CAR_SMOKE_DIST } } : {}) });
@@ -19,7 +27,8 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 page.on('pageerror', (e) => errors.push(String(e)));
 const fails = [];
 let checks = 0;
-const done = async (code) => { await browser.close(); await new Promise((r) => server.httpServer.close(r)); process.exit(code); };
+const T0 = Date.now();
+const done = async (code) => { on('end'); console.log(`묶음별 시간(${want ? `빠른 점검: ${[...want].join(',')}` : '전체'}, 모두 ${Math.round((Date.now() - T0) / 1000)}초): ${timeTable()}`); await browser.close(); await new Promise((r) => server.httpServer.close(r)); process.exit(code); };
 const halt = async (e) => { if (process.argv[2]) await page.screenshot({ path: process.argv[2].replace('.png', '-halt.png') }).catch(() => {}); console.log(`FAIL 점검이 중간에 멈춤(${checks}번째 항목 뒤): ${String(e?.message ?? e).split('\n').slice(0, 6).join(' | ')}`); await done(1); };
 process.on('uncaughtException', halt); process.on('unhandledRejection', halt);
 const check = (name, ok, detail = '') => { checks++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`); if (!ok) fails.push(name); };
@@ -74,6 +83,7 @@ const imgDiff = (a, b) => G(async ([a, b]) => {
 const frontOf = (genId) => G((id) => window.__car.stage.renderThumb(window.__car.genLook(id), 200, 140, -Math.PI / 2), genId);
 const untilReady = () => G(() => { const c = window.__car; let i = 0; while (i++ < 60) { const p = c.game.state.projects[0]; if (p.phase === 'test' && p.testWeeks >= 2) break; c.tick(1); } c.render(); });
 
+on('core'); // 묶음 core: 타이틀 → 새 게임 → 기획·개발·시간 진행·출시·판매 → 저장·새로 고침·이어 하기 → 두 번째 차 → 7탭 넘침(가로·세로 폰)
 await page.goto(URL0);
 await page.waitForSelector('#title:not([hidden])');
 const titleText = await page.locator('#title').innerText();
@@ -304,8 +314,8 @@ check('확인하면 가격 1500만원·정책 수동', await G(() => { const g =
 
 // ---- 회사·기록 ----
 await page.click('#tabs button[data-tab="group"]');
-check('회사 화면(5.0.0 그룹 탭): 구역 줄 그룹 종합·본사·공장·자회사·모빌리티(6.3.0)·랜드마크(6.4.0)·연대기(6.0.0), 처음은 그룹 종합. 직원·임원·사무실은 사람 탭, 세계는 시장 탭', (await page.locator('#panel .secbar button').allInnerTexts()).join() === '그룹 종합,본사,공장,자회사,모빌리티,랜드마크,연대기' && (await page.locator('#panel [data-act="cotab"][data-v="sum"]').getAttribute('aria-selected')) === 'true'
-  && await (async () => { await page.click('#tabs button[data-tab="people"]'); const a = (await page.locator('#panel .secbar button').allInnerTexts()).join(); await page.click('#tabs button[data-tab="market"]'); const b = (await page.locator('#panel .secbar button').allInnerTexts()).join(); await page.click('#tabs button[data-tab="group"]'); return a === '직원,채용,직속 전담팀,임원,사무실' && b === '경쟁사,세계,모터스포츠,시상식'; })());
+check('회사 화면(5.0.0 그룹 탭): 구역 줄 그룹 종합·본사·공장·자회사·모빌리티(6.3.0)·랜드마크(6.4.0)·연대기(6.0.0), 처음은 그룹 종합. 직원·임원·사무실은 사람 탭, 세계·거리는 시장 탭', (await page.locator('#panel .secbar button').allInnerTexts()).join() === '그룹 종합,본사,공장,자회사,모빌리티,랜드마크,연대기' && (await page.locator('#panel [data-act="cotab"][data-v="sum"]').getAttribute('aria-selected')) === 'true'
+  && await (async () => { await page.click('#tabs button[data-tab="people"]'); const a = (await page.locator('#panel .secbar button').allInnerTexts()).join(); await page.click('#tabs button[data-tab="market"]'); const b = (await page.locator('#panel .secbar button').allInnerTexts()).join(); await page.click('#tabs button[data-tab="group"]'); return a === '직원,채용,직속 전담팀,임원,사무실' && b === '경쟁사,세계,모터스포츠,시상식,거리'; })()); // 7.4.0 거리
 await page.click('#tabs button[data-tab="fin"]');
 const ctext = await page.locator('#panel').innerText();
 check('재무 화면(큰 메뉴): 재무·지난달 표, 경쟁사는 시장 탭(5.0.0)', (await G(() => window.__car.screen)) === 'fin' && ctext.includes('재무') && (await page.locator('#panel .tbl').first().count()) === 1 && !ctext.includes('도요다') && ctext.includes('본사') && ctext.includes('공장')
@@ -413,6 +423,7 @@ const offCo = await G(() => window.__car.stage?.active);
 await toGarage();
 check('무대가 안 보이면(회사 탭) 3D 그리기 멈춤, 차고로 오면 다시 그림', offCo === false && (await G(() => window.__car.stage?.active)) === true);
 
+if (on('flow')) { // 묶음 flow: core 뒤를 같은 page로 이어 가는 긴 흐름(들여쓰기는 그대로 둔다)
 // ---- 파산 화면(점검용으로 상태를 직접 바꿈) ----
 await G(() => { const s = window.__car.game.state; s.status = 'gameOver'; s.cash = -50000; s.negMonths = 6; window.__car.render(); });
 check('파산 화면: 버틴 기간·낸 차·누적 판매·구제 금융·새 게임', (await page.locator('#title').innerText()).includes('파산') && (await page.locator('#title').innerText()).includes('버틴 기간') && (await page.locator('#title').innerText()).includes('구제 금융') && (await page.locator('#title [data-act="newGame"]').count()) === 1);
@@ -792,7 +803,9 @@ await G(() => { window.__car.toast('알림 1', 'alert', '점검'); window.__car.
 await page.waitForTimeout(400);
 check('넓은 개발 탭: 알림은 사무실 칸 오른쪽 위(띠 아래)에 최대 2개', await G(() => { const t = [...document.querySelectorAll('#toasts .toast')].filter((x) => getComputedStyle(x).display !== 'none'), st = document.getElementById('stage').getBoundingClientRect(), band = document.querySelector('#ov .ofc').getBoundingClientRect(), r = document.getElementById('toasts').getBoundingClientRect(); return t.length === 2 && r.top >= band.bottom - 1 && r.right <= st.right && r.left > st.left + st.width / 2 && r.bottom < st.bottom; }));
 await shot('dev-toasts');
+} // flow 끝
 
+if (on('oldsave')) { // 묶음 oldsave: 옛 저장(형식 1~3) 불러오기. 진행 중인 판만 있으면 된다
 // ---- 0.1.0 형식 저장 불러오기 ----
 await openMenu();
 const [chooser] = await Promise.all([page.waitForEvent('filechooser'), act('import')]);
@@ -824,7 +837,9 @@ for (const c of ['staff', 'hq', 'factory']) await tab5(page, null, 'cotab', c);
 await tab5(page, 'fin', 'sec', 'records'); for (const r of ['combo', 'news', 'cars']) await tab5(page, null, 'rectab', r);
 await toGarage();
 check('0.3.0 형식 저장(형식 3) 불러와 이어 하기(연구·사건·조합 노트 채워짐)', await G(() => { const s = window.__car.game.state; return s.saveVersion >= 4 && Array.isArray(s.research.done) && Array.isArray(s.knownCombos) && !!s.events; }) && (await page.locator('#panel').isVisible()));
+} // oldsave 끝
 
+if (on('flow')) { // 묶음 flow(이어서): 4단계~난이도별 시작 현금, 같은 page를 이어 쓴다
 // ---- 4단계: 연구·시대 사건·조합 노트·차체 10종 ----
 const S4 = (fn, arg) => G(fn, arg);
 await openMenu();
@@ -1146,9 +1161,10 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   }
   check('난이도별 시작 현금 50억 / 30억 / 22억', cash.easy === '50억' && cash.normal === '30억' && cash.hard === '22억', JSON.stringify(cash));
   await openMenu(); check('메뉴에 진행 중인 게임의 난이도', (await page.locator('.menu-diff').innerText()).includes('어려움')); await act('closeSheet'); }
+} // flow 끝
 
 // ---- 8. 두 번 톡·핀치 확대 막기(터치 화면, 헤드리스 크로미움) ----
-{ const tctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+if (on('touch080')) { const tctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const tp = await tctx.newPage(); tp.on('pageerror', (e) => errors.push(String(e))); tp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const cdp = await tctx.newCDPSession(tp), TG = (fn, a) => tp.evaluate(fn, a);
   const dtap = async (sel) => { const b = await tp.locator(sel).first().boundingBox(), x = b.x + b.width / 2, y = b.y + Math.min(b.height / 2, 120);
@@ -1231,7 +1247,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await tctx.close(); }
 
 // ---- 0.7.0 할 일·보고·다음 일까지(새 게임, 1366×1024 → 1024×768) ----
-{ const ectx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('todo070')) { const ectx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const ep = await ectx.newPage(); ep.on('pageerror', (e) => errors.push(String(e))); ep.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const closeAny = async () => { if (await ep.locator('#sheet').isVisible()) await ep.locator('#sheet [data-act="later"],#sheet [data-act="closeSheet"],#sheet [data-act="closeReview"]').first().click(); }; // 선택 사건 창이 떠 있으면 닫기
   const EG = (fn, a) => ep.evaluate(fn, a), eshot = (n) => process.argv[2] ? ep.screenshot({ path: process.argv[2].replace('.png', `-${n}.png`) }) : Promise.resolve();
@@ -1302,7 +1318,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await ectx.close(); }
 
 // ---- 0.7.0 임원 화면(회사 탭): 임명 → 월 결산 보고 → 위임 켬 → 해임 ----
-{ const xctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('exec070')) { const xctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const xp = await xctx.newPage(); xp.on('pageerror', (e) => errors.push(String(e))); xp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const XG = (fn, a) => xp.evaluate(fn, a), xshot = (n) => process.argv[2] ? xp.screenshot({ path: process.argv[2].replace('.png', `-${n}.png`) }) : Promise.resolve();
   await xp.goto(URL0); await xp.waitForSelector('#title:not([hidden])');
@@ -1333,7 +1349,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await xctx.close(); }
 
 // ---- 0.8.0 직원 표 정렬·필터, 되돌리기, 자동 저장, 연 보고서, 교체 고용 버튼, 보고 → 직원 선택 ----
-{ const cctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('staff080')) { const cctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const cp = await cctx.newPage(); cp.on('pageerror', (e) => errors.push(String(e))); cp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const CG = (fn, a) => cp.evaluate(fn, a), C2 = process.argv[3]; // 두 번째 인자: 0.8.0 캡처 폴더
   const cshot = (n) => (C2 ? cp.screenshot({ path: `${C2}/${n}.png` }) : Promise.resolve());
@@ -1449,7 +1465,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await cctx.close(); }
 
 // 0.10.0 정보와 수습 수단: 이 차의 손익·판매 요인 카드, 긴급 개선·가격 인하 판매(확인 창), 직원 경력, 차종 손익 줄, 10년 회고(자동 창·다시 보기)
-{ const ictx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('info0100')) { const ictx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const ip = await ictx.newPage(); ip.on('pageerror', (e) => errors.push(String(e))); ip.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const IG = (fn, a) => ip.evaluate(fn, a), I2 = process.argv[3];
   const ishot = (n) => (I2 ? ip.screenshot({ path: `${I2}/${n}.png` }) : Promise.resolve());
@@ -1491,7 +1507,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await ictx.close(); }
 
 // 0.9.0 화면 개편: 큰 메뉴 6개, 차고 전 차종 표 → 상세 → 돌아오기, 내 차 비교, 상단 손익 칩, 월 결산 창, 연구·재무 이동 호환, 1024×768 차 상세 두 칸
-{ const gctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('ui090')) { const gctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const gp = await gctx.newPage(); gp.on('pageerror', (e) => errors.push(String(e))); gp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const GG = (fn, a) => gp.evaluate(fn, a), G2 = process.argv[3];
   const gshot = (n) => (G2 ? gp.screenshot({ path: `${G2}/${n}.png` }) : Promise.resolve());
@@ -1797,7 +1813,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await gctx.close(); }
 
 // ---- 1.2.0 전기차 시대(2025년 상태를 직접 만듦): 배터리 용량 고르기, 배터리 공장, 전기차 상세 ----
-{ const ectx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('ev120')) { const ectx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const ep = await ectx.newPage(); ep.on('pageerror', (e) => errors.push(String(e))); ep.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const EG = (fn, a) => ep.evaluate(fn, a), E3 = process.env.CAR_SMOKE_EV ?? '';
   const eshot = async (n, sel) => { if (!E3) return; if (sel) await ep.locator(sel).first().scrollIntoViewIfNeeded(); await ep.screenshot({ path: `${E3}/${n}.png` }); };
@@ -1845,7 +1861,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
 
 // ---- 1.3.0 차 만들기: 출시 화면 유지·시승기, 파생 모델, 세대교체 위임, 알림 유형 ----
 // CAR_SMOKE_130=폴더 를 주면 화면을 그 폴더에 찍는다
-{ const mctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('make130')) { const mctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const mp = await mctx.newPage(); mp.on('pageerror', (e) => errors.push(String(e))); mp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const MG = (fn, a) => mp.evaluate(fn, a), M3 = process.env.CAR_SMOKE_130 ?? '';
   const mshot3 = async (n) => { if (M3) await mp.screenshot({ path: `${M3}/${n}.png` }); };
@@ -1973,7 +1989,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await mctx.close(); }
 
 // ---- 1.4.0 인사 임원 자동 채용·자동 해고(위임) ----
-{ const hctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('hr140')) { const hctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const hp = await hctx.newPage(); hp.on('pageerror', (e) => errors.push(String(e))); hp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const HG = (fn, a) => hp.evaluate(fn, a), H4 = process.env.CAR_SMOKE_140 ?? '';
   const hrCard = hp.locator('.exec-card[data-role="hr"]');
@@ -2012,7 +2028,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
 
 // ---- 1.5.0 출시 뒤 이름 바꾸기: 차고 상세 [이름 변경] → 새 이름이 차고·기록 탭에, 파생 이름도 함께, 800×1200 넘침 없음 ----
 // CAR_SMOKE_150=폴더 를 주면 화면을 그 폴더에 찍는다
-{ const rctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('rename150')) { const rctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const rp = await rctx.newPage(); rp.on('pageerror', (e) => errors.push(String(e))); rp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const RG = (fn, a) => rp.evaluate(fn, a), R5 = process.env.CAR_SMOKE_150 ?? '';
   const rshot = async (n) => { if (R5) await rp.screenshot({ path: `${R5}/${n}.png` }); };
@@ -2051,7 +2067,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
 
 // ---- 1.5.0 새 게임 선택지·통계·지난 판의 차 이름: 첫 판에서 차를 내고 자동 저장 → 새 판(2000년·넉넉한 자금·대출 없이)에서 [지난 이름]으로 이름 채움, 바로 기획·개발,
 // 기록 탭 통계 그래프·도전 과제 표시·지난 판의 차, 세 화면 크기 넘침 없음. CAR_SMOKE_150=폴더 를 주면 화면을 그 폴더에 찍는다
-{ const nctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('newgame150')) { const nctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const np = await nctx.newPage(); np.on('pageerror', (e) => errors.push(String(e))); np.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const NG = (fn, a) => np.evaluate(fn, a), N5 = process.env.CAR_SMOKE_150 ?? '';
   const nshot = async (n) => { if (N5) await np.screenshot({ path: `${N5}/${n}.png` }); };
@@ -2128,7 +2144,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
 // ---- 1.6.0 기기 연동: api.github.com·gist.githubusercontent.com을 가짜 보관함(메모리)으로 받아, 기기 A(PC 1366×1024)·B(태블릿 800×1200 터치) 두 컨텍스트가 같은 보관함을 쓴다.
 // A 연동 켜기·올리기 → B 연동 켜기 물음(아니요) → B 새로 열기 물음 → 불러오면 같은 회사·날짜 → A 진행·올리기 → B 올리기 충돌 → 서버 것 불러오기 → 401 실패 줄 → 연동 끄기.
 // CAR_SMOKE_160=폴더 를 주면 화면을 그 폴더에 찍는다. 실제 GitHub에는 연결하지 않는다
-{ const { gunzipSync } = await import('node:zlib');
+if (on('sync160')) { const { gunzipSync } = await import('node:zlib');
   const S6 = process.env.CAR_SMOKE_160 ?? '', TOKEN = 'smoke-token-123';
   const gists = new Map(); let gseq = 0, down = null;
   const LIMIT = 2000; // 실제 GitHub는 1MB. 브라우저에서 raw_url 경로를 타게 작게(사진 없는 초반 판은 수 KB)
@@ -2248,7 +2264,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
 
 // ---- 2.0.0 경쟁 1부: 차고 상세 [같은 차급의 경쟁 차와 비교] → 경쟁 모델 이름, 재무의 경쟁사 → 라인업·지난 세대, 뉴스에 세대교체 한 줄 ----
 // CAR_SMOKE_200=폴더 를 주면 1366×1024·800×1200 화면을 그 폴더에 찍는다
-{ const vctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('rival200')) { const vctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const vp = await vctx.newPage(); vp.on('pageerror', (e) => errors.push(String(e))); vp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const VG = (fn, a) => vp.evaluate(fn, a), V2 = process.env.CAR_SMOKE_200 ?? '';
   const vshot = async (n) => { if (V2) await vp.screenshot({ path: `${V2}/${n}.png` }); };
@@ -2295,7 +2311,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
 // ---- 3.0.0 자회사와 본사 6·7등급: 2005년 상태(본사 5등급·평판 150·현금 넉넉, 중형 세단 출시)를 직접 만들고 화면으로 설립 → 전략(전환 표시) → 영역·배당·투자·공유·사장 →
 // 모델 추가·이름 변경 → 비교 창 "내 자회사" → 월 결산 자회사 배당 줄 → 매각. 본사 6·7등급 건설·정원 30·40, 사무실·직원 목록 40명
 // CAR_SMOKE_300=폴더 를 주면 1366×1024·1024×768·800×1200 화면을 그 폴더에 찍는다
-{ const sctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('sub300')) { const sctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const sp = await sctx.newPage(); sp.on('pageerror', (e) => errors.push(String(e))); sp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const SG = (fn, a) => sp.evaluate(fn, a), S3 = process.env.CAR_SMOKE_300 ?? '';
   const sshot = async (n) => { if (S3) await sp.screenshot({ path: `${S3}/${n}.png` }); };
@@ -2425,7 +2441,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
 
 // ---- 3.1.0 자회사 직접 운영: 2005년 상태에서 고급·보급형 자회사를 세우고 운영 전환(머리글·강조색·탭) → 직접 운영 → 신차 기획(본사 기획 화면) → 제작 지시 → 다른 자회사로 전환 → 배지 →
 // 목표 → 1년 뒤 자회사 차고(3D·평론가·가격) → 본사로 → 본사 차고의 자회사 차 → 재무 그룹 종합. CAR_SMOKE_310=폴더 를 주면 세 크기 화면을 찍는다
-{ const sctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('sub310')) { const sctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const sp = await sctx.newPage(); sp.on('pageerror', (e) => errors.push(String(e))); sp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const SG = (fn, a) => sp.evaluate(fn, a), S3 = process.env.CAR_SMOKE_310 ?? '';
   const SIZES = [[1366, 1024], [1024, 768], [800, 1200]];
@@ -2511,7 +2527,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
 
 // ---- 3.1.1 패치: 운영 전환 중 머리글(사건 칩·결정 대기·[본사로]) 넘침, 640px 이하 할 일 창과 알림, 이름 변경 Enter, 자기 잠식 작은 수요, 밝은 로고 색 글자 대비.
 // CAR_SMOKE_311=폴더 를 주면 화면을 찍는다
-{ const pctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('patch311')) { const pctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const pp = await pctx.newPage(); pp.on('pageerror', (e) => errors.push(String(e))); pp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const PG = (fn, a) => pp.evaluate(fn, a), P3 = process.env.CAR_SMOKE_311 ?? '', pshot = async (n) => { if (P3) await pp.screenshot({ path: `${P3}/${n}.png` }); };
   await pp.goto(URL0); await pp.waitForSelector('#title:not([hidden])');
@@ -2566,7 +2582,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
 // ---- 3.5.0 경쟁 2부: 2005년 상태(본사 5등급·현금 넉넉·중형 세단 판매)를 만들고 재무 › 경쟁사 카드(관계 표시) → 경쟁사 창(제휴·인재·인수) → 기술 제휴·기술 사 오기 →
 // 경쟁사 인재 영입 → 대응 신차 예고 알림 → 가격 전쟁·이직 제안 결정 창 → 시상식(기록 탭·차고 수상 표시) → 자회사 상장 → 인수 창 → 인수 뒤 자회사 목록.
 // CAR_SMOKE_350=폴더 를 주면 1366×1024·1024×768·800×1200 화면을 그 폴더에 찍는다
-{ const rctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('rival350')) { const rctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const rp = await rctx.newPage(); rp.on('pageerror', (e) => errors.push(String(e))); rp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const RG = (fn, a) => rp.evaluate(fn, a), R3 = process.env.CAR_SMOKE_350 ?? '';
   const SIZES = [[1366, 1024], [1024, 768], [800, 1200]];
@@ -2720,7 +2736,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await rctx.close(); }
 
 // ---- 3.7.0 결정 자동 승인: 설정 › 결정, 결정 창의 체크, 자동 승인 알림(묶음 포함), 최근 자동 승인 내역(CAR_SMOKE_370=폴더면 640·800·1366 캡처) ----
-{ const actx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('auto370')) { const actx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const ap = await actx.newPage(); ap.on('pageerror', (e) => errors.push(String(e))); ap.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const AG = (fn, a) => ap.evaluate(fn, a), P7 = process.env.CAR_SMOKE_370 ?? '';
   const SZ7 = [[640, 900], [800, 1200], [1366, 1024]];
@@ -2811,7 +2827,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await actx.close(); }
 
 // ---- 4.0.0 세계 시장 1부·경쟁사 6곳: 세계 화면(진출 전·후), 권역 상세, 진출 창, 판매 법인 투자, 차 상세 권역별 판매, 월 결산 해외 항목, 알림(CAR_SMOKE_400=폴더면 640·800·1024·1366 캡처) ----
-{ const wctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('world400')) { const wctx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const wp = await wctx.newPage(); wp.on('pageerror', (e) => errors.push(String(e))); wp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const WG = (fn, a) => wp.evaluate(fn, a), P4 = process.env.CAR_SMOKE_400 ?? '';
   const SZ4 = [[640, 900], [800, 1200], [1024, 768], [1366, 1024]];
@@ -2874,7 +2890,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await wctx.close(); }
 
 // ---- 4.1.0 직속 전담팀·전 직원·수작·도전 과제 실패·새 로고(CAR_SMOKE_410=폴더면 800×1200·1024×768·1366×1024 캡처) ----
-{ const ectx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
+if (on('elite410')) { const ectx = await browser.newContext({ viewport: { width: 1366, height: 1024 } });
   const ep = await ectx.newPage(); ep.on('pageerror', (e) => errors.push(String(e))); ep.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const EG = (fn, a) => ep.evaluate(fn, a), P5 = process.env.CAR_SMOKE_410 ?? '', SZ5 = [[800, 1200], [1024, 768], [1366, 1024]];
   const shots5 = async (n, fn) => { for (const [w, h] of SZ5) { await ep.setViewportSize({ width: w, height: h }); await ep.waitForTimeout(250); await EG(() => { document.getElementById('toasts').innerHTML = ''; }); if (fn) await fn(); await ep.waitForTimeout(100); const o = await overflowOf(ep); check(`4.1.0 ${n} ${w}×${h}: 가로 넘침 없음`, o <= 0, String(o)); if (P5) await ep.screenshot({ path: `${P5}/${n}-${w}x${h}.png` }); } await ep.setViewportSize({ width: 1366, height: 1024 }); };
@@ -2928,7 +2944,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await ectx.close(); }
 
 // ---- 5.0.0 UI 개편 1단계: 7탭·오늘 탭(두 칸/한 칸)·창 없는 결정·차 탭 무대 렌더·여러 크기 가로 넘침(CAR_SMOKE_500=폴더면 캡처) ----
-{ const vctx = await browser.newContext({ viewport: { width: 1194, height: 834 } });
+if (on('ui500')) { const vctx = await browser.newContext({ viewport: { width: 1194, height: 834 } });
   const vp = await vctx.newPage(); vp.on('pageerror', (e) => errors.push(String(e))); vp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const VG = (fn, a) => vp.evaluate(fn, a), P5 = process.env.CAR_SMOKE_500 || '';
   const s5 = async (n) => { if (P5) await vp.screenshot({ path: `${P5}/${n}.png` }); };
@@ -2998,7 +3014,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await vctx.close(); }
 
 // ---- 5.5.0 세계 시장 2부: 현지 공장(건설 창·완공·현지 생산 차종)·현지 경쟁사(순위·소개·로고)·무역 협정 결정(오늘 탭)·자회사 해외 판매·해외 담당 임원(CAR_SMOKE_550=폴더면 1194×834·834×1194 캡처) ----
-{ const wctx = await browser.newContext({ viewport: { width: 1194, height: 834 } });
+if (on('world550')) { const wctx = await browser.newContext({ viewport: { width: 1194, height: 834 } });
   const wp = await wctx.newPage(); wp.on('pageerror', (e) => errors.push(String(e))); wp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const WG = (fn, a) => wp.evaluate(fn, a), P55 = process.env.CAR_SMOKE_550 || '', SZ55 = [[1194, 834], [834, 1194]];
   const shots55 = async (n, fn) => { for (const [w, h] of SZ55) { await wp.setViewportSize({ width: w, height: h }); await wp.waitForTimeout(250); await WG(() => { document.getElementById('toasts').innerHTML = ''; }); if (fn) await fn(); await wp.waitForTimeout(120); const o = await overflowOf(wp); check(`5.5.0 ${n} ${w}×${h}: 가로 넘침 없음`, o <= 0, String(o)); if (P55) await wp.screenshot({ path: `${P55}/${n}-${w}x${h}.png` }); } await wp.setViewportSize({ width: 1194, height: 834 }); };
@@ -3064,7 +3080,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await wctx.close(); }
 
 // ---- 5.5.1 다듬기: 창 대신 탭 안 전체 구역(월 결산·연 보고서·비교·출시 평론·설정), 자회사 운영 전환 새 짜임, 권역 순위 ⓘ, 경쟁사 월 판매, 해외 담당 책상, 폭스바근 로고(CAR_SMOKE_551=폴더면 캡처) ----
-{ const pctx = await browser.newContext({ viewport: { width: 1194, height: 834 } });
+if (on('patch551')) { const pctx = await browser.newContext({ viewport: { width: 1194, height: 834 } });
   const pp = await pctx.newPage(); pp.on('pageerror', (e) => errors.push(String(e))); pp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const PG = (fn, a) => pp.evaluate(fn, a), S551 = process.env.CAR_SMOKE_551 ?? '';
   await pp.goto(URL0); await pp.waitForSelector('#title:not([hidden])');
@@ -3123,7 +3139,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await pctx.close(); }
 
 // ---- 5.6.0 모터스포츠: 시장 › 모터스포츠 구역(머리·급 목록·상세·예산 단계·출전 차·전담팀·전력·예상 순위·순위표·지난 시즌), 오늘 탭(연초 계획·시즌 결과·한정판 결정·경기 참고), 차 무대 표시, 월 결산 지출, 위임, 명예의 전당(CAR_SMOKE_560=폴더면 캡처) ----
-{ const mctx = await browser.newContext({ viewport: { width: 1194, height: 834 } });
+if (on('motor560')) { const mctx = await browser.newContext({ viewport: { width: 1194, height: 834 } });
   const mp = await mctx.newPage(); mp.on('pageerror', (e) => errors.push(String(e))); mp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const MG = (fn, a) => mp.evaluate(fn, a), S560 = process.env.CAR_SMOKE_560 ?? '';
   const toMotor = async () => { await mp.click('#tabs button[data-tab="market"]'); await mp.click('#panel [data-act="sec"][data-v="motor"]'); await mp.waitForTimeout(120); };
@@ -3208,7 +3224,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await mctx.close(); }
 
 // ---- 5.6.1 버그 수정: 생산 배분 위임 0대, 공장 생산 표시(수출 포함), 오늘 탭 안쪽 스크롤 유지, 모터스포츠 예산 배수·계획 머리, 전담팀 배치 중 기획, 터치 44px(CAR_SMOKE_561=폴더면 캡처) ----
-{ const fctx = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+if (on('patch561')) { const fctx = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
   const fp = await fctx.newPage(); fp.on('pageerror', (e) => errors.push(String(e))); fp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const FG = (fn, a) => fp.evaluate(fn, a), S561 = process.env.CAR_SMOKE_561 ?? '';
   const s61 = async (n) => { if (S561) await fp.screenshot({ path: `${S561}/${n}.png` }); };
@@ -3229,7 +3245,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await fp.locator('#tabs button[data-tab="car"]').tap(); await fp.waitForTimeout(300);
   check('5.6.1 차 무대 [이름 변경] 44px 이상', await FG(() => { const b = document.querySelector('#ov .rn-btn'); return !b || b.getBoundingClientRect().height >= 44; }));
   await fctx.close(); }
-{ const mctx = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+if (on('patch561')) { const mctx = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
   const mp = await mctx.newPage(); mp.on('pageerror', (e) => errors.push(String(e))); mp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const MG = (fn, a) => mp.evaluate(fn, a), S561 = process.env.CAR_SMOKE_561 ?? '';
   await mp.goto(URL0); await mp.waitForSelector('#title:not([hidden])');
@@ -3249,7 +3265,7 @@ check('알림: 한 번에 최대 2개, 오래된 보통 알림부터 닫히고 �
   await mctx.close(); }
 
 // ---- 5.7.0 고급 브랜드 운영: 그룹 탭의 고급 브랜드 전용 화면(격·생산 상한·가격과 할인·유산·정체성·기함·플랫폼), 위임 표시, 신차 기획·제작 지시의 플랫폼 선택(CAR_SMOKE_570=폴더면 가로·세로 캡처) ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('premium570')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const lctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const lp = await lctx.newPage(); lp.on('pageerror', (e) => errors.push(String(e))); lp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const LG = (fn, a) => lp.evaluate(fn, a), S570 = process.env.CAR_SMOKE_570 ?? '', tag = vw > vh ? 'land' : 'port';
@@ -3302,7 +3318,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 5.7.5 고급 브랜드 운영 2부: 안쪽 구역 줄(개요·제품·마케팅·조직), 디자인 언어(전후 차 그림·다음 세대 반영), 라인업 사다리·이름 규칙, 특별판·연식 변경, 마케팅 네 갈래, 전용 조직·수석 디자이너, 위임 표시(CAR_SMOKE_575=폴더면 가로·세로 캡처) ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('premium575')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const xctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const xp = await xctx.newPage(); xp.on('pageerror', (e) => errors.push(String(e))); xp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const XG = (fn, a) => xp.evaluate(fn, a), S575 = process.env.CAR_SMOKE_575 ?? '', tag = vw > vh ? 'land' : 'port';
@@ -3356,7 +3372,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 5.8.0 미래 기술 대형 과제: 연구 화면 '미래 기술' 구역(과제 카드·투자 단계·단계 표·경쟁사·가속·연구소), 오늘 탭의 정할 일(열림·단계 완료), 위임, 월 결산 줄 ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('future580')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const fctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const fp = await fctx.newPage(); fp.on('pageerror', (e) => errors.push(String(e))); fp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const FG = (fn, a) => fp.evaluate(fn, a), S580 = process.env.CAR_SMOKE_580 ?? '', tag = vw > vh ? 'land' : 'port';
@@ -3413,7 +3429,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 5.8.1 다듬기: 현금 보호로 낮춘 미래 기술 단계가 돌아온다(화면 표시), 마케팅 비용 문구, 권역 순위의 자회사 줄 ----
-{ const zctx = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+if (on('patch581')) { const zctx = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
   const zp = await zctx.newPage(); zp.on('pageerror', (e) => errors.push(String(e))); zp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const ZG = (fn, a) => zp.evaluate(fn, a);
   await zp.goto(URL0); await zp.waitForSelector('#title:not([hidden])');
@@ -3438,7 +3454,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 5.9.0 특별한 차: 차 탭 '특별한 차' 구역(새로 만들기·목록·전시 무대·일반 차와 나란히), 공개·완성 정할 일, 초고급차, 그룹 › 본사의 맞춤 제작 부서, 특별 주문 결정, 위임, 월 결산 줄 ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('special590')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const sctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const sp = await sctx.newPage(); sp.on('pageerror', (e) => errors.push(String(e))); sp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const SG = (fn, a) => sp.evaluate(fn, a), S590 = process.env.CAR_SMOKE_590 ?? '', tag = vw > vh ? 'land' : 'port';
@@ -3501,7 +3517,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 6.0.0 차 박물관(차 탭)·회사 연대기(그룹 탭)·사진 모드(박물관·차 화면 무대) ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('museum600')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const mctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true, acceptDownloads: true });
   const mp = await mctx.newPage(); mp.on('pageerror', (e) => errors.push(String(e))); mp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const MG = (fn, a) => mp.evaluate(fn, a), S600 = process.env.CAR_SMOKE_600 ?? '', tag = vw > vh ? 'land' : 'port';
@@ -3567,7 +3583,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 6.0.1 기록 보강(형식 19): 형식 18 판의 박물관 특별한 차·옛 기록 안내, 이어 돌린 뒤 자회사 지난 세대·특별판, 세계 지도 유럽 글자, 44px ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('patch601')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const actx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const ap = await actx.newPage(); ap.on('pageerror', (e) => errors.push(String(e))); ap.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const AG = (fn, a) => ap.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S601 = process.env.CAR_SMOKE_601 ?? '';
@@ -3612,7 +3628,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 6.1.0 위기 사건·경쟁사 사건(형식 20): 옛 저장 안내, 위기 정할 일·선택별 미리 보기, 진행 중 위기, 설정 바꾸기, 대비 수단, 경쟁사 사건 뉴스 ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('crisis610')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const cctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const cp = await cctx.newPage(); cp.on('pageerror', (e) => errors.push(String(e))); cp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const CG = (fn, a) => cp.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S610 = process.env.CAR_SMOKE_610 ?? '';
@@ -3667,7 +3683,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 6.2.0 회사 성향·시나리오(형식 21): 새 게임 단계, 시나리오·성향 고르기, 잠긴 선택지와 이유, 목표 진행 한 줄, 옛 판 성향 한 번 고르기 ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('scenario620')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const zctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const zp = await zctx.newPage(); zp.on('pageerror', (e) => errors.push(String(e))); zp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const ZG = (fn, a) => zp.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S620 = process.env.CAR_SMOKE_620 ?? '';
@@ -3724,7 +3740,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 6.3.0 모빌리티 신사업(형식 22): 그룹 › 모빌리티, 진출(규모)·투입 차 고르기·맞는 차 없음 안내·위임 켜기·월 결산 줄 (CAR_SMOKE_630=폴더면 캡처) ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('mobility630')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const bctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const bp = await bctx.newPage(); bp.on('pageerror', (e) => errors.push(String(e))); bp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const BG = (fn, a) => bp.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S630 = process.env.CAR_SMOKE_630 ?? '';
@@ -3772,7 +3788,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 6.4.0 본사 8등급·랜드마크(형식 23): 6.3.1로 만든 판(본사 7등급·2024년) → 8등급 승급·사무실, 그룹 › 랜드마크 잠김·착공·공사 중·완공(연대기)·위임 (CAR_SMOKE_640=폴더면 캡처) ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('landmark640')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const lctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const lp = await lctx.newPage(); lp.on('pageerror', (e) => errors.push(String(e))); lp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const LG = (fn, a) => lp.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S640 = process.env.CAR_SMOKE_640 ?? '';
@@ -3823,7 +3839,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 7.0.0 신차 공개 행사(형식 24): 6.4.0으로 만든 판(2030년·본사 7등급·체험관) → 출시 화면 행사 카드 → 공개 무대(덮개·조명, 기다림/건너뛰기·사진 모드/닫기) → 사전 계약 → 월 결산 → 첫 시승 기사 → 박물관 기록, 장면 끔·위임 (CAR_SMOKE_700=폴더면 캡처) ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('launch700')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const uctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const up = await uctx.newPage(); up.on('pageerror', (e) => errors.push(String(e))); up.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const UG = (fn, a) => up.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S700 = process.env.CAR_SMOKE_700 ?? '';
@@ -3922,7 +3938,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 7.1.0 숙적 구도(형식 25): 7.0.0으로 만든 판(2034년·본사 7등급·자회사 4곳) → 시장 탭 숙적 칸(없음) → 경쟁사 창에서 지목 → 숙적 칸 → 비교 기사 → 연간 판매 대결(연 보고서) → 인재 영입 경쟁·인수 다툼(오늘 탭) → 위임 → 연대기, 새 게임 '숙적 구도 끔' (CAR_SMOKE_710=폴더면 캡처) ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('rival710')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const nctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const np = await nctx.newPage(); np.on('pageerror', (e) => errors.push(String(e))); np.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const NG = (fn, a) => np.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S710 = process.env.CAR_SMOKE_710 ?? '';
@@ -4022,7 +4038,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 7.2.0 라인업 로드맵·치트 '잘 맞는 차종·고객층 보기'·대출 단추(형식 26): 7.1.1로 만든 판(형식 25) → 빈 로드맵 → 항목 추가(이름 입력)·고치기·지우기 → 연표(가로)/연도별 목록(세로) → 개발 시작 화면 '로드맵에서 고르기' → 이름이 채워짐 → 치트 켬/끔 → 대출 단추(한도까지·갚기) ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('roadmap720')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const rctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const rp = await rctx.newPage(); rp.on('pageerror', (e) => errors.push(String(e))); rp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const RG = (fn, a) => rp.evaluate(fn, a), tag = vw > vh ? 'land' : 'port';
@@ -4086,7 +4102,7 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
 }
 
 // ---- 7.3.0 공장 등급 확장: 6.3.1로 만든 판(공장 7등급·본사 7등급·2024년) → 공장 등급 줄 10칸·8등급 조건·사용률 안내·증설 → 8·10등급 → 현지 공장 4등급 (CAR_SMOKE_730=폴더면 캡처) ----
-for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+if (on('factory730')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   const fctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true });
   const fp = await fctx.newPage(); fp.on('pageerror', (e) => errors.push(String(e))); fp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const FG = (fn, a) => fp.evaluate(fn, a), tag = vw > vh ? 'land' : 'port', S730 = process.env.CAR_SMOKE_730 ?? '';
@@ -4128,8 +4144,73 @@ for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
   await fctx.close();
 }
 
+// ---- 7.4.0 거리 풍경(움직임 켬): 6.4.0으로 만든 판(2030년·해외 3곳) → 시장 › 거리 → 캔버스 화소 표본 → 요약·범례 → 차 누르기 띠 → 권역·화질 → 시간 흐름(같은 장면·차 자리 그대로) → 탭 떠났다 오기 → 사진 저장 → 움직임 줄이기. 가로·세로 ----
+if (on('street')) await page.click('#tabs button[data-tab="today"]').catch(() => {}); // 첫 page가 차고 3D를 계속 그리면(빠른 점검: core·oldsave가 차고에서 끝남) 소프트웨어 렌더를 나눠 써 큰 저장 불러오기가 120초를 넘겼다
+if (on('street')) for (const [vw, vh] of [[1194, 834], [834, 1194]]) {
+  const sctx = await browser.newContext({ viewport: { width: vw, height: vh }, acceptDownloads: true }); await sctx.addInitScript(() => { try { localStorage.setItem('car-company-motion', '1'); } catch { /* 저장 불가 */ } });
+  const sp = await sctx.newPage(), se = []; sp.on('pageerror', (e) => se.push(String(e))); sp.on('console', (m) => m.type() === 'error' && se.push(m.text()));
+  const SG = (fn, a) => sp.evaluate(fn, a), tag = vw > vh ? 'land' : 'port';
+  const S740 = process.env.CAR_SMOKE_740 ?? '', sshot = (n) => (S740 ? sp.screenshot({ path: `${S740}/smoke-${tag}-${n}.png` }).catch(() => {}) : Promise.resolve());
+  /** 거리 장면을 한 장 그려 화소 표본: 밝기 평균·표준편차, 아주 어두운 화소 몫 */
+  const px = () => SG(async () => { const u = window.__car.stage.snapshot(), i = new Image(); await new Promise((r) => { i.onload = r; i.src = u; }); const c = document.createElement('canvas'); c.width = 96; c.height = 64; const g = c.getContext('2d'); g.drawImage(i, 0, 0, 96, 64); const d = g.getImageData(0, 0, 96, 64).data; let s = 0, s2 = 0, dark = 0; const n = d.length / 4; for (let k = 0; k < d.length; k += 4) { const y = (d[k] + d[k + 1] + d[k + 2]) / 3; s += y; s2 += y * y; if (y < 16) dark++; } const m = s / n; return { m: Math.round(m), sd: Math.round(Math.sqrt(s2 / n - m * m)), dark: dark / n }; });
+  await sp.goto(URL0); await sp.waitForSelector('#title:not([hidden])');
+  { const [ch] = await Promise.all([sp.waitForEvent('filechooser'), sp.locator('[data-act="import"]').click()]); await ch.setFiles('car/tests/fixtures/save-v23.json'); }
+  await sp.waitForFunction(() => !!window.__car?.game, null, { timeout: 120000 });
+  await SG(() => { const c = window.__car; c.setSpeed(0); c.game.state.events.pending.length = 0; if (c.game.state.crisis) c.game.state.crisis.rv = []; c.render(); });
+  await sp.click('#tabs button[data-tab="market"]'); await sp.click('#panel [data-act="sec"][data-v="street"]');
+  const ready = (n) => sp.waitForFunction((k) => window.__car.street.on && window.__car.street.stats.models >= k, n, { timeout: 120000 }).catch(async (e) => { console.log('INFO 7.4.0 거리 대기 상태:', JSON.stringify(await SG(() => ({ screen: window.__car.screen, on: window.__car.street.on, stats: window.__car.street.stats, active: window.__car.stage?.active, vis: document.visibilityState })))); throw e; });
+  await ready(8); await sp.waitForTimeout(800);
+  const st = () => SG(() => { const s = window.__car.street; return { on: s.on, region: s.region, q: s.q, pick: s.pick, count: s.view?.count, cap: s.view?.cap, year: s.view?.year, screen: window.__car.screen, tab: window.__car.mainTab }; });
+  const a0 = await st(), p0 = await px();
+  check(`7.4.0 시장 › 거리: 거리 장면이 무대에(${tag})`, a0.on && a0.screen === 'street' && a0.tab === 'market' && (await sp.locator('#panel .secbar [data-v="street"][aria-selected="true"]').count()) === 1 && (await sp.locator('#cv').isVisible()), JSON.stringify(a0));
+  check(`7.4.0 캔버스가 실제로 그려짐(화소 표본: 빈·검은 화면 아님)(${tag})`, p0.m > 60 && p0.m < 245 && p0.sd > 12 && p0.dark < .2, JSON.stringify(p0));
+  await sshot('open');
+  const sum = await sp.locator('#panel .st-sum').innerText(), lg = await sp.locator('#panel .st-lg').count();
+  check(`7.4.0 요약 줄 "이 거리의 차 100대 가운데 내 차 n대"·가장 많이 보이는 내 차·범례(${tag})`, /이 거리의 차 100대 가운데 내 차 \d+대/.test(sum) && (await sp.locator('#panel .st-top b').count()) >= 1 && lg >= 3 && (await sp.locator('#panel .st-lg').first().innerText()).includes('%'), `${sum.split('\n')[0]} · 범례 ${lg}`);
+  check(`7.4.0 거리 구역 단추 44px·가로 넘침 없음(${tag})`, await SG(() => [...document.querySelectorAll('#panel .st-card button, #panel .st-band button')].every((b) => !b.offsetParent || b.getBoundingClientRect().height >= 44) && document.documentElement.scrollWidth <= innerWidth));
+  // 차 누르기: 화면 가운데에 가까운 세워 둔 차 → 띠(이름·회사·점유)
+  { const b = await sp.locator('#cv').boundingBox(), pt = await SG(() => window.__car.street.scene.probe());
+    await sp.mouse.click(b.x + (pt[0] + 1) / 2 * b.width, b.y + (1 - pt[1]) / 2 * b.height); await sp.waitForTimeout(300);
+    const band = (await sp.locator('.st-band').count()) ? await sp.locator('.st-band').innerText() : '';
+    check(`7.4.0 차를 누르면 이름·회사·점유 띠(${tag})`, !!(await SG(() => window.__car.street.pick)) && /이 거리에서 .+ 차 [\d.]+%/.test(band), band.replace(/\n/g, ' · ').slice(0, 90));
+    await sshot('tap');
+    await sp.locator('.st-band [data-act="stClose"]').click(); await sp.waitForTimeout(150);
+    check(`7.4.0 띠 [×]로 닫힘(${tag})`, (await sp.locator('.st-band').count()) === 0 && (await SG(() => window.__car.street.pick)) === null); }
+  { const owner = await sp.locator('#panel .st-lg').first().getAttribute('data-v'); await sp.locator('#panel .st-lg').first().click(); await sp.waitForTimeout(300);
+    check(`7.4.0 범례를 누르면 그 회사 차 하나를 골라 띠(${tag})`, (await sp.locator('.st-band').count()) === 1 && (await SG((o) => window.__car.street.view.cars.find((c) => c.key === window.__car.street.pick)?.owner === o, owner))); }
+  // 시간 흐름: 한 달(4주)을 한 번에 진행해 구성을 다시 받아도 같은 장면·같은 캔버스, 차는 제자리(처음 자리로 튀지 않음)
+  { const r = await SG(() => { const c = window.__car, sc = c.street.scene, cv = document.getElementById('cv'), m0 = c.street.view.month, before = sc.probeCars(); c.tick(4); c.render(); const after = sc.probeCars();
+      return { same: c.street.scene === sc && document.getElementById('cv') === cv, month: c.street.view.month - m0, kept: before.every((x, i) => after[i] && after[i][1] === x[1]), n: [before.length, after.length] }; });
+    await SG(() => window.__car.setSpeed(4)); await sp.waitForTimeout(2500); await SG(() => window.__car.setSpeed(0)); const p1 = await px();
+    check(`7.4.0 시간 흐름(한 달 + 아주 빠름 2.5초): 같은 장면·같은 캔버스, 차는 이어서 달림(처음 자리로 튀지 않음)(${tag})`, r.same && r.month === 1 && r.kept && (await SG(() => window.__car.street.on)) && p1.sd > 12 && p1.dark < .2, JSON.stringify({ ...r, p1 })); }
+  // 권역 바꾸기(해외 진출 권역)
+  { const rid = await sp.locator('#panel [data-act="stRegion"]:not([disabled]):not([data-v="domestic"])').first().getAttribute('data-v');
+    await sp.click(`#panel [data-act="stRegion"][data-v="${rid}"]`); await sp.waitForTimeout(1500); const b1 = await st();
+    check(`7.4.0 권역 바꾸기: 해외 권역 거리, 구역 글자·범례에 현지 경쟁사(${tag})`, b1.region === rid && (await sp.locator('#stage .st-ov').innerText()).includes(await SG(() => window.__car.street.view.regionName)) && (await sp.locator('#panel .st-lg').allInnerTexts()).join().length > 0 && (await SG(() => window.__car.street.view.owners.some((o) => o.kind === 'maker' || o.kind === 'local'))), JSON.stringify(b1));
+    await sshot(`region-${rid}`); }
+  await sp.click('#panel [data-act="stQ"][data-v="low"]'); await sp.waitForTimeout(600);
+  { const c1 = await st(); check(`7.4.0 화질 낮음: 차 수 상한 30, 기기 저장소에 남음(${tag})`, c1.q === 'low' && c1.cap === 30 && c1.count <= 30 && (await SG(() => localStorage.getItem('car-company-street-q'))) === 'low', JSON.stringify(c1)); }
+  await sp.click('#panel [data-act="stQ"][data-v="mid"]');
+  // 탭을 떠나면 장면을 버리고(무대로 돌아감), 돌아오면 다시 거리
+  await sp.click('#tabs button[data-tab="today"]'); await sp.waitForTimeout(200); const gone = await st();
+  await sp.click('#tabs button[data-tab="market"]'); await ready(4); await sp.waitForTimeout(500); const back = await st(), p2 = await px();
+  check(`7.4.0 탭을 떠나면 거리 장면을 버리고, 시장 탭으로 돌아오면 다시 거리(${tag})`, !gone.on && back.on && back.screen === 'street' && p2.sd > 12, JSON.stringify({ gone: gone.on, back: back.on, p2 }));
+  { const [dl] = await Promise.all([sp.waitForEvent('download'), sp.click('#panel [data-act="stSave"]')]);
+    const pth = await dl.path(), { statSync, readFileSync } = await import('node:fs'), head = readFileSync(pth).subarray(0, 8).toString('hex');
+    check(`7.4.0 [사진 저장]: PNG 내려받기, 영문 파일 이름(${dl.suggestedFilename()})(${tag})`, /^street-\d{4}-[a-z]+\.png$/.test(dl.suggestedFilename()) && head === '89504e470d0a1a0a' && statSync(pth).size > 20000);
+    if (S740) await dl.saveAs(`${S740}/smoke-${tag}-saved.png`); }
+  { const fs = await SG(() => { const s = window.__car.street.stats; return { avg: s.frames ? Math.round(s.ms / s.frames) : 0, worst: Math.round(s.worst), cpu: s.cpuN ? +(s.cpu / s.cpuN).toFixed(1) : 0, cpuWorst: Math.round(s.cpuWorst), calls: s.calls, models: s.models, cars: s.cars }; }); console.log(`INFO 7.4.0 거리 프레임 시간(소프트웨어 렌더 참고값, ${tag}): ${JSON.stringify(fs)}`); }
+  // 움직임 줄이기 켬: 차가 서 있는 정지 화면
+  await openSave(sp); await sp.click('[data-act="settings"]'); await sp.click('[data-act="setTab"][data-v="view"]'); await sp.click('[data-act="motion"]'); await sp.click('#sheet [data-act="closeSheet"]');
+  if (!(await SG(() => window.__car.street.on))) await sp.click('#panel [data-act="sec"][data-v="street"]');
+  await sp.waitForTimeout(300); const q0 = await SG(() => window.__car.street.scene.probeCars()); await sp.waitForTimeout(1000); const q1 = await SG(() => window.__car.street.scene.probeCars());
+  check(`7.4.0 움직임 줄이기 켬: 차가 멈춘 정지 화면(${tag})`, (await SG(() => window.__car.street.scene.still)) && JSON.stringify(q0) === JSON.stringify(q1));
+  check(`7.4.0 거리 점검 중 콘솔 오류 0건(${tag})`, se.length === 0, se.slice(0, 2).join(' | '));
+  await sctx.close();
+}
+
 // ---- 7.2.1 화면 움직임(움직임 켬): 탭 진입 클래스, 같은 화면을 다시 그릴 때는 안 붙음, 숫자 굴리기 끝 값, 빠른 탭 5번, 움직임 줄이기. 가로·세로 ----
-for (const [w, h] of [[1194, 834], [834, 1194]]) {
+if (on('motion721')) for (const [w, h] of [[1194, 834], [834, 1194]]) {
   const mctx = await browser.newContext({ viewport: { width: w, height: h } }); await mctx.addInitScript(() => { try { localStorage.setItem('car-company-motion', '1'); } catch { /* 저장 불가 */ } });
   const mp = await mctx.newPage(), me = []; mp.on('console', (m) => m.type() === 'error' && me.push(m.text())); mp.on('pageerror', (e) => me.push(String(e)));
   const MG = (fn, a) => mp.evaluate(fn, a), tag = `${w}×${h}`, mIn = () => MG(() => document.getElementById('main').classList.contains('m-in'));
@@ -4166,6 +4247,7 @@ for (const [w, h] of [[1194, 834], [834, 1194]]) {
   await mctx.close();
 }
 
+for (const g of want ?? []) if (!marks.some((m) => m[0] === g)) check(`묶음 이름 ${g}`, false, '없는 묶음');
 check('콘솔 오류 0건', errors.length === 0, errors.slice(0, 3).join(' | '));
 console.log(fails.length ? `FAIL ${fails.length}건 / ${checks}항목: ${fails.join(' / ')}` : `ALL PASS ${checks}항목`); // 실패한 항목 이름을 로그 끝에
 await done(fails.length ? 1 : 0);
