@@ -105,7 +105,7 @@ describe('7.3.0 올리지 않으면 7.2.1과 같다', () => {
     const g = Game.create({ seed: 2, difficulty: 'normal' }), b = steady({ best: true, world: true, world2: true, subs: true });
     for (let w = 0; w < 40 * 48 && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
     expect(g.state.factory.level).toBe(7);
-    expect(hash(g)).toBe('74571dc1fc9321a1dc8552098dab3b9c95ddd709'); // 7.2.1 코드로 잰 값(임원 제안이 없는 봇이라 새 등급 제안의 영향도 없다)
+    expect(hash(g)).toBe('45ebcf674021d72bf429bc967dc148b062698c11'); // 7.2.1 코드로 잰 값을 7.6.0 권역 평판 공식으로 다시 잼(임원 제안이 없는 봇이라 새 등급 제안의 영향도 없다)
   });
 });
 

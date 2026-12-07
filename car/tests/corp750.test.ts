@@ -93,14 +93,14 @@ describe('7.5.0 올리지 않으면 7.4.0과 같다', () => {
     const g = Game.create({ seed: 2, difficulty: 'normal' }), b = steady({ best: true, world: true, world2: true, subs: true });
     for (let w = 0; w < 40 * 48 && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
     expect(g.state.world!.regions.every((r) => r.office <= 3)).toBe(true);
-    expect(hash(g)).toBe('74571dc1fc9321a1dc8552098dab3b9c95ddd709');
+    expect(hash(g)).toBe('45ebcf674021d72bf429bc967dc148b062698c11'); // 7.6.0 권역 평판 공식으로 다시 잼
   });
   it('임원 봇 60년(시드 1, 공장 8등급까지, 4등급을 자른 표): 7.4.0 코드로 잰 상태 해시', () => {
     const back = oldOffice();
     try {
       const g = Game.create({ seed: 1, difficulty: 'normal' }), b = steadyExec({ best: true, world: true, world2: true, subs: true, facMax: 8 });
       for (let w = 0; w < 60 * 48 && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
-      expect(hash(g).slice(0, 12)).toBe('0a599ffb0ce4'); // 7.4.0(= 7.3.0) 코드로 잰 값
+      expect(hash(g).slice(0, 12)).toBe('6dbd0581751c'); // 7.4.0(= 7.3.0) 코드로 잰 값을 7.6.0 권역 평판 공식으로 다시 잼
     } finally { back(); }
   });
 });

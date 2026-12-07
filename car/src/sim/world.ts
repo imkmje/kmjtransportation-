@@ -235,7 +235,8 @@ export function worldSettle(s: CarState, ev: GameEvent[], gens: Generation[], m:
     const size = regionMarket(s, r.id, m);
     r.sold = b.sold; r.rev = b.revenue; r.profit = profit; r.share = size > 0 ? b.sold / size : 0; r.total += b.sold; r.totalProfit += profit; r.tariff = b.tariff; r.ship = b.ship;
     if (pl) { pl.made = b.loc ?? 0; pl.total += pl.made; if (lv) pl.saved += (b.saved ?? 0) - pu; } // 5.5.0 현지 공장 누적 손익 = 현지 생산 차의 이익 − 공장 유지비(건설비는 착공 때 뺐다)
-    r.rep += Math.min(W.repYearMax, (b.sold * config.time.monthsPerYear) / W.repSoldDiv) / config.time.monthsPerYear * (1 + P.rep * lv);
+    const gain = repGain(b.sold, regionCritic(gens, r.id), r.office, lv); r.rep += gain; // 7.6.0
+    (r.rh ??= []).push(gain); if (r.rh.length > config.time.monthsPerYear) r.rh.shift();
     const target = Math.min(1, Math.max(0, W.awBase + repEffect(r.rep) / W.awRepDiv + W.office.aw[r.office] + P.aw * lv + (s.motor ? motorAw(s, m) : 0) + (s.land ? landRegionAw(s, r.id) : 0))); // 5.6.0 세계 랠리·내구 보상, 6.4.0 해외 플래그십 전시관
     r.aw += (target - r.aw) * (W.awRate + W.office.rate[r.office] + P.rate * lv + xr) * (1 + traitAdd(s, 'aw')); // 6.2.0 수출 지향
     if (pl?.build && m + 1 >= pl.build.doneMonth) { // 5.5.0 현지 공장 공사가 끝나면 다음 달부터 새 등급
@@ -253,6 +254,16 @@ export function worldSettle(s: CarState, ev: GameEvent[], gens: Generation[], m:
     }
   }
   return { ledger, tariff, ship, upkeep };
+}
+/** 7.6.0 권역 평판 한 달 성장(설계 7.5): 판매 몫(한 해 상한 repYearMax) × 현지 공장 · 평론 · 판매 법인 가산 */
+export const repMults = (crit: number, office: number, plant: number): number => (1 + P.rep * plant) * (1 + W.repCrit * Math.max(0, crit - W.repCritBase)) * (1 + W.repOffice[office]);
+export const repGain = (sold: number, crit: number, office: number, plant: number): number =>
+  Math.min(W.repYearMax, (sold * config.time.monthsPerYear) / W.repSoldDiv) / config.time.monthsPerYear * repMults(crit, office, plant);
+/** 그달 그 권역에서 팔린 내 차의 평론 평균(판매 대수 가중, 판 차가 없으면 0) */
+export function regionCritic(gens: Generation[], rid: string): number {
+  let n = 0, v = 0;
+  for (const g of gens) { const k = g.world?.[rid]?.sold ?? 0; if (k > 0) { n += k; v += k * g.reviewAvg; } }
+  return n ? v / n : 0;
 }
 const lossStreak = (g: Generation, rid: string): number => g.world![rid].ls ?? 0;
 /** 이번 달 대당 이익이 음수였는가를 세대 기록에 센다(settleGen 뒤 game.ts가 부른다) */
@@ -387,6 +398,7 @@ export interface RegionView {
   market: number; cap: number; capShare: number; entry: number; rule: string; error: string | null; officeNext: { level: number; cost: number; upkeep: number; capShare: number; hq: number; rep: number; error: string | null } | null; upkeep: number; // hq·rep(7.5.0): 승급 조건(0 = 없음)
   tariffRate: number; shipCost: number; bodies: { body: string; share: number }[];
   plant: PlantView | null; trade: string[]; deal: string | null; // 5.5.0 현지 공장(판매 법인 2등급 전에는 null), 진행 중인 무역 사건, 무역 협정
+  rep12: number; repMax: number; repCrit: number; // 7.6.0 권역 평판: 지난 12개월 오른 값, 지금 조건(판매 법인·현지 공장·지난달 평론)의 한 해 최대(판매로 + 해외 플래그십), 지난달 그 권역에서 팔린 차의 평론 평균(0 = 없음)
 }
 /** 5.5.0 현지 공장 한 줄: level 지금 등급, build 공사 중인 등급·완공까지 개월, cap 월 생산, made 지난달, saved 누적 손익(아낀 관세·운송비 − 건설비 − 유지비), next 다음 등급 */
 export interface PlantView { level: number; build: { level: number; monthsLeft: number } | null; cap: number; made: number; total: number; saved: number; upkeep: number; auto: boolean; cars: number[] | null;
@@ -427,6 +439,7 @@ export function regionViews(s: CarState): RegionView[] {
       officeNext: r && lv < W.office.cost.length ? { level: lv + 1, cost: officeCost(R.id, lv + 1), upkeep: officeUpkeep(R.id, lv + 1), capShare: W.capShare[lv + 1], hq: W.office.hq[lv], rep: W.office.rep[lv], error: officeError(s, R.id) } : null,
       upkeep: officeUpkeep(R.id, lv) + plantUpkeep(R.id, plantLevel(r)), tariffRate: r ? tariffNow(s, R.id, 'sedanM', m) : interp(R.years, R.tariff, t), shipCost: R.ship, bodies,
       plant: r ? plantView(s, r) : null, trade: tradeLines(s, R.id, m),
+      rep12: (r?.rh ?? []).reduce((a, x) => a + x, 0), repCrit: regionCritic(gensOf(s), R.id), repMax: W.repYearMax * repMults(regionCritic(gensOf(s), R.id), lv, plantLevel(r)) + config.landmark.list.reduce((t, d) => t + (d.region && s.land?.b[d.id]?.region === R.id && (s.land.b[d.id]?.left ?? 1) <= 0 ? d.region.rep : 0), 0), // 해외 플래그십 가산 포함
       deal: ((d) => (d ? (m >= d.at ? `무역 협정 발효(관세 −${pctOf(d.cut)})` : `무역 협정 ${d.at - m}개월 뒤 발효(관세 −${pctOf(d.cut)})`) : null))((s.world?.deals ?? []).find((d) => d.region === R.id)),
     };
   });

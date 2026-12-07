@@ -1527,6 +1527,15 @@ label.chk.w-auto input,label.chk.e-train input{width:22px;height:22px;flex:none}
 .rm-mute{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}
 .rm-mute input{width:22px;height:22px}
 .rm-pick{margin-top:8px}
+.np-open{margin-top:8px;width:100%}
+.npk{margin-top:8px;padding:10px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft)}
+.np-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.np-h .lbl{margin:0}
+.np-names{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.np-names .btn{flex-direction:column;gap:0;min-height:46px;line-height:1.2;padding:4px 12px}.npk .s-chip{min-width:44px}
+.np-names .btn small{font-size:11px;font-weight:600;color:var(--ink2)}
+.np-names .btn.good{border-color:#FFC94A;box-shadow:inset 0 0 0 1px #FFC94A}
+.np-names .btn[aria-pressed="true"]{background:var(--ink);color:var(--card)}.np-names .btn[aria-pressed="true"] small{color:#fffb}
+.np-from{font-size:13px;margin:6px 0 2px;color:var(--ink2)}
 .rm-chips{display:flex;flex-wrap:wrap;gap:6px}
 .rm-chips .btn{flex-direction:column;gap:0;min-height:46px;line-height:1.2}
 .rm-chips .btn small{font-size:11px;font-weight:600;color:var(--ink2)}

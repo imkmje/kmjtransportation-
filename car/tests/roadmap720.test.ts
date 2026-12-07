@@ -159,9 +159,9 @@ describe('7.2.0 저장', () => {
 
 describe('7.2.0 균형 변화 0', () => {
   it('로드맵을 쓰지 않는 봇 60년(시드 1~6)은 7.1.1과 같은 해시', () => oldTiers(() => {
-    const want: Record<number, string> = { // 7.1.1 코드(ce748b7)로 잰 값: steadyExec({ best, world, world2, subs }), 보통, 60년, 저장 형식 칸을 뺀 상태
-      1: '19201406eeae04258750fbb4d1f11b015633bffa', 2: 'ccc75d12b6737f2c6896050be1dba536ecdbadd3', 3: '8614b42aef480f699e80d20ef7926d46a358b532',
-      4: 'f490a70efeb7898c55faae8c2a7754c7739910a8', 5: '06d38bbae1651708074fd0658461f1d5e46da77d', 6: '7f61111d98ccd7404f6a017adff4ec4b007b45b8',
+    const want: Record<number, string> = { // 7.1.1 코드(ce748b7)로 잰 값을 7.6.0 권역 평판 공식으로 다시 잼: steadyExec({ best, world, world2, subs }), 보통, 60년, 저장 형식 칸을 뺀 상태
+      1: '2c46b63f056965a79920d1386438a1490609ba0b', 2: '681659d2399455d000d78fa378f14ecc8756ca93', 3: '580515bcdbb82e5d8408f3fa93eac330467382d1',
+      4: 'ce5ac7144dfcfd5167f9f7cf13552a70b0fce02f', 5: 'e55e6aefb454e48be15c24298be250c41989313f', 6: '6e1f2c513b05421f526d1711a6a058fa7941870a',
     };
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const g = Game.create({ seed, difficulty: 'normal' }), b = steadyExec({ best: true, world: true, world2: true, subs: true });

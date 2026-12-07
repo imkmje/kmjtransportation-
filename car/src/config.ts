@@ -380,6 +380,7 @@ export const config = {
   // enter: 탭·구역 진입 페이드+밀림, roll: 숫자 굴리기, flip: 오늘 목록 항목이 제자리로 미끄러짐, flash: 지난달 손익(▲/▼) 바뀔 때 강조, grow: 막대·그래프 자라기
   // rollMaxSpeed: 이 빠르기(아주 빠름 4배) 이상이면 숫자를 굴리지 않고 바로 바꾼다
   motion: { enter: 220, roll: 400, flip: 220, flash: 700, grow: 450, fold: 200, press: 90, shift: 8, ease: 'cubic-bezier(.2,.8,.2,1)', rollMaxSpeed: 4 },
+  notify: { dailyMs: 4000 }, // 7.6.0 기본이 '기록함만'인 일상 알림 종류를 화면에 띄우도록 켰을 때 떠 있는 시간(밀리초)
   nameMax: 16, // 1.5.0 차종 이름 최대 글자 수(이름 바꾸기 검증, 화면 입력칸 maxlength와 같다)
   derivative: { defectRate: 0.5 }, // 1.3.0 파생 모델 설계 중 결함은 보통의 절반 속도(차대를 그대로 쓴다). 종류별 수치는 data/variants.json
   // 1.3.0 개발 중 직원 성과: 배치된 직원마다 주당 확률 = chance × 능력, 크기는 능력에 비례(size [능력 0, 능력 100]). 프로젝트당 최대 maxPerProject건, 종류별 합계 상한 caps
@@ -552,7 +553,9 @@ export const config = {
   world: {
     hqLevel: 3, // 진출 조건: 본사 3등급 + 권역별 평판(regions.json rep). 진출비는 권역별(entry), '수출 호황'(exportEase) 동안 그 배수
     awStart: 0.15, awBase: 0.12, awRepDiv: 250, awRate: 0.04, // 권역 브랜드 인지도: 시작 0.15, 목표 = 0.12 + 권역 평판 효과/250 + 판매 법인 가산, 매달 (목표 − 지금) × (0.04 + 법인 가산)씩
-    repCarry: 0.25, repSoldDiv: 4000, repYearMax: 3, // 권역 평판: 시작 = 국내 평판 × 0.25, 매달 + min(3/12, 그달 판매 × 12 / 4,000 / 12)
+    // 권역 평판: 시작 = 국내 평판 × 0.25. 매달 + min(repYearMax, 그달 판매 × 12 / repSoldDiv) / 12 × (1 + 현지 공장 등급 × plant.rep) × (1 + repCrit × max(0, 그 권역에서 팔린 차의 평론 평균 − repCritBase)) × (1 + repOffice[판매 법인 등급])
+    // 7.6.0(사용자 요청 "해외 평판 너무 천천히 오름"): 한 해 상한 3 → 8, 평론·판매 법인 가산을 새로 넣음. 7.5.0과 같게 하려면 repYearMax 3·repCrit 0·repOffice 모두 0
+    repCarry: 0.25, repSoldDiv: 4000, repYearMax: 8, repCrit: 0.05, repCritBase: 5, repOffice: [0, 0.05, 0.1, 0.15, 0.25],
     capShare: [0.03, 0.08, 0.15, 0.3, 0.5], // 권역 판매 상한(그 권역 월 시장 규모의 몫): 수출만 / 판매 법인 1·2·3·4등급
     // 판매 법인 1~4등급: 투자비·월 유지비(× 권역 officeMult), 인지도 목표 가산·수렴 가산(0등급 = 법인 없음), 승급 조건 본사 등급·그 권역 평판(0 = 조건 없음).
     // 7.5.0 4등급(2020년대 수출 주문이 3등급 상한(30%)의 0.97배라 공장 9·10등급이 쓰이지 않았다. 사용자 지시): 상한 50%(봇 측정: 45%면 공장 9등급에 닿는 판이 6판 중 3판, 50%면 5판),

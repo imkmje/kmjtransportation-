@@ -150,12 +150,12 @@ describe('7.0.0 조용히 출시 = 6.4.0', () => {
     const g = Game.create({ seed: 2, difficulty: 'normal' }), b = steadyExec({ best: true, world: true, world2: true, subs: true });
     for (let w = 0; w < 40 * 48 && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
     expect(g.state.unveil).toBeUndefined(); expect(allGens(g.state).some((x) => x.show)).toBe(false);
-    expect(hash(g)).toBe('38a8fb9b503877a8160b8fe0aebbf7839acfa890');
+    expect(hash(g)).toBe('918946158a2c3f218f6133f2979afc5f63fc164d'); // 7.6.0 권역 평판 공식으로 다시 잼
   }));
   it('옛 저장(형식 23 픽스처)을 조용히 출시로 5년 이어 가면 6.4.0 코드와 같은 해시', () => oldTiers(() => {
     const g = load(), b = steadyExec({ best: true, world: true, world2: true, subs: true }); delete g.state.nemesis; // 7.1.0 옛 저장은 숙적 구도를 켠 채로 연다(끄면 그대로)
     for (let w = 0; w < 5 * 48; w++) { b.step(g); g.tick(); }
-    expect(hash(g)).toBe('23ae5d7fb9529d4ca6f0728c49c0621fea30e9e1'); // 6.4.0 코드로 잰 값
+    expect(hash(g)).toBe('eec5fe3c98ddbd7ba1d90b3861d02049fb66eff3'); // 6.4.0 코드로 잰 값(7.6.0 권역 평판 공식으로 다시 잼)
   }));
 });
 
