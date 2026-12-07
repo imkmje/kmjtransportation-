@@ -1,5 +1,5 @@
 // 4.0.0 세계 시장 1부(설계서 7.5)와 경쟁사 6곳(7.4): 진출 조건, 관세·운송비, 생산 한도 공유·배분, 판매 법인, 권역 취향, 권역 가격, 자동 수출, 저장 변환·왕복, 수출 봇
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import { readFileSync } from 'fs';
 import { config } from '../src/config';
 import { RIVALS, regionById } from '../src/data';
@@ -11,7 +11,7 @@ import { rivalModelName } from '../src/sim/rivals';
 import { monthOf } from '../src/sim/time';
 import { autoRegionPrice, entryCost, genUnit, landedCost, officeCost, regionBlock, regionCap, regionCar, regionDemandOf, regionOf, regionPrice, regionRanking, splitMade, tariffRate } from '../src/sim/world';
 import type { CarState } from '../src/sim/types';
-import { ok, toMonthEnd } from './util';
+import { ok, toMonthEnd, oldWorld2 } from './util';
 
 vi.setConfig({ testTimeout: 120_000 });
 const FIX = 'car/tests/fixtures/save-v10.json'; // 3.7.1로 만든 2000년 판: 본사 5등급, 평판 266, 포티 인수(인수 브랜드 모델 12종), 시상식 기록
@@ -113,7 +113,7 @@ describe('4.0.0 권역 취향·가격·자동 수출', () => {
     expect(r('ea', 'sedanS', 'sedanM')).toBeGreaterThan(r('na', 'sedanS', 'sedanM') * 2); // 동아시아는 소형 세단
     expect(r('ea', 'sedanS', 'sedanM')).toBeGreaterThan(r('eu', 'sedanS', 'sedanM'));
   });
-  it('유럽 내연기관 규제(2032년 전후)·앞선 안전 규제: 해당 차는 그 권역에서 팔 수 없다', () => {
+  it('유럽 내연기관 규제(2032년 전후)·앞선 안전 규제: 해당 차는 그 권역에서 팔 수 없다', () => { const undo = oldWorld2(); onTestFinished(undo); // 7.11.0 권역 자료 규제(북미 후방 카메라 등)가 더해졌다. 새 규제는 world7110
     const g = load(), s = g.state, gen = onSale(s)[0];
     expect(regionBlock(s, gen, 'eu')).toBeNull();
     s.week = (2040 - 1970) * 48;
@@ -181,7 +181,7 @@ describe('4.0.0 경쟁사 6곳', () => {
   });
   it('저장 변환 10 → 11: 새 회사는 뒤에 붙고(순번 유지), 인수 브랜드·시상식의 옛 모델 이름이 새 이름으로, 테슬러는 등장 달이 지났으면 불러올 때', () => {
     const old = raw(), g = Game.fromJSON(old), s = g.state;
-    expect(s.saveVersion).toBe(28);
+    expect(s.saveVersion).toBe(29);
     expect(s.rivals.map((r) => r.id)).toEqual(['hyundae', 'porty', 'toyoda', 'bmv', 'hondi']);
     expect(s.rivalry!.out).toEqual(['porty']);
     const sub = s.subs!.find((x) => x.from === 'porty')!;

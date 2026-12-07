@@ -68,7 +68,7 @@ function ruleError(s: CarState, cmd: Command, ch: readonly string[], tail: strin
     if ((cmd.type === 'foundSubsidiary' && cmd.kind === 'value') || cmd.type === 'acquireRival') return `${R.bigOnly}. 보급형 자회사를 세우거나 경쟁사를 인수할 수 없습니다.${tail}`;
   }
   if (ch.includes('hqMax') && cmd.type === 'upgradeHQ' && s.hqLevel >= scenHqMax(s)) return `${R.hqMax}.${tail}`;
-  if (ch.includes('noExport') && (cmd.type === 'openRegion' || cmd.type === 'buildPlant')) return `${R.noExport}.${tail}`;
+  if (ch.includes('noExport') && (cmd.type === 'openRegion' || cmd.type === 'buildPlant' || cmd.type === 'formJV')) return `${R.noExport}.${tail}`;
   if (ch.includes('crisisFixed') && cmd.type === 'setCrisisMode' && cmd.mode !== 'often') return `${R.crisisFixed}.${tail}`;
   if (ch.includes('evOnly') && (cmd.type === 'startProject' || cmd.type === 'startFullChange') && cmd.powertrain !== C.evOnly.powertrain) return `「${C.evOnly.name}」: 전기 외 동력으로는 개발을 시작할 수 없습니다.${tail}`;
   if (ch.includes('evOnly') && cmd.type === 'acquireRival' && hasNonEv(cmd.rivalId)) return `「${C.evOnly.name}」: 이 회사는 전기차가 아닌 모델을 팔고 있어, 인수하면 가솔린 차를 물려받습니다. 인수할 수 없습니다.${tail}`; // 4.1.0

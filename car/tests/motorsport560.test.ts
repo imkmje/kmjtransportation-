@@ -1,5 +1,5 @@
 // 5.6.0 모터스포츠(설계서 9.11): 참가 조건, 예산 차감·파산 방지, 전력과 순위, 벌칙 없음, 보상 적용·만료, 전담팀 배치 중 개발 불가, 위임의 현금 비율, 우승 기념 한정판 결정·자동 승인, 결정론, 저장 형식 13 → 14
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import { readFileSync } from 'fs';
 import { config } from '../src/config';
 import { Game, SAVE_VERSION, sellingGens } from '../src/sim/game';
@@ -9,7 +9,7 @@ import { budgetMult, budgetOf, carChoices, forecast, motorEliteBusy, motorInfo, 
 import { todoItems } from '../src/sim/todo';
 import { monthOf } from '../src/sim/time';
 import type { CarState } from '../src/sim/types';
-import { SPEC, ok, toMonthEnd } from './util';
+import { SPEC, ok, toMonthEnd, oldWorld2 } from './util';
 
 vi.setConfig({ testTimeout: 120_000 });
 const M = config.motorsport;
@@ -46,7 +46,7 @@ describe('5.6.0 참가 조건', () => {
 });
 
 describe('5.6.0 시즌·예산', () => {
-  it('2월 결산에 확정, 3~12월 월 결산마다 경기 한 번과 연 예산 ÷ 10, 장부의 motor 칸, 연중 변경은 다음 시즌', () => {
+  it('2월 결산에 확정, 3~12월 월 결산마다 경기 한 번과 연 예산 ÷ 10, 장부의 motor 칸, 연중 변경은 다음 시즌', () => { const undo = oldWorld2(); onTestFinished(undo); // 7.11.0 현지 전략 모델 위임이 월말에 쓴 돈이 다음 달 일회성 지출로 잡혀 현금 = 이익 비교가 어긋난다
     const g = jan(), s = g.state; touring(g, 2);
     expect(motorInfo(s, false).planYear).toBe(2005);
     months(g, 2); // 1·2월 결산
@@ -200,17 +200,17 @@ describe('5.6.0 결정론·저장', () => {
     const a = run(false); expect(run(false)).toBe(a); expect(run(true)).toBe(a);
   });
   it('형식 13 픽스처(5.5.1로 만든 판)가 14로 올라오고 모터스포츠는 없으며, 이어서 돌려도 쓰지 않으면 생기지 않는다', () => {
-    const r = raw(); expect(r.saveVersion).toBe(13); expect(SAVE_VERSION).toBe(28);
-    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(28); expect(g.state.motor).toBeUndefined();
+    const r = raw(); expect(r.saveVersion).toBe(13); expect(SAVE_VERSION).toBe(29);
+    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(29); expect(g.state.motor).toBeUndefined();
     months(g, 14); expect(g.state.motor).toBeUndefined(); expect(g.state.ledger.every((e) => e.motor === undefined)).toBe(true);
     const back = Game.fromJSON(g.toJSON()); expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(g.toJSON()));
   });
 });
 
 describe('5.6.0 봇', () => {
-  it('모든 급에 전력으로 나가는 수출 봇이 44년 동안 파산하지 않고, 세 급 모두 시즌을 치르며 예산을 쓴다', () => { // 7.10.0: 권역 8곳에서 봇의 본사 6등급(포뮬러 조건)이 2009년 뒤로 밀려 40년 → 44년
+  it('모든 급에 전력으로 나가는 수출 봇이 46년 동안 파산하지 않고, 세 급 모두 시즌을 치르며 예산을 쓴다', () => { // 7.10.0: 권역 8곳에서 봇의 본사 6등급(포뮬러 조건)이 2009년 뒤로 밀려 40년 → 44년. 7.11.0 합작·연구소·전략 모델에 돈을 써 본사 6등급이 2013년, 포뮬러 첫 시즌 2014년이라 46년
     const g = Game.create({ seed: 2, difficulty: 'normal' }), bot = steadyExec({ best: true, world: true, world2: true, motor: 'all' });
-    for (let w = 0; w < 44 * 48 && g.state.status === 'playing'; w++) { bot.step(g); g.tick(); }
+    for (let w = 0; w < 46 * 48 && g.state.status === 'playing'; w++) { bot.step(g); g.tick(); }
     const s = g.state, H = s.motor!.history;
     expect(s.status).toBe('playing'); expect(s.cash).toBeGreaterThan(0);
     for (const x of M.series) expect(H.filter((h) => h.series === x.id).length).toBeGreaterThan(0);

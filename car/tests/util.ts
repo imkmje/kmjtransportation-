@@ -92,11 +92,16 @@ export function cut780<T>(fn: () => T): T { const b = oldBodies(); try { return 
 export const EM790: Record<string, number> = { hyundae: 1.15, porty: 0.95, toyoda: 1.1, bmv: 0.85, hondi: 1.1, tesler: 0.8 };
 export function oldRegions(): () => void {
   if (REGIONS.some((r) => r.id === 'em')) return () => {};
+  const p2 = oldWorld2(); // 7.11.0 세계 시장 2부도 끈다(7.10.0 → 7.9.0 순서로 잘라 낸다)
   const now = REGIONS.splice(0), ids = REGION_IDS.splice(0), old = JSON.parse(readFileSync('car/tests/fixtures/regions-v790.json', 'utf8')) as RegionDef[], mob = config.mobility.regionMult;
   REGIONS.push(...old); REGION_IDS.push(...old.map((r) => r.id));
   for (const r of RIVALS) r.regions.em = EM790[r.id];
   mob.em = 0.5;
-  return () => { REGIONS.splice(0, REGIONS.length, ...now); REGION_IDS.splice(0, REGION_IDS.length, ...ids); for (const r of RIVALS) delete r.regions.em; delete mob.em; };
+  return () => { REGIONS.splice(0, REGIONS.length, ...now); REGION_IDS.splice(0, REGION_IDS.length, ...ids); for (const r of RIVALS) delete r.regions.em; delete mob.em; p2(); };
 }
 /** 7.10.0: 새 권역을 잘라(7.9.0 권역 표로) fn을 돌린다(7.9.0 해시 비교용) */
 export function cut7100<T>(fn: () => T): T { const b = oldRegions(); try { return fn(); } finally { b(); } }
+/** 7.11.0: 세계 시장 확장 2부(합작 법인·현지 전략 모델·현지 연구소·권역 규제 목록·환율 흐름·판매 법인 이득 등급·유지비의 lateMult 제외·봇과 임원의 새 규칙)를 끈다. 되돌리는 함수를 돌려준다 */
+export function oldWorld2(): () => void { const X = config.world.p2, was = X.on; X.on = false; return () => { X.on = was; }; }
+/** 7.11.0: 2부를 끄고 fn을 돌린다(7.10.0 해시 비교용) */
+export function cut7110<T>(fn: () => T): T { const b = oldWorld2(); try { return fn(); } finally { b(); } }

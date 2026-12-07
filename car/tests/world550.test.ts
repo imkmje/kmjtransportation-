@@ -1,5 +1,5 @@
 // 5.5.0 세계 시장 2부(설계서 7.5 2부): 현지 공장, 현지 경쟁사, 무역 사건, 자회사 해외 진출(인수 브랜드 인지도 승계), 해외 담당 임원, 자동 승인 등록, 저장 형식 13, 결정론, 2부 봇
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import { readFileSync } from 'fs';
 import { config } from '../src/config';
 import { REGIONS, RIVALS, regionById } from '../src/data';
@@ -11,7 +11,7 @@ import { subRegionAw } from '../src/sim/subs';
 import { monthOf } from '../src/sim/time';
 import { fxNow, genUnit, localSplit, plantCapOf, plantCost, plantUpkeep, quotaNow, regionCap, regionOf, regionRanking, regionViews, tariffNow, tariffRate, worldMonthStart } from '../src/sim/world';
 import type { CarState } from '../src/sim/types';
-import { ok, toMonthEnd } from './util';
+import { ok, toMonthEnd, oldWorld2 } from './util';
 
 vi.setConfig({ testTimeout: 180_000 });
 const FIX = 'car/tests/fixtures/save-v12.json'; // 5.2.0 코드로 만든 2004년 판: 본사 5등급, 세 권역 진출(판매 법인 신흥 0·유럽 1·북미 2등급), 고급 브랜드·인수 브랜드(포티)
@@ -94,7 +94,7 @@ describe('5.5.0 현지 경쟁사', () => {
 
 describe('5.5.0 무역 사건', () => {
   const at = (g: Game) => monthOf(g.state.week);
-  it('관세 인상·인하·환율·수입 규제: 기간 동안 관세율·받는 돈·판매 상한이 바뀐다. 현지 공장이 있으면 인상·규제는 받지 않는다', () => {
+  it('관세 인상·인하·환율·수입 규제: 기간 동안 관세율·받는 돈·판매 상한이 바뀐다. 현지 공장이 있으면 인상·규제는 받지 않는다', () => { const undo = oldWorld2(); onTestFinished(undo); // 7.11.0 환율 흐름이 사건 배수에 곱해진다. 새 환율은 world7110
     const g = load(), s = g.state, m = at(g), r = regionOf(s, 'na')!;
     const t0 = tariffNow(s, 'na', 'sedanM', m), cap0 = regionCap(s, r, m);
     expect(t0).toBe(tariffRate('na', 'sedanM', m / 12 + 1970));
@@ -207,7 +207,7 @@ describe('5.5.0 저장 형식 13·결정론', () => {
   it('형식 12 fixture(5.2.0으로 만든 2004년 판)가 13(5.6.0부터 14)으로 올라오고 새 칸은 없으며, 이어서 돌린 결과와 저장 왕복이 같다', () => {
     const r0 = raw(); expect(r0.saveVersion).toBe(12);
     const a = Game.fromJSON(r0), s = a.state;
-    expect(s.saveVersion).toBe(28); expect(SAVE_VERSION).toBe(28);
+    expect(s.saveVersion).toBe(29); expect(SAVE_VERSION).toBe(29);
     expect(s.world!.regions.every((r) => !r.plant)).toBe(true); expect(s.world!.trade).toBeUndefined(); expect(s.subs!.every((x) => !x.regions)).toBe(true);
     for (let i = 0; i < 6; i++) toMonthEnd(a);
     const b = Game.fromJSON(JSON.parse(JSON.stringify(a.toJSON())));

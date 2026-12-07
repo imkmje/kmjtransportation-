@@ -18,7 +18,7 @@ const load = () => Game.fromJSON(JSON.parse(readFileSync('car/tests/fixtures/sav
 const months = (g: Game, n: number) => { for (let i = 0; i < n; i++) toMonthEnd(g); };
 
 describe('6.3.1 모빌리티', () => {
-  it('저장 형식은 7.1.0에서 25로 올랐다', () => expect(SAVE_VERSION).toBe(28));
+  it('저장 형식은 7.1.0에서 25로 올랐다', () => expect(SAVE_VERSION).toBe(29));
   it('현금 보호는 이번 달 쌓인 개발비(결산 때 나감)도 빼고 본다', () => {
     const g = load(), s = g.state;
     ok(g.command({ type: 'mobSet', biz: 'lease', region: 'domestic', size: 2 }));
