@@ -114,7 +114,7 @@ function launchDemand(s: CarState, projectId: number, price: number, marketing: 
   const y = yearOf(s.week), m = monthOf(s.week);
   const others = sellingGens(s).filter((g) => atStart || g.status === 'onSale').map((g) => toSaleCar(g, m));
   const start = awarenessStart(s.reputation, ex.avg), target = Math.max(start, awarenessTarget(s.reputation, marketing, grade(pv.stats.Q, y)));
-  const car = { body: p.body, segment: p.segment, stats: pv.stats, price, powertrain: p.powertrain, options: withRequired(s, p.options), equip: equipOf(p, s), level: p.level, battery: p.battery, evPlatform: projectPlatform(s, p), variant: p.variant };
+  const car = { body: p.body, segment: p.segment, ...(p.segment2 ? { segment2: p.segment2 } : {}), stats: pv.stats, price, powertrain: p.powertrain, options: withRequired(s, p.options), equip: equipOf(p, s), level: p.level, battery: p.battery, evPlatform: projectPlatform(s, p), variant: p.variant };
   if (atStart) { // 7.0.0 사전 계약 어림. 7.1.1 출시 때 실제 계산(game.launch)과 같은 입력: 출시 달 수명, 전작의 이름값·직원 성과 인지도. 남는 차이는 평론 난수뿐
     const np = p.kind === 'fullchange' ? nameplateById(s, p.targetId!) : p.into !== undefined ? nameplateById(s, p.into) : undefined;
     const eq = np?.generations.length ? carriedEquity(s, np.id, p.body).equity : 0, win = (p.wins ?? []).reduce((a, w) => a + (w.kind === 'acclaim' ? w.value : 0), 0);
@@ -122,6 +122,26 @@ function launchDemand(s: CarState, projectId: number, price: number, marketing: 
   }
   const aw = target + (start - target) * (1 - config.awareness.rate) ** config.forecast.months;
   return monthlyDemand(s, { ...car, awareness: aw, life: 1 }, others, monthTime(m));
+}
+
+/** 7.7.0 예상 구매층(기획 화면): 이 기획(능력치 = 미리보기 중간값)을 차별 기준가·광고 보통·수명 정점에 내면 국내 판매가 고객층마다 얼마씩인지(몫, 합 1, 큰 순).
+ *  아직 출시해 보지 않은 차체 × 고객층의 궁합은 1(보통)로 어림한다: 실제 궁합은 출시해 봐야 드러난다(조합 노트). rank: 겨냥 고객층의 순위(1부터) */
+export function buyerMix(s: CarState, spec: Pick<ProjectSpec, 'body' | 'segment' | 'segment2' | 'powertrain' | 'options' | 'equip' | 'battery'> & { variant?: string }, stats: Stats): { mix: { seg: string; share: number }[]; rank: number; guessed: string[] } {
+  const m = monthOf(s.week), others = sellingGens(s).filter((g) => g.status === 'onSale').map((g) => toSaleCar(g, m)), y = yearOf(s.week);
+  const options = withRequired(s, stdOpts(spec)), price = carBasePrice(s, { ...spec, options });
+  const guessed = SEGMENTS.map((x) => x.id).filter((seg) => !s.knownCombos.includes(`${spec.body}:${seg}`)), by: Record<string, number> = {};
+  monthlyDemand(s, { body: spec.body, segment: spec.segment, ...(spec.segment2 ? { segment2: spec.segment2 } : {}), stats, price, awareness: awarenessTarget(s.reputation, 1, grade(stats.Q, y)), life: 1, powertrain: spec.powertrain, options, equip: equipOf(spec, s), battery: spec.battery, ...(spec.variant ? { variant: spec.variant } : {}) }, others, monthTime(m), { bySeg: by, hideCompat: guessed });
+  return { ...shareList(by, spec.segment), guessed };
+}
+const shareList = (by: Record<string, number>, segment: string) => {
+  const t = Object.values(by).reduce((a, v) => a + v, 0), mix = SEGMENTS.map((x) => ({ seg: x.id, share: t > 0 ? (by[x.id] ?? 0) / t : 0 })).filter((x) => x.share > 0).sort((a, b) => b.share - a.share || (a.seg < b.seg ? -1 : 1));
+  return { mix, rank: mix.findIndex((x) => x.seg === segment) + 1 };
+};
+/** 7.7.0 판매 중인 차의 실제 구매층(국내): 지난달·누적 고객층별 몫(기록이 없으면 null, since: 기록을 시작한 달) */
+export function genBuyers(g: Generation): { last: { seg: string; share: number }[]; tot: { seg: string; share: number }[]; since: number; totalUnits: number } | null {
+  const b = g.segSold;
+  if (!b) return null;
+  return { last: shareList(b.last, g.segment).mix, tot: shareList(b.tot, g.segment).mix, since: b.since, totalUnits: Object.values(b.tot).reduce((a, v) => a + v, 0) };
 }
 
 /** 수명 막대(0~1): 정점 이후의 수명 감소(페이스리프트가 되돌린 수명 나이 기준) × 기준 상승에 따른 낡음 */
@@ -420,7 +440,7 @@ export { yearReport, reportYears, statsData, type YearReport, type YearCarRow, t
 export { undoInfo } from './game';
 
 // ---------- 0.10.0 정보와 수습 수단 ----------
-export { modelPnL, nameplatePnL, salesFactors, staffHistory, staffBrief, decadeReview, decadeYears, rescueOptions, fixError, clearError, type ModelPnL, type NameplatePnL, type SalesFactor, type SalesFactors, type FactorKey, type StaffHistory, type DecadeReview, type RescueOptions } from './insight';
+export { modelPnL, nameplatePnL, pnlHistory, nameplateHistory, salesFactors, staffHistory, staffBrief, decadeReview, decadeYears, rescueOptions, fixError, clearError, type ModelPnL, type NameplatePnL, type PnlHistory, type SalesFactor, type SalesFactors, type FactorKey, type StaffHistory, type DecadeReview, type RescueOptions } from './insight';
 
 // ---------- 1.0.0 평판 ----------
 export { repEffect, factoryBuildMonths } from './company';

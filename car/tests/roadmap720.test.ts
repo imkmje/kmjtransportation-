@@ -22,12 +22,13 @@ const raw = (v: number | string) => JSON.parse(readFileSync(`car/tests/fixtures/
 const add = (g: Game, f: Partial<Extract<Command, { type: 'roadmapAdd' }>>) => g.command({ type: 'roadmapAdd', kind: 'new', name: '', ...f } as Command);
 const items = (g: Game): RoadmapItem[] => g.state.roadmap?.items ?? [];
 const byName = (g: Game, n: string) => items(g).find((x) => x.name === n)!;
-const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j)).digest('hex'); };
+// 7.7.0 기록 칸(고객층별 판매 segSold·개발 시작 주 devFrom)은 결과를 바꾸지 않으므로 빼고 7.6.0 기준값과 비교한다
+const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' ? undefined : v))).digest('hex'); };
 
 describe('7.2.0 로드맵 항목', () => {
   it('저장 형식 26, 새 판은 로드맵 칸이 없다(빈 로드맵)', () => {
-    expect(SAVE_VERSION).toBe(26);
-    const g = Game.create({ seed: 1 }); expect(g.state.saveVersion).toBe(26); expect(g.state.roadmap).toBeUndefined();
+    expect(SAVE_VERSION).toBe(27);
+    const g = Game.create({ seed: 1 }); expect(g.state.saveVersion).toBe(27); expect(g.state.roadmap).toBeUndefined();
   });
   it('추가·고치기·지우기, 목표 연도순 정렬(연도 미정은 뒤), 순서 바꾸기와 되돌리기', () => {
     const g = Game.create({ seed: 1 }), y = yearOf(g.state.week);
@@ -150,7 +151,7 @@ describe('7.2.0 저장', () => {
   });
   it('옛 저장(형식 8~25)은 형식 26, 빈 로드맵으로 열린다. 7.1.1 코드로 만든 형식 25 판도 이어서 돈다', () => {
     for (const v of [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]) {
-      const g = Game.fromJSON(raw(v)); expect(g.state.saveVersion).toBe(26); expect(g.state.roadmap).toBeUndefined(); expect(rmList(g.state)).toEqual([]);
+      const g = Game.fromJSON(raw(v)); expect(g.state.saveVersion).toBe(27); expect(g.state.roadmap).toBeUndefined(); expect(rmList(g.state)).toEqual([]);
     }
     const g = Game.fromJSON(raw(25)); expect(raw(25).saveVersion).toBe(25);
     ok(add(g, { kind: 'next', np: g.state.nameplates[0].id, year: yearOf(g.state.week) + 2 })); toMonthEnd(g); expect(g.state.status).toBe('playing');

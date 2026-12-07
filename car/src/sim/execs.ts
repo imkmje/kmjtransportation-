@@ -711,7 +711,7 @@ export function nextGenSpec(s: CarState, nameplateId: number): Omit<ProjectSpec,
   const prev = s.nameplates.find((x) => x.id === nameplateId)?.generations.at(-1);
   if (!prev) return null;
   const e = currentEdition(prev), pl = prev.plan, equip = recommendedEquip(s, prev.body, prev.segment, prev.powertrain);
-  return { body: prev.body, segment: prev.segment, powertrain: prev.powertrain, tier: e.tier, options: stdOf(equip), equip, ...(e.battery ? { battery: e.battery } : {}),
+  return { body: prev.body, segment: prev.segment, ...(prev.segment2 ? { segment2: prev.segment2 } : {}), powertrain: prev.powertrain, tier: e.tier, options: stdOf(equip), equip, ...(e.battery ? { battery: e.battery } : {}), // 7.7.0 보조 겨냥도 물려받는다
     direction: pl ? { ...pl.direction } : { P: 2, E: 2, U: 2, D: 2, Q: 2 }, budget: pl?.budget ?? 'normal', designWeeks: pl?.designWeeks ?? config.dev.designWeeks[1] };
 }
 

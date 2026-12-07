@@ -55,6 +55,8 @@ export function carBasePrice(s: CarState, car: { body: string; segment: string; 
   const req = requiredOptions(s);
   return basePriceOf(s, car.body, car.powertrain) * variantPrice(car.variant) + (car.powertrain === EV ? batteryValue(s, car.body, car.battery) : 0) + (car.options ?? []).reduce((a, o) => a + (req.includes(o) ? 0 : optionValue(o, car.segment, s.week / config.time.weeksPerMonth / config.time.monthsPerYear + config.time.startYear)), 0);
 }
+/** 7.7.0 파생 종류의 고객층 궁합 배수(variants.json segs, 없으면 1) */
+export const variantSeg = (variant: string | undefined, segment: string): number => (variant ? VARIANTS.find((v) => v.id === variant)?.segs?.[segment] ?? 1 : 1);
 /** 1.3.0 파생 모델의 시장 기준가 배수(차급 기준가 몫에만, 없으면 1) */
 export const variantPrice = (variant?: string): number => (variant ? VARIANTS.find((v) => v.id === variant)?.price ?? 1 : 1);
 /** 판매 중인 세대의 차별 기준가(지금 판의 옵션) */
@@ -65,14 +67,15 @@ export const ptPremium = (powertrain: string | undefined, t: number): number => 
 export const priceErosion = (month: number): number => { const e = config.market.erosion, y = config.time.startYear + month / config.time.monthsPerYear; return 1 - Math.min(e.max, Math.max(0, (y - e.fromYear) * e.perYear)); };
 
 /** 판매 계산에 필요한 차 한 대의 요약(출시 전 미리보기에도 쓴다). powertrain: 동력 종류(유행·사건 수요 배수, 없으면 배수 1) */
-export interface SaleCar { body: string; segment: string; stats: Stats; price: number; awareness: number; life: number; powertrain?: string; options?: string[]; equip?: Equip; legacy?: boolean; level?: number; battery?: Battery; evPlatform?: boolean; variant?: string } // variant(1.3.0): 파생 모델(차별 기준가 배수) // level·battery·evPlatform(1.2.0): 전기차 주행 거리(없으면 주행 거리 배수 1) // legacy(1.1.0): 옛 구성(기대 효과 없음) // options(1.0.0): 단 옵션(차별 기준가에 쓴다)
+export interface SaleCar { body: string; segment: string; segment2?: string; stats: Stats; price: number; awareness: number; life: number; powertrain?: string; options?: string[]; equip?: Equip; legacy?: boolean; level?: number; battery?: Battery; evPlatform?: boolean; variant?: string } // variant(1.3.0): 파생 모델(차별 기준가 배수) // level·battery·evPlatform(1.2.0): 전기차 주행 거리(없으면 주행 거리 배수 1) // legacy(1.1.0): 옛 구성(기대 효과 없음) // options(1.0.0): 단 옵션(차별 기준가에 쓴다)
 
 /** 점유 점수 A(차, 고객층) = 매력 × 가격 매력 × 인지도 × 수명. 등급은 그해 기준(소수 연도는 내림). fleetMult: 영업 직원의 법인·택시 매력 배수(9.1).
  *  w·trend: 사건이 바꾼 고객층 가중치와 유행 계수(생략하면 자료값·1) */
 export function scoreA(c: SaleCar, segment: string, year: number, fleetMult = 1, w?: Stats, trend = 1, base = bodyById(c.body).basePrice, compat?: number, epsMult = 1): number {
-  const attract = attractiveness(grades(c.stats, Math.floor(year)), c.body, segment, w, trend, compat) * (segment === config.staff.sales.fleetSegment ? fleetMult : 1);
+  const vk = variantSeg(c.variant, segment), k = vk === 1 ? compat : (compat ?? COMPAT[c.body]?.[segment] ?? 1) * vk; // 7.7.0 파생 종류의 고객층 궁합 배수
+  const attract = attractiveness(grades(c.stats, Math.floor(year)), c.body, segment, w, trend, k) * (segment === config.staff.sales.fleetSegment ? fleetMult : 1);
   const eps = SEGMENTS.find((s) => s.id === segment)!.eps * epsMult; // epsMult(4.0.0): 권역 가격 민감도
-  const aw = Math.min(1, c.awareness * (segment === c.segment ? config.market.primaryBoost : 1));
+  const aw = Math.min(1, c.awareness * (segment === c.segment ? config.market.primaryBoost : segment === c.segment2 ? config.market.secondaryBoost : 1)); // 7.7.0 보조 겨냥
   return attract * priceAppeal(base, attract, c.price, eps) * aw * c.life;
 }
 
@@ -80,7 +83,7 @@ export function scoreA(c: SaleCar, segment: string, year: number, fleetMult = 1,
  *  시대 사건(11장): 칸 규모 × 차체 수요 × 시장 규모, 고객층 비중 × 고객층 배수, 가중치 배수, 유행(차체 × 동력), 동력 수요 배수, 전기는 × 충전 인프라, 경쟁 차 히트작 */
 /** 0.10.0 판매 요인 분해용 바꿔 넣기(생략하면 실제 계산): noEra 시대 사건 효과(충전 인프라 포함) 없음, rivalA 경쟁 차마다 이 A(난이도 배수 전, 히트작 없음),
  *  noOthers 같은 차급의 우리 다른 차 없음, compatSeg 이 고객층의 궁합을 1로 */
-export interface DemandAlt { noEra?: boolean; rivalA?: number; noOthers?: boolean; compatSeg?: string; noExpect?: boolean; noEv?: boolean; noSubs?: boolean; region?: string } // region(4.0.0): 해외 권역의 수요(같은 공식에 권역 매개변수: 규모·차체 비중·가중치·가격 민감도·시장 가격·동력 배수·그 권역의 경쟁사 세기와 현지 업체 몫. 경쟁 2부·자회사·영업 직원 효과는 국내만) // noExpect(1.1.0): 장비 기대 효과 없음, noEv(1.2.0): 주행 거리·충전 속도 효과 없음, noSubs(3.0.0): 자회사 효과(제 살 깎기·할부) 없음
+export interface DemandAlt { bySeg?: Record<string, number>; hideCompat?: string[]; noEra?: boolean; rivalA?: number; noOthers?: boolean; compatSeg?: string; noExpect?: boolean; noEv?: boolean; noSubs?: boolean; region?: string } // bySeg(7.7.0): 고객층별 몫(배수 전 칸 몫)을 여기에 더해 준다(읽기 전용 출력), hideCompat(7.7.0): 이 고객층들의 차체 궁합을 1로(기획 화면 어림: 아직 모르는 궁합을 드러내지 않게) // region(4.0.0): 해외 권역의 수요(같은 공식에 권역 매개변수: 규모·차체 비중·가중치·가격 민감도·시장 가격·동력 배수·그 권역의 경쟁사 세기와 현지 업체 몫. 경쟁 2부·자회사·영업 직원 효과는 국내만) // noExpect(1.1.0): 장비 기대 효과 없음, noEv(1.2.0): 주행 거리·충전 속도 효과 없음, noSubs(3.0.0): 자회사 효과(제 살 깎기·할부) 없음
 const NO_ERA: EraNow = { statW: {}, body: {}, pt: {}, seg: {}, market: {}, trendAdd: {}, loan: 1, production: 1 };
 export function monthlyDemand(state: CarState, car: SaleCar, others: SaleCar[], year: number, alt: DemandAlt = {}): number {
   const m = Math.floor((year - config.time.startYear) * config.time.monthsPerYear + 1e-6), n = alt.noEra ? NO_ERA : eraNow(state.seed, m);
@@ -101,10 +104,10 @@ export function monthlyDemand(state: CarState, car: SaleCar, others: SaleCar[], 
     const w = (mix[seg.id] ?? 0) * (n.seg[seg.id] ?? 1);
     if (w <= 0) continue;
     const ww = eraWeights(seg.w, n);
-    const mine = scoreA(carE, seg.id, year, fm, ww, trMine, baseOf(car), alt.compatSeg === seg.id ? 1 : undefined) ** e;
+    const mine = scoreA(carE, seg.id, year, fm, ww, trMine, baseOf(car), alt.compatSeg === seg.id || alt.hideCompat?.includes(seg.id) ? 1 : undefined) ** e;
     let rest = rivals;
     if (!alt.noOthers) for (const o of othersE) if (o.body === car.body) rest += scoreA(o, seg.id, year, fm, ww, tr(o), baseOf(o)) ** e;
-    if (mine > 0) total += size * w * (mine / (mine + rest));
+    if (mine > 0) { const v = size * w * (mine / (mine + rest)); total += v; if (alt.bySeg) alt.bySeg[seg.id] = (alt.bySeg[seg.id] ?? 0) + v; }
   }
   if (car.powertrain) total *= (n.pt[car.powertrain] ?? 1) * (car.powertrain === config.events.charging.powertrain && !alt.noEra ? chargingInfra(state.seed, m) : 1);
   if (car.powertrain === EV && !alt.noEv) total *= evDemandMult(state, car, year); // 1.2.0 주행 거리(같은 단계 표준 배터리 대비)·충전 속도
@@ -174,7 +177,7 @@ export const ageMonths = (g: Generation, month: number): number => month - g.lau
 export const lifeAge = (g: Generation, month: number): number => month - g.lifeMonth;
 export const toSaleCar = (g: Generation, month: number): SaleCar => {
   const ed = currentEdition(g);
-  return { body: g.body, segment: g.segment, stats: ed.stats, price: ed.price, awareness: g.awareness, life: lifeFactor(lifeAge(g, month)), powertrain: g.powertrain, options: ed.options, equip: ed.equip ?? equipOf(ed), ...(ed.equipLegacy ? { legacy: true } : {}), level: ed.level, battery: ed.battery, evPlatform: g.evPlatform, ...(g.variant ? { variant: g.variant } : {}) };
+  return { body: g.body, segment: g.segment, ...(g.segment2 ? { segment2: g.segment2 } : {}), stats: ed.stats, price: ed.price, awareness: g.awareness, life: lifeFactor(lifeAge(g, month)), powertrain: g.powertrain, options: ed.options, equip: ed.equip ?? equipOf(ed), ...(ed.equipLegacy ? { legacy: true } : {}), level: ed.level, battery: ed.battery, evPlatform: g.evPlatform, ...(g.variant ? { variant: g.variant } : {}) };
 };
 
 /** 목표 인지도 = 0.15 + 평판/250 + 마케팅 가산 + 입소문(품질 등급) */

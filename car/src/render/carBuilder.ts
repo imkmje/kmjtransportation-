@@ -21,6 +21,7 @@ export interface CarMaterials {
   lens: THREE.MeshPhysicalMaterial; // 전조등 유리 덮개(짙은 유리, 안쪽 발광체는 lamp)
   tailLens: THREE.MeshPhysicalMaterial; // 후미등 붉은 유리 덮개(안쪽 발광체는 tail)
   accent: THREE.MeshStandardMaterial; // 1.5.0 전기차판 청록 포인트
+  sign: THREE.MeshStandardMaterial; // 7.7.0 택시판 지붕 표시등
 }
 
 export function createCarMaterials(color: string): CarMaterials {
@@ -43,6 +44,7 @@ export function createCarMaterials(color: string): CarMaterials {
     lens: new THREE.MeshPhysicalMaterial({ color: 0x2a3038, metalness: .6, roughness: .08, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.6 }),
     tailLens: new THREE.MeshPhysicalMaterial({ color: 0x6e0710, emissive: 0x4a0004, metalness: .3, roughness: .08, clearcoat: 1, clearcoatRoughness: .03 }),
     accent: new std({ color: 0x00b8d4, emissive: 0x0092b0, emissiveIntensity: .8, roughness: .35, side: THREE.DoubleSide }),
+    sign: new std({ color: 0xffc94a, emissive: 0xffb000, emissiveIntensity: .45, roughness: .4 }),
   };
 }
 
@@ -453,6 +455,23 @@ export function buildCar(look: CarLook, M: CarMaterials): THREE.Group {
       add(new THREE.BoxGeometry(rx1 - rx0, .022, .03), M.gloss, (rx0 + rx1) / 2, ly, g * zr);
       for (const x of lx) { const y0 = B.topY(x, zr); add(new THREE.BoxGeometry(.06, ly - y0 + .01, .035), M.gloss, x, (ly + y0) / 2, g * zr); }
     });
+  }
+  // ── 7.7.0 파생 모양: 컨버터블(앞유리 틀·열린 실내·머리 받침), 택시(지붕 표시등) ──
+  if (look.variant === 'cabrio') {
+    const xw = p.cF + p.rf * .55, yw = B.topY(xw, 0), lean = .2, hgt = .3, ww = p.W * .84, th = Math.atan2(lean, hgt);
+    const ws = add(new THREE.BoxGeometry(.012, hgt, ww), M.glass, xw - lean / 2, yw + hgt / 2, 0); ws.rotation.z = th;
+    const fr = add(new THREE.BoxGeometry(.03, .025, ww + .02), M.gloss, xw - lean, yw + hgt, 0); fr.rotation.z = th;
+    pair(g => { const pl = add(new THREE.BoxGeometry(.025, hgt, .03), M.gloss, xw - lean / 2, yw + hgt / 2, g * ww / 2); pl.rotation.z = th; });
+    const c0 = B.cR + .08, c1 = xw - .1, cy = Math.max(B.topY((c0 + c1) / 2, 0), B.topY(c0, 0)) + .004;
+    if (c1 - c0 > .3) add(new THREE.BoxGeometry(c1 - c0, .01, p.W * .66), M.dark, (c0 + c1) / 2, cy, 0); // 열린 실내
+    const hx = c0 + (c1 - c0) * (p.cF - B.cR > 1.5 ? .55 : .35);
+    pair(g => add(new THREE.BoxGeometry(.1, .2, .22), M.trim, hx, cy + .1, g * p.W * .2)); // 앞좌석 머리 받침
+    if (p.cF - B.cR > 1.5) pair(g => add(new THREE.BoxGeometry(.09, .15, .2), M.trim, c0 + .15, cy + .075, g * p.W * .2)); // 뒷좌석
+  }
+  if (look.variant === 'taxi') {
+    const tx = (B.cR + p.cF) / 2, ty = B.topY(tx, 0);
+    add(new THREE.BoxGeometry(.16, .035, .5), M.trim, tx, ty + .018, 0);
+    add(new THREE.BoxGeometry(.14, .11, .44), M.sign, tx, ty + .09, 0);
   }
   // ── 스포일러·배기구 ──
   if (look.sporty || p.spoiler) {

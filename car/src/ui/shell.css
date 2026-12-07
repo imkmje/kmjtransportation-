@@ -230,7 +230,7 @@ body #main.today:has(.today.narrow)>#panel{overflow-y:auto}
 body.sub-on{--on-accent:#fff}
 .ov.tl{text-decoration:none}
 body:has(#main.show) #toasts{left:244px;right:auto;bottom:168px;align-items:flex-start}
-@media (max-width:899px){body:has(#main.show) #toasts{left:12px;right:12px}}
+@media (max-width:899px){body:has(#main.show) #toasts{left:12px;right:12px;top:var(--tt,64px);bottom:auto}} /* 7.7.0 세로: 무대가 본문과 함께 넘어가므로 아래쪽에 두면 본문을 덮는다. 다른 화면처럼 위쪽(padToasts가 본문을 밀어 내림) */
 .today.narrow .td-in>.td-dh{display:none}.today.narrow .td-choice .td-dh h1{display:none}
 
 /* 할 일·보고·알림 서랍은 위쪽 줄 아래에서(위쪽 [메뉴]를 가리지 않게) */

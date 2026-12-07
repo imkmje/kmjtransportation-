@@ -18,7 +18,8 @@ const U = config.unveil;
 const FIX = 'car/tests/fixtures/save-v23.json'; // 6.4.0 코드로 형식 22 픽스처를 위임 봇(랜드마크·모빌리티 위임, 8등급 봇)으로 6년 이어 돌린 2030년 판: 본사 7등급, 해외 3권역 판매 법인, 기획 임원, 브랜드 체험관 완공
 const raw = (f = FIX) => JSON.parse(readFileSync(f, 'utf8')) as CarState;
 const load = () => Game.fromJSON(raw());
-const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j).replace(/원을 (\d+)개월에 나눠/g, '원를 $1개월에 나눠')).digest('hex'); }; // 7.1.1 랜드마크 위임 보고 글의 조사('원를' → '원을')만 바꾼 것은 옛 기준값과 비교할 때 되돌린다
+// 7.7.0 기록 칸(고객층별 판매 segSold·개발 시작 주 devFrom)은 결과를 바꾸지 않으므로 빼고 7.6.0 기준값과 비교한다
+const hash = (g: Game) => { const j = g.toJSON() as unknown as Record<string, unknown>; delete j.saveVersion; return createHash('sha1').update(JSON.stringify(j, (k, v) => (k === 'segSold' || k === 'devFrom' ? undefined : v)).replace(/원을 (\d+)개월에 나눠/g, '원를 $1개월에 나눠')).digest('hex'); }; // 7.1.1 랜드마크 위임 보고 글의 조사('원를' → '원을')만 바꾼 것은 옛 기준값과 비교할 때 되돌린다
 const launchCmd = (pid: number, show?: { lv: number; venue?: string }) => ({ type: 'launch' as const, projectId: pid, price: 1200, marketing: 1, color: 'red', wheels: 0 as const, ...(show ? { show } : {}) });
 /** 첫 차를 출시한 판(같은 시드면 개발까지 같다) */
 const first = (show?: { lv: number; venue?: string }) => { const { g, pid } = devReady(1, 2); const c0 = g.state.cash, r0 = g.state.reputation; ok(g.command(launchCmd(pid, show))); return { g, gen: allGens(g.state)[0], c0, r0 }; };
@@ -172,15 +173,15 @@ describe('7.0.0 기록', () => {
 
 describe('7.0.0 저장 형식 24', () => {
   it('형식 23 픽스처(6.4.0 코드): 행사 없음으로 열리고, 행사를 연 판의 저장 왕복 뒤 같은 결과', () => {
-    const r = raw(); expect(r.saveVersion).toBe(23); expect(SAVE_VERSION).toBe(26);
-    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(26); expect(g.state.unveil).toBeUndefined(); expect(allGens(g.state).some((x) => x.show)).toBe(false);
+    const r = raw(); expect(r.saveVersion).toBe(23); expect(SAVE_VERSION).toBe(27);
+    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(27); expect(g.state.unveil).toBeUndefined(); expect(allGens(g.state).some((x) => x.show)).toBe(false);
     const a = first({ lv: 1 }); toMonthEnd(a.g);
     const back = Game.fromJSON(a.g.toJSON()); for (let i = 0; i < 6; i++) { toMonthEnd(a.g); toMonthEnd(back); }
     expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(a.g.toJSON())); expect(back.state.unveil!.n).toBe(1);
   });
   it('형식 8~23이 모두 열리고 1년 이어진다', () => {
     for (let v = 8; v <= 23; v++) {
-      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(26);
+      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(27);
       for (let i = 0; i < 12; i++) toMonthEnd(g); expect(g.state.status).toBe('playing');
     }
   });

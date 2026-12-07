@@ -5,6 +5,7 @@ import { config } from '../config';
 import * as Q from '../sim/queries';
 import type { CarState } from '../sim/types';
 import { esc, longCls, money, num, score } from './fmt';
+const ib = (key: string, label = key.slice(key.indexOf(':') + 1)) => `<span class="ib" role="button" tabindex="0" data-info="${esc(key)}" aria-label="${esc(label)} 설명"></span>`; // app.ts와 같은 ⓘ
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const sign = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '±');
@@ -31,6 +32,31 @@ export function pnlCard(s: CarState, generationId: number): string {
     ${p.monthly.length ? `<p class="lbl" style="margin-top:10px">월별 이익</p>${bars(p.monthly, '월별 이익')}` : ''}
     ${p.facelift ? `<p class="hint pnl-lift" style="margin-top:6px">${esc(p.facelift.text)}</p>` : ''}
     ${p.estimated ? '<p class="note">이전 버전에서 저장한 게임이라 매출·원가·월별 이익 일부는 판매 기록으로 추정했습니다.</p>' : ''}</div>`;
+}
+
+/** 7.7.0 누적 이익 꺾은선(0선, 출시 달 세로선). pts: 월 번호 → 값 */
+function lineChart(pts: { month: number; v: number }[], label: string, launch?: number, w = 320, h = 120): string {
+  if (pts.length < 2) return '';
+  const lo = Math.min(0, ...pts.map((p) => p.v)), hi = Math.max(0, ...pts.map((p) => p.v)), m0 = pts[0].month, m1 = pts[pts.length - 1].month, pad = 14;
+  const X = (m: number) => ((m - m0) / Math.max(1, m1 - m0)) * (w - 4) + 2, Y = (v: number) => pad / 2 + (1 - (v - lo) / Math.max(1, hi - lo)) * (h - pad - 2);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.month).toFixed(1)},${Y(p.v).toFixed(1)}`).join(''), last = pts[pts.length - 1];
+  return `<svg class="pnl-line" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}"><line x1="0" x2="${w}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--ink3)" stroke-dasharray="3 3"/>${launch !== undefined && launch > m0 && launch < m1 ? `<line x1="${X(launch).toFixed(1)}" x2="${X(launch).toFixed(1)}" y1="0" y2="${h - pad}" stroke="var(--line)"/>` : ''}<path d="${d}" fill="none" stroke="${last.v >= 0 ? 'var(--pos)' : 'var(--neg)'}" stroke-width="2"/><text x="2" y="${h - 2}">${esc(Q.monthLabel(m0))}</text><text x="${w - 2}" y="${h - 2}" text-anchor="end">${esc(Q.monthLabel(m1))}</text></svg>`;
+}
+/** 7.7.0 차 상세: 이 세대의 손익 이력(개발비·판매 대수·매출·원가·이익, 본전 달, 누적 이익 꺾은선)과 차종 합계(세대가 둘 이상) */
+export function historyCard(s: CarState, generationId: number): string {
+  const H = Q.pnlHistory(s, generationId), np = Q.nameplateOf(s, generationId);
+  if (!H || !np) return '';
+  const k = (label: string, v: string, cls = '') => `<div class="kpi"><small>${label}</small><b class="${longCls(cls, v)}">${v}</b></div>`;
+  const be = H.breakeven !== null ? `본전을 넘긴 달 <b>${esc(Q.monthLabel(H.breakeven))}</b>(출시 ${H.breakeven - H.launchMonth + 1}개월째)` : H.eta !== null ? `본전 예상 <b>${esc(Q.monthLabel(H.eta))}</b> 무렵(최근 6개월 평균 이익으로 어림)` : '아직 본전을 넘기지 못했고 지금 이익으로는 어림할 수 없습니다';
+  const NP = np.generations.length > 1 ? Q.nameplateHistory(s, np.id) : null;
+  const npBlock = NP ? `<p class="lbl" style="margin-top:12px">차종 합계 「${esc(np.name)}」 ${np.generations.length}세대</p>
+    <p class="hint">판매 ${num(NP.sold)}대 · 판매 이익 ${money(NP.profit, true)} − 개발비 ${money(NP.devTotal)} = <b class="${NP.net >= 0 ? 'pos' : 'neg'}">${money(NP.net, true)}</b>${NP.breakeven !== null ? ` · 본전 ${esc(Q.monthLabel(NP.breakeven))}` : ''}</p>
+    ${lineChart(NP.line, '차종 누적 이익')}<p class="hint">${NP.gens.map((h) => { const g = Q.generationById(s, h.generationId)!; return `${g.number}세대 ${money(h.net, true)}`; }).join(' · ')}</p>` : '';
+  return `<div class="card pnl-hist"><p class="lbl">손익 이력${ib('term:손익 이력')}${H.estimated ? ' <small class="hint">일부 추정</small>' : ''}</p>
+    <div class="kpis">${k('개발비', money(H.devTotal))}${k('판매 대수', `${num(H.sold)}<span>대</span>`)}${k('매출', money(H.revenue))}${k('원가', money(H.cogs))}${k('판매 이익', money(H.profit, true), H.profit >= 0 ? 'pos' : 'neg')}${k('개발비 뺀 이익', money(H.net, true), H.net >= 0 ? 'pos' : 'neg')}</div>
+    <p class="hint" style="margin-top:6px">${be}.</p>
+    ${lineChart(H.line, '누적 이익', H.launchMonth)}
+    <p class="note">${H.devStart !== null ? '개발을 시작한 달부터' : '출시 달부터(개발 시작 달은 7.7.0부터 기록합니다)'} 누적 이익입니다. 점선이 0(본전)이고, 세로선이 출시 달입니다.</p>${npBlock}</div>`;
 }
 
 /** 기록 탭 차종 계보: 차종 손익 한 줄 */

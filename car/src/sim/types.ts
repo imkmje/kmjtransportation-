@@ -21,7 +21,7 @@ export interface RegionDef { id: string; name: string; taste: string; years: num
 export interface LocalMaker { id: string; name: string; trait: string; desc: string; color: string; share: number; cells: Record<string, number>; models: Record<string, string> }
 export interface RivalDef { id: string; name: string; trait: string; cells: Record<string, number>; desc: string; shape: Stats; models: Record<string, string>; color: string; field: TechField; segment: string; legacy?: string[]; regions: Record<string, number>; from?: number; noise?: number; ev?: true; premium?: number } // 4.0.0: models 차체 → 모델 이름(실제 대표 차 이름을 비튼 것), legacy 3.7.1까지의 이름 목록(저장 변환용, 있으면 처음부터 있던 3곳), regions 권역별 세기 배수, from 등장 연도(없으면 처음부터), noise 강약 난수 폭(없으면 config), ev 전기차 전문(충전 인프라만큼 세진다), premium 표시 가격 웃돈 // color·field·segment(3.5.0): 로고 색, 앞선 연구 분야(기술 제휴), 인수 브랜드의 기본 고객층 // desc·shape·models(2.0.0): 한 줄 성격, 능력치 모양(등급 가감), 모델 이름 목록(차체 수 이상)
 /** 1.3.0 파생 모델(variants.json): 쓸 수 있는 차체, 기본 고객층, 능력치 배수, 시장 기준가·원가 배수, 개발비(바탕 세대 개발비의 몫)·설계 주, powertrain(전기차판), rep(출시 평판 가점) */
-export interface VariantDef { id: string; name: string; suffix: string; info: string; bodies: string[]; segment?: string; powertrain?: string; mult: Stats; price: number; cost: number; devShare: number; designWeeks: number; rep?: number }
+export interface VariantDef { id: string; name: string; suffix: string; info: string; bodies: string[]; segment?: string; powertrain?: string; mult: Stats; price: number; cost: number; devShare: number; designWeeks: number; rep?: number; segs?: Record<string, number> } // segs(7.7.0): 고객층별 궁합 배수(차체 궁합에 곱한다, 없으면 1)
 /** 1.3.0 평론가(critics.json): config.critics.list와 같은 id·순서 */
 export interface CriticDef { id: string; name: string; outlet: string; focus: Stat[]; open: Record<'high' | 'mid' | 'low', string[]> }
 /** 1.3.0 알림 유형(notify.json). locked: 끌 수 없음(경고) */
@@ -117,6 +117,7 @@ export type Battery = 'small' | 'std' | 'large';
 /** 신차 기획(6.1): 기획 단계에서 정하는 것 전부 */
 export interface ProjectSpec {
   name: string; body: string; segment: string; powertrain: string;
+  segment2?: string; // 7.7.0 보조 겨냥 고객층(없으면 겨냥 고객층 하나). 그 층 인지도 가산(config.market.secondaryBoost)
   tier: number; // 동력 등급 1~3(보급형/표준/고급) = 연구한 최신 단계에서 −2/−1/0 단계(4단계부터)
   options: string[]; direction: Stats; budget: Budget; designWeeks: number;
   equip?: Equip; // 1.1.0 장비 구성(안 넣음/선택 사양/기본 장비). 주면 options는 기본 장비 목록으로 맞춰진다(없으면 options가 모두 기본 장비)
@@ -209,7 +210,12 @@ export interface Generation {
   domFirst?: true; // 4.0.0 생산이 모자라면 국내 먼저(없으면 대당 이익이 큰 곳 먼저)
   elite?: true; opus?: true; // 4.1.0 직속 전담팀이 만든 세대, 수작(전담팀 차 중 평론 9.5 이상)
   show?: GenShow; // 7.0.0 공개 행사(조용히 출시면 없다)
+  segment2?: string; // 7.7.0 보조 겨냥 고객층
+  segSold?: GenBuy; // 7.7.0 고객층별 국내 판매(형식 27부터 쌓는다)
+  devFrom?: number; // 7.7.0 개발을 시작한 주(손익 이력 꺾은선의 시작, 형식 27부터)
 }
+/** 7.7.0 고객층별 국내 판매: last 지난달(대, 소수), tot 누적, since 기록을 시작한 달. 그달 판매를 고객층 수요 몫으로 나눈 값(합 = 그달 국내 판매) */
+export interface GenBuy { last: Record<string, number>; tot: Record<string, number>; since: number }
 /** 7.0.0 공개 행사 기록: lv 규모(1~3), venue 장소 ID, region 해외 전시관 권역, cost 행사비, pre 사전 계약 대수, left 아직 인도하지 않은 몫, got 인도한 몫, tz 예고된 차(콘셉트카), by 고른 쪽,
  *  star 첫 시승 기사 별점(1~5, 0.5 단위), out 매체, art 기사 글, am 기사 달 */
 export interface GenShow { lv: number; venue: string; region?: string; cost: number; pre: number; left: number; got: number; tz?: true; by: 'user' | 'auto'; star?: number; out?: string; art?: string; am?: number }
@@ -455,7 +461,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 26;
+  saveVersion: 27;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -524,7 +530,7 @@ export type Command =
   | { type: 'startFacelift'; generationId: number; options: string[]; equip?: Equip; tier?: number; faceSeed?: number; team?: number[] }
   | ({ type: 'startFullChange'; nameplateId: number; chassisSeed?: number; faceSeed?: number; team?: number[] } & Omit<ProjectSpec, 'name'>)
   | { type: 'cancelProject'; projectId: number }
-  | { type: 'startDerivative'; generationId: number; variant: string; name?: string; segment?: string; battery?: Battery; team?: number[] } // 1.3.0 파생 모델(판매 중인 세대 바탕). 같은 종류의 파생 차종이 있으면 그 다음 세대가 된다
+  | { type: 'startDerivative'; generationId: number; variant: string; name?: string; segment?: string; segment2?: string | null; battery?: Battery; team?: number[] } // 1.3.0 파생 모델(판매 중인 세대 바탕). 같은 종류의 파생 차종이 있으면 그 다음 세대가 된다
   | { type: 'renameNameplate'; nameplateId: number; name: string; withDerivatives?: boolean } // 1.5.0 출시한 차종 이름 바꾸기. withDerivatives: 「바탕이름 접미사」 꼴인 파생 차종 이름도 함께
   | { type: 'setGenAuto'; nameplateId: number; on: boolean; launch?: boolean } // 1.3.0 세대교체 위임(기획 임원). launch 생략 = 출시도 자동
   | { type: 'setNemesis'; rivalId: string } // 7.1.0 숙적 직접 지목·바꾸기(config.nemesis.pickYears년에 한 번)
