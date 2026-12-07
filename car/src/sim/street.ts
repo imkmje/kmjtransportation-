@@ -8,7 +8,7 @@ import { config } from '../config';
 import { REGIONS, RIVALS, bodyById, regionById } from '../data';
 import { allGens } from './game';
 import { REGION, bodyKey, cellMonthly, entryMonth, interp } from './market';
-import { chargingInfra } from './events';
+import { regionInfra } from './events';
 import { hash01 } from './rng';
 import { rivalHistory } from './rivals';
 import { regionCellRows, regionOf } from './world';
@@ -136,7 +136,7 @@ export function streetView(s: CarState, region: string, cap: number = C.cap.mid)
     owners: O.map(([id, o], i) => ({ id, kind: o.list[0].kind, name: o.list[0].company, share: share(id), n: on[i], color: colorOf(id, o.list[0]), ...(s.nemesis?.id === id ? { nem: true as const } : {}) })),
     mine100: Math.round(share('mine') * 100), sub100: total > 0 ? Math.round(subStock / total * 100) : 0,
     myTop: (owners.get('mine')?.list ?? []).slice(0, 3).map((x) => ({ name: x.name, n: Math.round(x.stock / Math.max(1e-9, total) * 100), stock: x.stock })),
-    charge: chargingInfra(s.seed, m),
+    charge: regionInfra(s.seed, m, region), // 7.10.0 권역 인프라
     landmarks: dom ? ['tower', 'hall'].filter(done) : done('flagship') && land.flagship.region === region ? ['flagship'] : [],
   };
 }

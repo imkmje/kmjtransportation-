@@ -341,7 +341,7 @@ export const config = {
     related: { hr: { sales: 1, tester: 0.85 }, product: { designer: 1, tester: 0.85 }, finance: { sales: 1 }, production: { tester: 1, engineer: 0.9 }, research: { engineer: 1 }, market: { sales: 1, designer: 0.9 }, world: { sales: 1, designer: 0.85 } } as Record<string, Record<string, number>>,
     tiers: [40, 60], // 임원 능력 40 미만: 뭉뚱그린 말(1단계), 60 미만: 대상만 짚음(2단계), 60 이상: 수치까지(3단계)
     delegateSkill: 45, // 위임을 켤 수 있는 임원 능력
-    perExec: 2, reissueMonths: 6, ignoredMonths: 18, reportsMax: 60, // 월 결산 때 임원별 제안 최대 2건, 같은 제안은 6개월(지운 제안은 18개월) 뒤에 다시, 보고함 60건 보관
+    perExec: 2, reissueMonths: 6, worldOpenMax: 2, ignoredMonths: 18, reportsMax: 60, // 월 결산 때 임원별 제안 최대 2건, 같은 제안은 6개월(지운 제안은 18개월) 뒤에 다시, 보고함 60건 보관, 해외 진출 제안은 시장이 큰 2곳까지(7.10.0)
     hr: { growGap: 15, weakGap: 12, restWeeks: 2, trainCashMonths: 6, trainMax: 2 }, // 교육 권유: 성장 여지 15 이상, 해고 권유: 성장 한계 + 같은 직무 평균보다 12 낮음, 자동 교육: 현금이 운영비 6개월 치 이상, 동시에 2명까지
     replace: { cashMonths: 6, minGain: 25, capGain: 5, gapMonths: 24, rejectYears: 2, retryWeeks: 8, maxTries: 2 }, // 교체 고용: 현금이 운영비 6개월 치 초과, 기준 = max(대상 능력 + 25, 같은 직무 평균), 기준 + 5를 넘는 후보는 오지 않음, 같은 직무는 교체를 마친 뒤 24개월 동안 다시 제안하지 않음(0.8.0: 임원이 정원 밖이 되어 교체의 폭·빈도를 줄인다. 기준은 15 → 25), 거절하면 2년, 기준 미달이면 8주 뒤 한 번 더
     // 1.4.0 자동 채용·해고(인사 임원). 자동 채용: 현금 기준은 replace.cashMonths, 기준 미달이면 replace.retryWeeks 뒤 다시. 자동 해고: 판정은 hr.weakGap(성장 한계 + 같은 직무 평균보다 12 낮음),
@@ -784,7 +784,7 @@ export const config = {
     sizes: ['작게', '보통', '크게'],
     reserveMonths: 6, rampMonths: 24, fleetDisc: 0.95,
     overtime: { share: 0.06, cost: 0.06 },
-    regionMult: { domestic: 1, na: 0.8, eu: 0.7, em: 0.5 } as Record<string, number>,
+    regionMult: { domestic: 1, na: 0.8, eu: 0.7, ea: 0.5, sea: 0.4, ind: 0.4, sa: 0.4, mea: 0.4, oc: 0.3 } as Record<string, number>, // 7.10.0 신흥 시장 → 동아시아, 새 권역은 시장 크기에 맞춰 작게
     util: { base: 0.75, fit: 0.4 }, opFit: 0.4,
     auto: { share: 0.04, upMonths: 36 }, // 위임(기획 임원 '모빌리티 사업 자동 운영'): 해마다 1월(사업이 새로 열리면 그달), 진출비 + 첫해 차 구입 어림이 현금의 share 안인 가장 큰 규모로. 진출한 지 upMonths개월이 지난 사업은 같은 기준으로 한 칸 키운다
     biz: [

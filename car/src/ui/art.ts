@@ -18,6 +18,11 @@ const LOGO: Record<string, string> = {
   chevore: '<rect x="3" y="8" width="26" height="16" rx="4" fill="#2f3a33"/><path d="M10.5 12.5v7M16 11.5v9M21.5 12.5v7" stroke="#d6aa45" stroke-width="2.6" stroke-linecap="round"/>',
   volksbagen: '<rect x="3.5" y="3.5" width="25" height="25" rx="6" fill="#1d5b74"/><path d="M8.5 25V12.5h2.6V9.5h3.1v3h3.6v-3h3.1v3h2.6V25z" fill="#f2f5f8"/><path d="M10.5 15.2h11M10.5 18.2h11" stroke="#1d5b74" stroke-width="1.4"/><path d="M13 25.2v-3.4a3 3 0 0 1 6 0v3.4z" fill="#1d5b74"/>', // 5.5.1 둥근 사각형 안의 성문(가로 줄무늬). 원형 배지는 실제 로고를 떠올리게 해 바꿈
   datta: '<circle cx="16" cy="16" r="13" fill="#d9822b"/><path d="M11.5 25.5 15 8.5M20.5 25.5 17 8.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M16 12.5v2.5M16 18.5v3" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>',
+  jilio: '<rect x="3.5" y="5.5" width="25" height="21" rx="5" fill="#3d7f9e"/><path d="M9 21.5h14M11 17.5h10M13 13.5h6M15 9.5h2" stroke="#eef6fa" stroke-width="2" stroke-linecap="round"/>', // 7.10.0 현지 경쟁사(도형은 새로 그렸다)
+  protom: '<path d="M16 3.5 28 10v12L16 28.5 4 22V10z" fill="#c0392b"/><path d="M11 21V11h6a3.5 3.5 0 0 1 0 7h-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>',
+  trolla: '<rect x="3" y="8" width="26" height="16" rx="3" fill="#5b8c3a"/><path d="M7 20l5-7 4 5 3-3 6 5" fill="none" stroke="#f3f1e4" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>',
+  kodra: '<circle cx="16" cy="16" r="13" fill="#8e5a2b"/><path d="M10 16h12M16 10v12" stroke="#f6e7cf" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="16" r="7" fill="none" stroke="#f6e7cf" stroke-width="1.6"/>',
+  holden: '<ellipse cx="16" cy="16" rx="13" ry="10.5" fill="#a8323e"/><path d="M8.5 18.5c3-6 9-8 15-4.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="12" r="1.8" fill="#fff"/>',
   other: '<circle cx="16" cy="16" r="12" fill="none" stroke="#5b6470" stroke-width="2.5"/>',
 };
 // rivals.json의 id → 데모 로고 도형

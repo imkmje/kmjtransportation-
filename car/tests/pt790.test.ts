@@ -39,10 +39,10 @@ describe('7.9.0 새 동력 자료·연구', () => {
     expect(ptSeg('lpg', 'fleet')).toBeGreaterThan(1); expect(ptSeg('lpg', 'rich')).toBeLessThan(1); expect(ptSeg('lpg', 'enthusiast')).toBeLessThan(1);
     expect(ptSeg('gasoline', 'fleet')).toBe(1); expect(ptSeg('phev', 'rich')).toBe(1); expect(ptSeg(undefined, 'fleet')).toBe(1);
   });
-  it('권역: LPG는 북미에서 거의 없고 신흥 시장에서 강하다', () => {
+  it('권역: LPG는 북미에서 거의 없고 인도권(7.10.0 전에는 신흥 시장)에서 강하다', () => {
     const R = (id: string) => REGIONS.find((r) => r.id === id)!.pt;
     expect(Math.max(...R('na').lpg)).toBeLessThan(0.1);
-    expect(Math.min(...R('em').lpg)).toBeGreaterThan(Math.max(...R('eu').lpg));
+    expect(Math.min(...R('ind').lpg)).toBeGreaterThan(Math.max(...R('eu').lpg));
   });
   it('충전 인프라: 전기차 = 인프라, 플러그인 하이브리드는 인프라가 낮을 때 전기차보다 덜 깎이고, 전기차가 주류가 되면 줄어든다', () => {
     for (const seed of [1, 2, 3]) for (const y of [2012, 2018, 2025, 2035, 2050]) {

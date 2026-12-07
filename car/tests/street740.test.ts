@@ -14,7 +14,7 @@ const C = config.street, MPY = config.time.monthsPerYear;
 
 describe('7.4.0 거리 구성', () => {
   it('회사별 대수는 남아 다니는 차 비율(점유) × 거리 차 수의 내림 또는 올림, 합은 차 수', () => {
-    for (const v of [4, 19, 23]) for (const r of ['domestic', 'na', 'eu', 'em']) {
+    for (const v of [4, 19, 23]) for (const r of ['domestic', 'na', 'eu', 'ea']) {
       const V = streetView(load(v).state, r, C.cap.high); if (!V) continue;
       expect(V.cars.reduce((a, c) => a + c.n, 0)).toBe(V.count);
       expect(V.owners.reduce((a, o) => a + o.share, 0)).toBeCloseTo(1, 6);
@@ -84,7 +84,7 @@ describe('7.4.0 시대 단계', () => {
 
 describe('7.4.0 sim 불변', () => {
   it('거리 구성을 읽어도 상태·이후 진행이 같다, 저장 형식 26 그대로', () => {
-    expect(SAVE_VERSION).toBe(27);
+    expect(SAVE_VERSION).toBe(28);
     const a = load(22), b = load(22), h0 = hash(a);
     for (const r of streetRegions(a.state).map((x) => x.id)) { streetView(a.state, r, 30); streetView(a.state, r, 60); if (r !== 'domestic' && streetRegions(a.state).find((x) => x.id === r)?.open) regionRanking(a.state, r); }
     expect(hash(a)).toBe(h0);

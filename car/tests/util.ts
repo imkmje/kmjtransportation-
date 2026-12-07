@@ -1,8 +1,10 @@
 // 테스트 공용 도우미(테스트 파일이 아니라 직접 실행되지 않는다)
+import { readFileSync } from 'node:fs';
 import { config } from '../src/config';
 import { Game, allGens } from '../src/sim/game';
 import { BODIES, COMPAT, ERA_EVENTS, MARKET, POWERTRAINS, REGIONS, RIVALS, TECHS, VARIANTS, techById } from '../src/data';
-import type { Generation, ProjectSpec } from '../src/sim/types';
+import { REGION_IDS } from '../src/sim/world';
+import type { Generation, ProjectSpec, RegionDef } from '../src/sim/types';
 
 /** 테스트용: 기술을 연구 완료로 표시(선행 기술 포함, 이미 한 것은 건너뜀). ids를 빼면 반복 기술을 뺀 전부 */
 export function grant(g: Game, ...ids: string[]): void {
@@ -41,6 +43,7 @@ export function oldTiers<T>(fn: () => T): T {
 /** 7.8.0: 새 차체 6종(차체·연구·시장 칸·권역·경쟁사 칸·궁합)을 잘라 7.7.0의 표로 만든다. 되돌리는 함수를 돌려준다(키는 끝에 다시 붙어 자료 순서 그대로) */
 export function oldBodies(): () => void {
   const NEW = config.rivals.bodies780, undo: (() => void)[] = [];
+  undo.push(oldRegions()); // 7.10.0 권역 표를 먼저 7.9.0 것으로(아래에서 그 표의 새 차체 칸을 자른다)
   const cutKeys = (o: Record<string, unknown>) => { const kept = NEW.filter((k) => k in o).map((k) => [k, o[k]] as const); for (const [k] of kept) delete o[k]; undo.push(() => { for (const [k, v] of kept) o[k] = v; }); };
   const cutList = <T>(a: T[], drop: (x: T) => boolean) => { const kept = a.map((x, i) => [i, x] as const).filter(([, x]) => drop(x)); for (const [i] of [...kept].reverse()) a.splice(i, 1); undo.push(() => { for (const [i, x] of kept) a.splice(i, 0, x); }); };
   cutList(BODIES, (b) => NEW.includes(b.id));
@@ -65,7 +68,7 @@ export function oldBodies(): () => void {
  *  나머지 자료(유행·권역 배수·점유 곡선·모빌리티·규제 목록)는 그 동력의 차가 있을 때만 읽혀 그대로 둔다. 되돌리는 함수를 돌려준다 */
 export const NEW_PT = ['lpg', 'phev'];
 export function oldPts(): () => void {
-  const undo: (() => void)[] = [];
+  const undo: (() => void)[] = [oldRegions()]; // 7.10.0 권역도 7.9.0 표로
   const cutList = <T>(a: T[], drop: (x: T) => boolean) => { const kept = a.map((x, i) => [i, x] as const).filter(([, x]) => drop(x)); for (const [i] of [...kept].reverse()) a.splice(i, 1); undo.push(() => { for (const [i, x] of kept) a.splice(i, 0, x); }); };
   cutList(POWERTRAINS, (p) => NEW_PT.includes(p.id));
   cutList(TECHS, (t) => t.effects.length > 0 && t.effects.every((e) => e.type === 'powertrain' && NEW_PT.includes(e.id)));
@@ -84,3 +87,16 @@ export function oldOffice(): () => void {
 }
 /** 7.8.0: 새 차체를 잘라 fn을 돌린다(7.7.0 해시 비교용) */
 export function cut780<T>(fn: () => T): T { const b = oldBodies(); try { return fn(); } finally { b(); } }
+/** 7.10.0: 해외 권역 표를 7.9.0 것(북미·유럽·신흥 시장, fixtures/regions-v790.json)으로 바꾼다. 경쟁사 권역 배수의 신흥 시장 값·모빌리티 권역 배수도 되돌린다.
+ *  이미 옛 표면 아무것도 하지 않는다(겹쳐 불러도 된다). 되돌리는 함수를 돌려준다 */
+export const EM790: Record<string, number> = { hyundae: 1.15, porty: 0.95, toyoda: 1.1, bmv: 0.85, hondi: 1.1, tesler: 0.8 };
+export function oldRegions(): () => void {
+  if (REGIONS.some((r) => r.id === 'em')) return () => {};
+  const now = REGIONS.splice(0), ids = REGION_IDS.splice(0), old = JSON.parse(readFileSync('car/tests/fixtures/regions-v790.json', 'utf8')) as RegionDef[], mob = config.mobility.regionMult;
+  REGIONS.push(...old); REGION_IDS.push(...old.map((r) => r.id));
+  for (const r of RIVALS) r.regions.em = EM790[r.id];
+  mob.em = 0.5;
+  return () => { REGIONS.splice(0, REGIONS.length, ...now); REGION_IDS.splice(0, REGION_IDS.length, ...ids); for (const r of RIVALS) delete r.regions.em; delete mob.em; };
+}
+/** 7.10.0: 새 권역을 잘라(7.9.0 권역 표로) fn을 돌린다(7.9.0 해시 비교용) */
+export function cut7100<T>(fn: () => T): T { const b = oldRegions(); try { return fn(); } finally { b(); } }

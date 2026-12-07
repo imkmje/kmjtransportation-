@@ -356,7 +356,7 @@ export function subRegionAw(s: CarState, sub: Subsidiary, rid: string): number {
 /** 한 모델의 권역 월 수요(생산 한도 전). 경쟁 = 그 권역 경쟁사·현지 업체(본사 수요와 같은 값) + 같은 차급 자회사 모델 */
 function subRegionDemand(s: CarState, sub: Subsidiary, md: SubModel, rid: string, m: number, aw: number): number {
   const t = monthTime(m), n = eraNow(s.seed, m), pt = ptOf(md), e = config.market.shareExp, R = regionById(rid);
-  const size = cellMonthly(md.body, t, rid) * (n.body[md.body] ?? 1) * marketMult(n, rid) * trendOf(md.body, t, n) * trendOf(pt, t, n) * (n.pt[pt] ?? 1) * (R.pt[pt] ? interp(R.years, R.pt[pt], t) : 1) * ptInfraMult(s.seed, m, pt);
+  const size = cellMonthly(md.body, t, rid) * (n.body[md.body] ?? 1) * marketMult(n, rid) * trendOf(md.body, t, n) * trendOf(pt, t, n) * (n.pt[pt] ?? 1) * (R.pt[pt] ? interp(R.years, R.pt[pt], t) : 1) * ptInfraMult(s.seed, m, pt, rid);
   if (size <= 0) return 0;
   const mine = (md.a * aw) ** e, tot = regionRivalPull(s, rid, md.body, m) + (s.subs ?? []).reduce((a, x) => a + (x === sub || subRegionMode(x, rid) === false ? 0 : x.models.reduce((b, y) => b + (y.body === md.body ? (y.a * subRegionAw(s, x, rid)) ** e : 0), 0)), 0) + mine;
   return size * mine / tot * brandDef(sub.kind as BrandKind).vol * fx(sub, m, 'vol') * luxVol(s, sub, md, m);

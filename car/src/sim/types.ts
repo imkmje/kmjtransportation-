@@ -16,7 +16,7 @@ export interface SegmentDef { id: string; name: string; info: string; w: Stats; 
 export interface RegionMarket { name: string; years: number[]; annual: number[]; bodyShare: Record<string, number[]>; mix: Record<string, Record<string, number>>; trend?: Record<string, number[]> } // trend: 차체·동력의 연대별 유행 계수(없으면 1)
 /** 4.0.0 해외 권역(regions.json, 게임용 가정): 시장 규모·차체 비중(market.json과 같은 꼴), 능력치 가중치 배수 w, 가격 민감도 배수 eps, 시장 가격 수준 priceMult, 동력 수요 배수(연도 표),
  *  관세율(연도 표, 대당 원가에 곱함)과 차체별 예외, 운송비(만원/대), 기타 현지 업체 몫(local, 경쟁 차 기본 A 몇 대 분), 규제 앞섬(regLead년, 국내 의무 장비가 이만큼 먼저), 진출 평판 조건·진출비, 판매 법인 비용 배수 */
-export interface RegionDef { id: string; name: string; taste: string; years: number[]; annual: number[]; bodyShare: Record<string, number[]>; w: Stats; eps: number; priceMult: number; pt: Record<string, number[]>; tariff: number[]; tariffBody: Record<string, number>; ship: number; local: number; regLead: number; rep: number; entry: number; officeMult: number; plantMult: number; makers: LocalMaker[] } // plantMult·makers(5.5.0): 현지 공장 비용 배수, 그 권역에서만 강한 현지 경쟁사
+export interface RegionDef { id: string; name: string; taste: string; years: number[]; annual: number[]; bodyShare: Record<string, number[]>; w: Stats; eps: number; priceMult: number; pt: Record<string, number[]>; tariff: number[]; tariffBody: Record<string, number>; ship: number; local: number; regLead: number; rep: number; entry: number; officeMult: number; plantMult: number; makers: LocalMaker[]; from?: number; infra?: number[]; lateMult?: number } // from·infra·lateMult(7.10.0): 진출할 수 있는 첫해(없으면 처음부터), 충전 인프라 배수(연도 표, 전국 보급률에 곱하고 1에서 자른다. 없으면 1), 판매 법인 2등급부터와 현지 공장의 비용·유지비에 더 곱하는 배수(없으면 1). plantMult·makers(5.5.0): 현지 공장 비용 배수, 그 권역에서만 강한 현지 경쟁사
 /** 5.5.0 현지 경쟁사(regions.json makers, 그 권역에서만 판다): 기타 현지 업체 몫(local)의 share를 차급별 강약(cells, (1 + 강약)^지수 가중)으로 나눠 가진다. 국내에는 등장하지 않고 인수·제휴 대상이 아니다 */
 export interface LocalMaker { id: string; name: string; trait: string; desc: string; color: string; share: number; cells: Record<string, number>; models: Record<string, string> }
 export interface RivalDef { id: string; name: string; trait: string; cells: Record<string, number>; desc: string; shape: Stats; models: Record<string, string>; color: string; field: TechField; segment: string; legacy?: string[]; regions: Record<string, number>; from?: number; noise?: number; ev?: true; premium?: number } // 4.0.0: models 차체 → 모델 이름(실제 대표 차 이름을 비튼 것), legacy 3.7.1까지의 이름 목록(저장 변환용, 있으면 처음부터 있던 3곳), regions 권역별 세기 배수, from 등장 연도(없으면 처음부터), noise 강약 난수 폭(없으면 config), ev 전기차 전문(충전 인프라만큼 세진다), premium 표시 가격 웃돈 // color·field·segment(3.5.0): 로고 색, 앞선 연구 분야(기술 제휴), 인수 브랜드의 기본 고객층 // desc·shape·models(2.0.0): 한 줄 성격, 능력치 모양(등급 가감), 모델 이름 목록(차체 수 이상)
@@ -461,7 +461,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 27;
+  saveVersion: 28;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;

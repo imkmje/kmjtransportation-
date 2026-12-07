@@ -6,12 +6,13 @@ import { unitCost } from './cars';
 import { costMultOf, repEffect } from './company';
 import { genCostMult } from './derive';
 import { equipOf, optPerCar } from './equip';
-import { addNews, eraNow, eraTimeline, marketMult, regulationsNow } from './events';
+import { addNews, eraNow, eraTimeline, marketMult, regionInfra, regulationsNow } from './events';
 import { josa } from './josa';
 import { carBasePrice, cellMonthly, cellNorm, currentEdition, interp, monthlyDemand, regionRivalPull, rivalBase, rivalCellA, toSaleCar, type SaleCar } from './market';
 import { diffOf } from './difficulty';
 import { ptCostAdd } from './research';
-import { monthOf, monthTime } from './time';
+import { monthOf, monthTime, yearOf } from './time';
+import { rivalPtMix } from './ptshare';
 import { won } from './won';
 import { delegationOn, execSkill } from './execs';
 import { hash01 } from './rng';
@@ -59,8 +60,8 @@ export const fxNow = (s: CarState, rid: string, m: number): number => [...modsOf
 export const quotaNow = (s: CarState, rid: string, m: number): number => (plantLevel(regionOf(s, rid)) ? 1 : modsOf(s, rid, m, 'quota').reduce((a, x) => a * x.value, 1));
 /** 현지 공장 등급 lv의 월 생산·건설비·월 유지비·공사 개월 */
 export const plantCapOf = (lv: number): number => (lv > 0 ? P.levels[lv - 1].capacity : 0);
-export const plantCost = (rid: string, lv: number): number => Math.round(P.levels[lv - 1].cost * regionById(rid).plantMult);
-export const plantUpkeep = (rid: string, lv: number): number => (lv > 0 ? Math.round(P.levels[lv - 1].upkeep * regionById(rid).plantMult) : 0);
+export const plantCost = (rid: string, lv: number): number => Math.round(P.levels[lv - 1].cost * regionById(rid).plantMult * (regionById(rid).lateMult ?? 1));
+export const plantUpkeep = (rid: string, lv: number): number => (lv > 0 ? Math.round(P.levels[lv - 1].upkeep * regionById(rid).plantMult * (regionById(rid).lateMult ?? 1)) : 0);
 export function plantError(s: CarState, rid: string): string | null {
   const r = regionOf(s, rid);
   if (!r) return '먼저 그 권역에 진출해야 합니다.';
@@ -93,14 +94,16 @@ function easeMult(seed: number, m: number): number {
 }
 export const entryCost = (s: CarState, rid: string): number => Math.round(regionById(rid).entry * easeMult(s.seed, monthOf(s.week)) * (1 - traitAdd(s, 'entry'))); // 6.2.0 수출 지향
 /** 판매 법인 다음 등급(1~3)의 투자비·월 유지비 */
-export const officeCost = (rid: string, level: number): number => Math.round(W.office.cost[level - 1] * regionById(rid).officeMult);
-export const officeUpkeep = (rid: string, level: number): number => (level > 0 ? Math.round(W.office.upkeep[level - 1] * regionById(rid).officeMult) : 0);
+const officeMult = (rid: string, level: number): number => { const R = regionById(rid); return R.officeMult * (level >= 2 ? R.lateMult ?? 1 : 1); }; // 7.10.0 lateMult: 판매 법인 2등급부터·현지 공장(첫 10년에는 닿지 않는다)
+export const officeCost = (rid: string, level: number): number => Math.round(W.office.cost[level - 1] * officeMult(rid, level));
+export const officeUpkeep = (rid: string, level: number): number => (level > 0 ? Math.round(W.office.upkeep[level - 1] * officeMult(rid, level)) : 0);
 
 export function openError(s: CarState, rid: string): string | null {
   const R = REGIONS.find((x) => x.id === rid);
   if (!R) return '없는 권역입니다.';
   if (regionOf(s, rid)) return `이미 ${R.name}에 진출했습니다.`;
   if (s.start?.scen && config.scenario.list[s.start.scen.id].rules.includes('noExport')) return `${config.scenario.ruleText.noExport}. (시나리오 조건)`; // 6.2.0 화면에 이유를 보이려고
+  if (R.from && yearOf(s.week) < R.from) return `${R.name}${josa(R.name, '은/는')} ${R.from}년부터 진출할 수 있습니다(시장이 아직 수입차에 닫혀 있습니다).`; // 7.10.0 진출 가능 시기
   if (s.hqLevel < W.hqLevel) return `본사 ${W.hqLevel}등급이 되어야 해외에 진출할 수 있습니다(지금 ${s.hqLevel}등급).`;
   if (s.reputation < R.rep) return `${R.name} 진출에는 평판 ${R.rep} 이상이 필요합니다(지금 ${Math.floor(s.reputation)}).`;
   const c = entryCost(s, rid);
@@ -398,6 +401,7 @@ export interface RegionView {
   market: number; cap: number; capShare: number; entry: number; rule: string; error: string | null; officeNext: { level: number; cost: number; upkeep: number; capShare: number; hq: number; rep: number; error: string | null } | null; upkeep: number; // hq·rep(7.5.0): 승급 조건(0 = 없음)
   tariffRate: number; shipCost: number; bodies: { body: string; share: number }[];
   plant: PlantView | null; trade: string[]; deal: string | null; // 5.5.0 현지 공장(판매 법인 2등급 전에는 null), 진행 중인 무역 사건, 무역 협정
+  from: number | null; growth: number; topBodies: string[]; topPts: string[]; infra: number; // 7.10.0 진출할 수 있는 첫해(없으면 null), 앞으로 5년 시장 성장(연, 자료값), 비중이 큰 차체 2개, 가솔린 다음으로 많이 팔리는 동력 2개(경쟁 시장 어림, 1% 미만이면 빼고 하나도 없으면 가솔린), 충전 인프라(0~1)
   rep12: number; repMax: number; repCrit: number; // 7.6.0 권역 평판: 지난 12개월 오른 값, 지금 조건(판매 법인·현지 공장·지난달 평론)의 한 해 최대(판매로 + 해외 플래그십), 지난달 그 권역에서 팔린 차의 평론 평균(0 = 없음)
 }
 /** 5.5.0 현지 공장 한 줄: level 지금 등급, build 공사 중인 등급·완공까지 개월, cap 월 생산, made 지난달, saved 누적 손익(아낀 관세·운송비 − 건설비 − 유지비), next 다음 등급 */
@@ -432,7 +436,10 @@ export function regionViews(s: CarState): RegionView[] {
   return REGIONS.map((R) => {
     const r = regionOf(s, R.id), size = regionMarket(s, R.id, m), lv = r?.office ?? 0;
     const bodies = Object.keys(R.bodyShare).map((b) => ({ body: b, share: interp(R.years, R.bodyShare[b], t) })).filter((x) => x.share > 0).sort((a, b) => b.share - a.share || (a.body < b.body ? -1 : 1));
+    const mix = rivalPtMix(s.seed, R.id, m), a0 = interp(R.years, R.annual, t, true), a5 = interp(R.years, R.annual, t + 5, true);
     return {
+      from: R.from ?? null, growth: a0 > 0 ? (a5 / a0) ** (1 / 5) - 1 : 0, topBodies: bodies.slice(0, 2).map((x) => x.body), infra: regionInfra(s.seed, m, R.id),
+      topPts: ((ks) => (ks.length ? ks : Object.keys(mix).slice(0, 1)))(Object.keys(mix).slice(1).filter((k) => mix[k] >= 0.01).sort((a, b) => mix[b] - mix[a] || (a < b ? -1 : 1)).slice(0, 2)), // 첫 동력(가솔린) 다음으로 많이 팔리는 동력 2개(없으면 가솔린)
       id: R.id, name: R.name, taste: R.taste, open: !!r, since: r?.since ?? null, aw: r?.aw ?? 0, rep: r?.rep ?? s.reputation * W.repCarry, office: lv, auto: r?.auto ?? true,
       sold: r?.sold ?? 0, rev: r?.rev ?? 0, profit: r?.profit ?? 0, share: r?.share ?? 0, total: r?.total ?? 0, totalProfit: r?.totalProfit ?? 0, tariff: r?.tariff ?? 0, ship: r?.ship ?? 0,
       market: size, cap: W.capShare[lv] * size, capShare: W.capShare[lv], entry: entryCost(s, R.id), rule: `본사 ${W.hqLevel}등급, 평판 ${R.rep}`, error: r ? null : openError(s, R.id),

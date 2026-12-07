@@ -24,7 +24,7 @@ export const SEGMENTS = segmentsJson as unknown as SegmentDef[];
 export const COMPAT = compatJson as Record<string, Record<string, number>>;
 export const MARKET = marketJson as unknown as Record<string, RegionMarket>;
 export const RIVALS = rivalsJson as unknown as RivalDef[];
-/** 4.0.0 해외 권역 3곳(북미·유럽·신흥 시장). 국내는 market.json */
+/** 4.0.0 해외 권역(7.10.0부터 8곳: 북미·유럽·동아시아·동남아·인도권·남미·중동·아프리카·오세아니아). 국내는 market.json */
 export const REGIONS = regionsJson as unknown as RegionDef[];
 export const regionById = (id: string): RegionDef => find(REGIONS, id, '권역');
 /** 연구 기술(10장), 등장 연도 순 */

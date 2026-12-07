@@ -173,8 +173,8 @@ describe('6.4.0 쓰지 않은 판', () => {
 
 describe('6.4.0 저장 형식 23', () => {
   it('형식 22 픽스처(6.3.1 코드): 8등급 미달·랜드마크 없음으로 열리고, 착공·저장 왕복 뒤 같은 결과', () => {
-    const r = raw(); expect(r.saveVersion).toBe(22); expect(SAVE_VERSION).toBe(27);
-    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(27); expect(g.state.land).toBeUndefined(); expect(g.state.hqLevel).toBeLessThan(8);
+    const r = raw(); expect(r.saveVersion).toBe(22); expect(SAVE_VERSION).toBe(28);
+    const g = Game.fromJSON(r); expect(g.state.saveVersion).toBe(28); expect(g.state.land).toBeUndefined(); expect(g.state.hqLevel).toBeLessThan(8);
     ok(g.command({ type: 'landBuild', id: 'hall' })); ok(g.command({ type: 'upgradeHQ' })); months(g, 2);
     const back = Game.fromJSON(g.toJSON()); months(g, 20); months(back, 20);
     expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(g.toJSON()));
@@ -182,7 +182,7 @@ describe('6.4.0 저장 형식 23', () => {
   });
   it('형식 8~22가 모두 열리고 1년 이어진다', () => {
     for (let v = 8; v <= 22; v++) {
-      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(27);
+      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(28);
       months(g, 12); expect(g.state.status).toBe('playing');
     }
   });

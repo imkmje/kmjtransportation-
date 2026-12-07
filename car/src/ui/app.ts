@@ -1660,7 +1660,7 @@ export function startApp(): void {
       <button class="btn" data-act="${every ? 'cmpClear' : 'cmpAll'}">${every ? '고르기 해제' : `모두 고르기(${L.length}대)`}</button>${n && !every ? '<button class="btn" data-act="cmpClear">해제</button>' : ''}
       <button class="btn" data-act="cmpOpen" ${n >= 1 && n <= 4 ? '' : 'disabled'}>${n === 1 ? '경쟁 차와 비교' : '비교 보기'}</button><button class="btn ink" data-act="bulkOpen" ${n ? '' : 'disabled'}>한 번에 바꾸기</button></div>`;
     const tot = L.reduce((a, g) => a + (g.sales.at(-1) ?? 0), 0), totP = L.reduce((a, g) => a + carMonthProfit(g), 0), lines = Q.linesOf(s);
-    const main = `<div class="card gtable"><h3>판매 중인 차 ${L.length}대 <small class="hint">지난달 ${num(tot)}대 · 차종 이익 합 ${money(totP, true)} · 생산 라인 ${L.length}/${lines}</small></h3>${bar}${head}${L.map(row).join('')}
+    const main = `<div class="card gtable${gaCol ? ' ga' : ''}"><h3>판매 중인 차 ${L.length}대 <small class="hint">지난달 ${num(tot)}대 · 차종 이익 합 ${money(totP, true)} · 생산 라인 ${L.length}/${lines}</small></h3>${bar}${head}${L.map(row).join('')}
       <p class="note">줄을 누르면 그 차의 무대와 가격·다음 단계 화면으로 갑니다. 머리글을 누르면 정렬, 다시 누르면 반대로 정렬합니다. 월 이익은 지난달 장부의 그 차 몫(매출 − 원가 − 광고 − 리콜)이고 직원 월급·유지비는 넣지 않았습니다.</p></div>`;
     const dev = s.projects.length ? `<div class="card gsec"><h3>개발 중 ${s.projects.length}대</h3>${s.projects.map((p) => `<button class="gsr" data-act="devSel" data-id="${p.id}"><span class="g-th">${thumb(projLook(p, ui.colors[p.id] ?? PAINT[0][1]), -0.65, 160, 100)}</span><span class="g-name"><b>${esc(p.name)}</b><small>${kindLabel(p)}</small></span><span>${p.waiting ? '<span class="gb on">출시 대기</span>' : phaseText(p)}</span><span>결함 약 ${num(p.defectEst)}개</span><span aria-hidden="true">→</span></button>`).join('')}</div>` : '';
     const gone = all.filter((g) => g.status === 'discontinued').sort((a, b) => b.launchMonth - a.launchMonth || b.id - a.id);
@@ -3126,38 +3126,38 @@ export function startApp(): void {
   }
   // ----- 4.0.0 세계 시장 -----
   let worldSel = 'na';
-  /** 지도 도형(코드로 그린 단순 윤곽, 실제 국경과 다르다). 권역 ID → 경로 */
-  const WMAP: Record<string, string> = {
-    na: 'M18 40 C30 22 70 14 104 20 C122 24 128 36 118 48 C110 58 102 62 96 72 C88 84 76 92 66 96 C58 88 52 78 44 72 C30 66 14 58 18 40 Z',
-    eu: 'M160 30 C170 20 196 18 210 24 C220 30 216 42 208 48 C200 56 186 60 176 58 C166 56 156 46 160 30 Z',
-    em: 'M86 104 C98 98 114 102 118 116 C122 132 112 152 100 164 C94 156 90 140 86 128 C82 118 80 110 86 104 Z M170 72 C184 66 204 68 214 78 C222 90 216 112 204 128 C196 140 186 146 180 136 C174 122 166 108 164 92 C162 82 164 76 170 72 Z M244 76 C256 70 270 74 274 86 C276 98 266 108 258 112 C250 104 242 94 244 76 Z',
-    rest: 'M214 22 C240 12 300 10 330 18 C346 24 344 38 330 44 C318 50 300 48 286 54 C270 60 254 62 240 58 C226 54 216 44 214 22 Z M290 120 C304 112 330 114 336 126 C340 138 324 146 306 144 C292 142 284 130 290 120 Z',
-    domestic: 'M300 58 C304 56 308 58 308 63 C308 69 305 73 302 72 C299 70 298 62 300 58 Z',
+  /** 7.10.0 세계 지도: 실제 지도가 아닌 블록 배치(대략의 동서남북만 따른다). 권역 ID → [x, y, 너비, 높이] */
+  const WBLOCK: Record<string, [number, number, number, number]> = {
+    na: [8, 10, 98, 64], sa: [38, 84, 68, 70], eu: [116, 10, 76, 46], mea: [116, 66, 76, 88],
+    ind: [202, 66, 54, 52], ea: [202, 10, 94, 46], sea: [264, 66, 62, 52], oc: [264, 126, 88, 28], domestic: [304, 10, 48, 46],
   };
-  const WLABEL: Record<string, [number, number]> = { na: [66, 52], eu: [186, 35], em: [194, 104], domestic: [320, 82] };
   function worldMap(views: WD.RegionView[]): string {
     const s = game!.state, dom = sellingGens(s).reduce((a, g) => a + (g.sales.at(-1) ?? 0), 0);
-    const shape = (id: string, cls: string, label: string, sub: string) => { const [x, y] = WLABEL[id]; return `<g class="wm-r ${cls}" ${id === 'domestic' ? '' : `data-act="wSel" data-v="${id}" role="button" tabindex="0" aria-label="${esc(label)} ${esc(sub)}"`}><path d="${WMAP[id]}"/><text x="${x}" y="${y}" text-anchor="middle">${esc(label)}</text><text class="wm-sub" x="${x}" y="${y + 11}" text-anchor="middle">${esc(sub)}</text></g>`; };
-    const st = (v: WD.RegionView) => (v.open ? (v.office ? `법인 ${v.office}등급` : '수출') : '진출 전'); // 6.0.1 유럽 윤곽이 좁아 '판매 법인'이 넘쳤다(표와 같은 줄임말)
-    return `<svg class="wmap" viewBox="0 0 360 172" role="group" aria-label="세계 지도"><path class="wm-rest" d="${WMAP.rest}"/>${views.map((v) => shape(v.id, `${v.open ? 'open' : v.error ? 'shut' : 'ready'}${worldSel === v.id ? ' sel' : ''}`, v.name, st(v))).join('')}${shape('domestic', 'home', '국내', `${num(dom)}대`)}</svg>`;
+    const cell = (id: string, cls: string, label: string, sub: string) => { const B = WBLOCK[id]; if (!B) return ''; const [x, y, w, h] = B, cx = x + w / 2, cy = y + h / 2;
+      return `<g class="wm-r ${cls}" ${id === 'domestic' ? '' : `data-act="wSel" data-v="${id}" role="button" tabindex="0" aria-label="${esc(label)} ${esc(sub)}"`}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7"/><text x="${cx}" y="${cy - 1}" text-anchor="middle">${esc(label)}</text><text class="wm-sub" x="${cx}" y="${cy + 10}" text-anchor="middle">${esc(sub)}</text></g>`; };
+    const st = (v: WD.RegionView) => (v.open ? (v.office ? `법인 ${v.office}${v.plant?.level ? `·공장 ${v.plant.level}` : ''}` : '수출') : v.from && yearOf(s.week) < v.from ? `${v.from}년~` : '진출 전'); // 블록이 좁아 표와 같은 줄임말
+    return `<svg class="wmap" viewBox="0 0 360 164" role="group" aria-label="세계 지도(권역 배치)">${views.map((v) => cell(v.id, `${v.open ? 'open' : v.error ? 'shut' : 'ready'}${worldSel === v.id ? ' sel' : ''}`, v.name, st(v))).join('')}${cell('domestic', 'home', '국내', `${num(dom)}대`)}</svg>`;
   }
   function worldTab(): string {
-    const s = game!.state, views = WD.regionViews(s);
+    const s = game!.state, views = WD.regionViews(s), y = yearOf(s.week);
     if (!views.some((v) => v.id === worldSel)) worldSel = views[0].id;
     const domSold = sellingGens(s).reduce((a, g) => a + (g.sales.at(-1) ?? 0), 0), L = s.ledger.at(-1);
-    const rows = views.map((v) => `<tr class="${worldSel === v.id ? 'on' : ''}" data-act="wSel" data-v="${v.id}"><td><b>${esc(v.name)}</b></td><td>${v.open ? (v.office ? `법인 ${v.office}등급` : '수출') : '<span class="hint">진출 전</span>'}</td><td class="r">${v.open ? `${num(v.sold)}대` : '—'}</td><td class="r">${v.open ? `${(v.share * 100).toFixed(1)}%` : '—'}</td><td class="r ${v.open ? (v.profit >= 0 ? 'pos' : 'neg') : ''}">${v.open ? money(v.profit, true) : '—'}</td></tr>`).join('');
-    const head = `<div class="card w-head"><h3>세계 시장 ${ib('term:해외 진출')}</h3>${worldMap(views)}
-      <table class="tbl w-sum"><tr><th>권역</th><th>상태</th><th class="r">지난달 판매</th><th class="r">점유</th><th class="r">지난달 이익</th></tr><tr><td><b>국내</b></td><td>본사</td><td class="r">${num(domSold)}대</td><td class="r">—</td><td class="r">—</td></tr>${rows}</table>
+    const gr = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(Math.abs(x) < 0.01 && x !== 0 ? 1 : 0)}%`;
+    const pref = (v: WD.RegionView) => `<small>${v.topBodies.map((b) => esc(bodyById(b).name)).join('·')}</small><small>${v.topPts.map((p) => esc(powertrainById(p).name)).join('·')}</small>`; // 둘째 줄: 가솔린 다음 동력
+    const state = (v: WD.RegionView) => v.open ? `${v.office ? `법인 ${v.office}등급` : '수출만'}${v.plant?.level ? ` · 공장 ${v.plant.level}` : ''}` : v.from && y < v.from ? `${v.from}년부터` : '진출 전';
+    const rows = views.map((v) => `<tr class="${worldSel === v.id ? 'on' : ''}${v.open ? '' : ' shut'}" data-act="wSel" data-v="${v.id}"><td><b>${esc(v.name)}</b><small>${state(v)}</small></td><td class="r">${num(v.market)}대<small>${gr(v.growth)}/년</small></td><td class="r">${v.open ? `${num(v.sold)}대<small>${(v.share * 100).toFixed(1)}%</small>` : '—'}</td><td class="r">${v.open ? Math.round(v.rep) : '—'}</td><td class="r ${v.open ? (v.profit >= 0 ? 'pos' : 'neg') : ''}">${v.open ? money(v.profit, true) : '—'}</td><td class="w-pref">${pref(v)}</td></tr>`).join('');
+    const head = `<div class="card w-head"><h3>세계 시장 <small class="hint">해외 ${views.length}개 권역 · 진출 ${views.filter((v) => v.open).length}곳</small> ${ib('term:해외 진출')}</h3>${worldMap(views)}
+      <div class="tblwrap"><table class="tbl w-sum"><tr><th>권역</th><th class="r">시장(월)${ib('term:권역 비교')}</th><th class="r">내 판매</th><th class="r">평판</th><th class="r">지난달 이익</th><th>선호</th></tr><tr><td><b>국내</b><small>본사</small></td><td class="r">—</td><td class="r">${num(domSold)}대</td><td class="r">${Math.round(s.reputation)}</td><td class="r">—</td><td></td></tr>${rows}</table></div>
       ${L?.world ? `<p class="hint">지난달 해외 매출 ${money(Object.values(L.world).reduce((a, x) => a + x.revenue, 0))} · 전체 매출의 ${Math.round(WD.overseasShare(L.revenue, L.world) * 100)}% · 관세 ${money(L.tariff ?? 0)} · 운송비 ${money(L.ship ?? 0)}</p>` : '<p class="hint">권역을 누르면 시장 규모와 취향, 진출 조건을 봅니다. 진출하면 국내 공장에서 만든 차를 수출합니다.</p>'}</div>`;
     return `<div class="w-wrap">${head}${regionCard(views.find((v) => v.id === worldSel)!)}</div>`;
   }
   function regionCard(v: WD.RegionView): string {
     const s = game!.state, mx = Math.max(...v.bodies.map((b) => b.share));
     const taste = `<p class="lbl">시장 취향 · 차급 비중</p><div class="w-bars">${v.bodies.slice(0, 8).map((b) => `<div class="w-bar"><span>${esc(bodyById(b.body).name)}</span><i><u style="width:${((b.share / mx) * 100).toFixed(0)}%"></u></i><small>${Math.round(b.share * 100)}%</small></div>`).join('')}</div>
-      <p class="hint">${esc(v.taste)}</p><p class="hint">한 달 시장 약 ${num(v.market)}대 · 관세 ${Math.round(v.tariffRate * 100)}%(대당 원가에)${ib('term:관세')} · 운송비 대당 ${money(v.shipCost)}${ib('term:운송비')}</p>`;
+      <p class="hint">${esc(v.taste)}</p><p class="hint">한 달 시장 약 ${num(v.market)}대(앞으로 5년 한 해 ${v.growth >= 0 ? '+' : '−'}${Math.abs(Math.round(v.growth * 100))}%) · 관세 ${Math.round(v.tariffRate * 100)}%(대당 원가에)${ib('term:관세')} · 운송비 대당 ${money(v.shipCost)}${ib('term:운송비')}${v.infra > 0 ? ` · 충전 인프라 ${Math.round(v.infra * 100)}%` : ''}${v.from ? ` · ${v.from}년부터 진출 가능` : ''}</p>`;
     if (!v.open) return `<div class="card w-reg"><h3>${esc(v.name)} <small class="hint">진출 전</small></h3>${taste}
       <div class="kpis">${kpi('진출 조건', esc(v.rule))}${kpi('진출비', money(v.entry))}${kpi('시작 권역 평판', String(Math.round(v.rep)))}</div>
-      ${v.error ? `<div class="badbox">${esc(v.error)}</div>` : ''}<button class="go" data-act="wOpen" data-v="${v.id}" ${v.error ? 'disabled' : ''}>${esc(v.name)} 진출 · ${money(v.entry)}</button></div>`;
+      ${v.error ? `<div class="badbox">${esc(v.error)}</div>` : ''}<button class="go" data-act="wOpen" data-v="${v.id}" ${v.error ? 'disabled' : ''}>${esc(v.name)} 진출 · ${money(v.entry)}</button>${makersBlock(v.id)}</div>`; // 7.10.0 진출 전에도 현지 경쟁사
     const cars = WD.regionCars(s, v.id), nx = v.officeNext;
     const kp = `<div class="kpis">${kpi('지난달 판매', `${num(v.sold)}<span>대</span>`)}${kpi(`판매 상한${ib('term:판매 상한')}`, `${num(v.cap)}<span>대</span>`)}${kpi('점유', `${(v.share * 100).toFixed(1)}<span>%</span>`)}${kpi('지난달 이익', money(v.profit, true), v.profit >= 0 ? 'pos' : 'neg')}${kpi(`권역 인지도${ib('term:권역 인지도')}`, `${Math.round(v.aw * 100)}<span>%</span>`)}${kpi(`권역 평판${ib('term:권역 평판')}`, String(Math.round(v.rep)))}</div><p class="hint w-rep">권역 평판 지난 12개월 +${v.rep12.toFixed(1)} · 지금 조건의 한 해 최대 +${v.repMax.toFixed(1)}${ib('term:권역 평판 성장')}</p>`; // 7.6.0
     const steps = `<ol class="lv5 w-steps">${config.world.capShare.map((c, i) => `<li class="${i < v.office ? 'done' : i === v.office ? 'on' : ''}"><b>${i}</b><small>${i ? '' : '수출 '}${Math.round(c * 100)}%</small></li>`).join('')}</ol>`; // 7.5.0 등급 줄(0 = 수출만, 판매 상한 = 시장의 몫)

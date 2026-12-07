@@ -84,14 +84,22 @@ export function chargingInfra(seed: number, m: number): number {
   return Math.min(1, E.charging.start + (E.charging.perYear * (m - sp.start)) / MPY);
 }
 
-/** 7.9.0 동력의 충전 인프라 수요 배수: 전기 = 인프라, 플러그인 하이브리드 = (base + (1 − base) × 인프라) × 시대 감소, 나머지 1 */
-export function ptInfraMult(seed: number, m: number, pt: string): number {
-  if (pt === E.charging.powertrain) return chargingInfra(seed, m);
+/** 7.10.0 권역의 충전 인프라(0~1): 전국 보급률 × 권역 배수(regions.json infra, 연도 표 직선 보간), 1에서 자른다. 국내·배수 없는 권역은 chargingInfra 그대로 */
+export function regionInfra(seed: number, m: number, region = REGION): number {
+  const c = chargingInfra(seed, m), R = region === REGION ? null : regionById(region);
+  if (!R?.infra || c <= 0) return c;
+  const t = m / MPY + config.time.startYear, ys = R.years, v = R.infra, i = ys.findIndex((y) => t < y);
+  const k = i === 0 ? v[0] : i < 0 ? v[v.length - 1] : v[i - 1] + ((v[i] - v[i - 1]) * (t - ys[i - 1])) / (ys[i] - ys[i - 1]);
+  return Math.min(1, c * k);
+}
+/** 7.9.0 동력의 충전 인프라 수요 배수: 전기 = 인프라, 플러그인 하이브리드 = (base + (1 − base) × 인프라) × 시대 감소, 나머지 1. region(7.10.0): 그 권역의 인프라(regionInfra) */
+export function ptInfraMult(seed: number, m: number, pt: string, region = REGION): number {
+  if (pt === E.charging.powertrain) return regionInfra(seed, m, region);
   const P = E.charging.plugin;
   if (pt !== P.powertrain) return 1;
   const t = m / MPY + config.time.startYear, f = P.fade, i = f.years.findIndex((y) => t < y);
   const fade = i === 0 ? f.values[0] : i < 0 ? f.values[f.values.length - 1] : f.values[i - 1] + ((f.values[i] - f.values[i - 1]) * (t - f.years[i - 1])) / (f.years[i] - f.years[i - 1]);
-  return (P.base + (1 - P.base) * chargingInfra(seed, m)) * fade;
+  return (P.base + (1 - P.base) * regionInfra(seed, m, region)) * fade;
 }
 type Regulation = Extract<EraEffect, { type: 'regulation' }>;
 /** 지금 국내에서 효력이 있는 규제(유예가 끝난 것) */

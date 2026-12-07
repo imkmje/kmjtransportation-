@@ -136,7 +136,7 @@ function regionDemand(state: CarState, car: SaleCar, others: SaleCar[], year: nu
     for (const o of othersE) rest += scoreA(o.c, seg.id, year, 1, ww, o.tr, o.base, undefined, R.eps) ** e;
     if (mine > 0) total += size * w * (mine / (mine + rest));
   }
-  if (car.powertrain) total *= (n.pt[car.powertrain] ?? 1) * (R.pt[car.powertrain] ? interp(R.years, R.pt[car.powertrain], year) : 1) * ptInfraMult(state.seed, m, car.powertrain);
+  if (car.powertrain) total *= (n.pt[car.powertrain] ?? 1) * (R.pt[car.powertrain] ? interp(R.years, R.pt[car.powertrain], year) : 1) * ptInfraMult(state.seed, m, car.powertrain, rid);
   if (car.powertrain === EV) total *= evDemandMult(state, car, year);
   return total;
 }
