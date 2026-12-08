@@ -169,7 +169,7 @@ describe('7.11.0 권역 규제(한 체계)·환율', () => {
 describe('7.11.0 옛 저장(형식 28)·봇·임원', () => {
   it('형식 28 → 29: 새 칸 없음, 왕복이 같고 이어서 돌아간다', () => {
     const d = raw(); expect(d.saveVersion).toBe(28);
-    const g = Game.fromJSON(raw()), s = g.state; expect(s.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(29);
+    const g = Game.fromJSON(raw()), s = g.state; expect(s.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(30);
     expect(s.world!.regions.some((r) => r.jv || r.lab)).toBe(false);
     const back = Game.fromJSON(g.toJSON());
     for (let i = 0; i < 3; i++) { toMonthEnd(g); toMonthEnd(back); }
@@ -189,9 +189,9 @@ describe('7.11.0 옛 저장(형식 28)·봇·임원', () => {
     for (let i = 0; i < 6; i++) toMonthEnd(g);
     expect(s.execs!.reports.some((r) => r.kind === 'worldJV' && (r.key === 'ind' || r.key === 'sa'))).toBe(true);
   });
-  it('봇 40년(시드 1): 관세 높은 권역에 합작으로 들어가고, 전략형·현지 연구소를 쓴다', () => {
+  it('봇 42년(시드 1): 관세 높은 권역에 합작으로 들어가고, 전략형·현지 연구소를 쓴다', () => { // 7.12.0 40 → 42년: 경쟁사가 늘어 경로가 바뀌어 첫 연구소가 2007 → 2011년
     const g = Game.create({ seed: 1, difficulty: 'normal' }), b = steadyExec(BOT);
-    for (let w = 0; w < 40 * 12 * config.time.weeksPerMonth; w++) { b.step(g); g.tick(); }
+    for (let w = 0; w < 42 * 12 * config.time.weeksPerMonth; w++) { b.step(g); g.tick(); }
     const s = g.state, R = s.world!.regions;
     expect(s.history.some((h) => h.cmd.type === 'formJV')).toBe(true);
     expect(R.find((r) => r.id === 'ind')).toBeTruthy();

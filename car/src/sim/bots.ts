@@ -19,6 +19,7 @@ import { rescueOptions } from './insight';
 import { DELEGATIONS, execSkill, monthlyFixed, seatsOf } from './execs';
 import { compareToPrev, latestGen, launchAvgGrade } from './lifecycle';
 import { buyableTechs, listError, rivalRelations } from './rivalry';
+import { coopPlan } from './coop';
 import { autoKinds } from './autodecide';
 import { nemChoiceError, nemRoom } from './nemesis';
 import { SUB_KINDS, autoSpec, badgeCost, foundError, isDirect, newModelName, slotError, subFunds, subPlanPreview, areaBodies } from './subs';
@@ -64,6 +65,8 @@ export interface SteadyOptions {
   subDirect?: boolean; // 3.1.0: 브랜드 자회사를 직접 운영(빈 차급에 본사 차 배지 또는 직접 기획, subs와 함께)
   crisis?: 'delegate' | 'active' | 'passive'; // 6.1.0 측정용(위기 사건이 켜진 판): delegate = 재무 임원 '위기 자동 대응' 위임(steadyExec, 재무 자리는 이 위임만 켬), active = 대비 수단을 모두 켜고 늘 가장 적극적인 대응, passive = 늘 가장 소극적인 대응. 생략하면 기본 선택(가운데)
   autoDecide?: boolean; // 3.7.0: 결정 자동 승인을 모두 켜고 결정 창에 답하지 않는다(안전선에 걸린 것은 4주 뒤 기본 선택)
+  jv?: 'keep' | 'buy'; // 7.12.0 측정용: keep = 합작 지분을 끝까지 사지 않는다, buy = 살 수 있으면(현금 여유) 바로 산다. 빼면 7.11.0 기준(값이 상대 몫 botYears년 치 이하)
+  coop?: 'direct' | 'delegate'; // 7.12.0 측정용: direct = 달마다 coopPlan대로 경쟁사 협력을 맺는다, delegate = 기획 임원 '경쟁사 협력 자동 운영' 위임(steadyExec). 빼면 쓰지 않는다
   rivalry?: boolean; // 3.5.0: 경쟁사 인재 영입·기술 제휴(기술 구매)·자회사 상장·경쟁사 인수를 쓴다(선택, 기존 균형 봇은 쓰지 않는다)
   future?: 'low' | 'full' | 'delegate' | 'boost'; // 5.8.0 측정용: 열린 미래 기술 과제를 달마다 낮음 / 전력으로, delegate = 연구소장 '미래 기술 투자 자동 조정' 위임(steadyExec), boost = 전력 + 전용 연구소(현금이 건설비 + 운영비 12개월 치 이상이면 다음 등급) + 직속 전담팀 배치(elite와 함께, 남은 진척이 가장 큰 과제) + 공동 개발(기술 제휴가 있으면, rivalry와 함께)
   special?: 'concept' | 'all' | 'delegate'; // 5.9.0 측정용: concept = 콘셉트카만(24개월마다, 현금의 10% 안 가장 큰 단계), all = + 초고급차(8년마다, 현금의 15% 안, 고급 브랜드 이름·전담팀)·맞춤 제작 부서(현금의 20% 안이면 다음 등급), delegate = 기획 임원 '콘셉트카·특별 주문 자동 처리' 위임 + 부서는 all처럼(steadyExec)
@@ -112,7 +115,8 @@ export function steady(opts: Partial<SteadyOptions> = {}): Bot {
       if (o.rescue) rescue(g);
       if (o.subs && g.state.week % config.time.weeksPerMonth === 0) { manageSubs(g, o.lux === 'none'); if (o.lux === 'rare' || o.lux === 'mass') manageLux(g, o.lux); if (o.lux575 && (o.lux === 'rare' || o.lux === 'mass')) manageLux575(g, o.lux); if (o.subDirect) manageSubsDirect(g); }
       if (o.rivalry && g.state.week % config.time.weeksPerMonth === 0) manageRivalry(g);
-      if (o.world && g.state.week % config.time.weeksPerMonth === 0) { manageWorld(g, o.corpMax ?? 3); if (o.world2) manageWorld2(g, (o.facMax ?? 7) >= 8); }
+      if (o.coop === 'direct' && g.state.week % config.time.weeksPerMonth === 0) for (const c of coopPlan(g.state)) g.command(c); // 7.12.0
+      if (o.world && g.state.week % config.time.weeksPerMonth === 0) { manageWorld(g, o.corpMax ?? 3); if (o.world2) manageWorld2(g, (o.facMax ?? 7) >= 8, o.jv); }
       if (o.elite && g.state.week % config.time.weeksPerMonth === 0) manageElite(g);
       if (o.motor && g.state.week % config.time.weeksPerMonth === 0) manageMotor(g, o.motor, !!o.motorElite);
       if (o.future && o.future !== 'delegate' && g.state.week % config.time.weeksPerMonth === 0) manageFuture(g, o.future);
@@ -147,11 +151,11 @@ export const noResearch = (opts: Partial<SteadyOptions> = {}): Bot => ({ ...stea
 /** 임원을 쓰는 신중(0.7.0 균형 점검): 신중과 같고, 달 첫 주마다 위임이 있는 빈 임원 자리(인사·생산·연구소장)를 채운다(위임을 켤 수 있는 직원이 있으면 임명, 없으면 공고를 내 가장 나은 후보를 채용),
  *  켤 수 있는 위임을 모두 켜고, 교체 고용 제안은 승인한다. 그 밖의 제안(보고)은 읽기만 한다 */
 export const steadyExec = (opts: Partial<SteadyOptions> = {}): Bot => {
-  const base = steady(opts), order: ExecRole[] = [...EXEC_ORDER, ...(opts.world2 ? ['world' as const] : []), ...(opts.motor === 'delegate' ? ['market' as const] : []), ...(opts.special === 'delegate' || opts.mobility === 'delegate' || opts.land === 'delegate' || opts.unveil === 'delegate' || opts.unveil === 'seat' || opts.nemesis === 'delegate' ? ['product' as const] : []), ...(opts.crisis === 'delegate' ? ['finance' as const] : [])]; // 6.1.0 위기 자동 대응 // 5.5.0 2부 봇은 해외 담당도 채운다
-  return { name: 'steadyExec', step(g) { base.step(g); if (g.state.week % config.time.weeksPerMonth === 0) manageExecs(g, order, opts.future === 'delegate', opts.special === 'delegate', opts.mobility === 'delegate', opts.land === 'delegate', opts.unveil === 'delegate', opts.nemesis === 'delegate'); } }; // 5.8.0 미래 기술 위임은 future: 'delegate'일 때만 켠다(기존 봇 결과 그대로)
+  const base = steady(opts), order: ExecRole[] = [...EXEC_ORDER, ...(opts.world2 ? ['world' as const] : []), ...(opts.motor === 'delegate' ? ['market' as const] : []), ...(opts.special === 'delegate' || opts.mobility === 'delegate' || opts.land === 'delegate' || opts.unveil === 'delegate' || opts.unveil === 'seat' || opts.nemesis === 'delegate' || opts.coop === 'delegate' ? ['product' as const] : []), ...(opts.crisis === 'delegate' ? ['finance' as const] : [])]; // 6.1.0 위기 자동 대응 // 5.5.0 2부 봇은 해외 담당도 채운다
+  return { name: 'steadyExec', step(g) { base.step(g); if (g.state.week % config.time.weeksPerMonth === 0) manageExecs(g, order, opts.future === 'delegate', opts.special === 'delegate', opts.mobility === 'delegate', opts.land === 'delegate', opts.unveil === 'delegate', opts.nemesis === 'delegate', opts.coop === 'delegate'); } }; // 5.8.0 미래 기술 위임은 future: 'delegate'일 때만 켠다(기존 봇 결과 그대로)
 };
 const EXEC_ORDER: ExecRole[] = ['hr', 'production', 'research']; // 봇은 제안을 읽지 않으므로 위임이 있는 자리만 채운다
-function manageExecs(g: Game, order = EXEC_ORDER, future = false, special = true, mobility = false, land = false, unveil = false, nem = false): void {
+function manageExecs(g: Game, order = EXEC_ORDER, future = false, special = true, mobility = false, land = false, unveil = false, nem = false, coop = false): void {
   const s = g.state, X = config.exec;
   for (const role of order) {
     const yearProfit = s.ledger.slice(-config.time.monthsPerYear).reduce((a, e) => a + e.profit, 0);
@@ -163,7 +167,7 @@ function manageExecs(g: Game, order = EXEC_ORDER, future = false, special = true
     const best = (s.execs?.candidates ?? []).filter((c) => c.role === role).sort((a, b) => b.skill - a.skill || a.id - b.id)[0];
     if (best) g.command({ type: 'hireExec', role, candidateId: best.id });
   }
-  for (const role of order) if (s.execs?.seats[role]) for (const d of DELEGATIONS[role]) if ((future || d.key !== 'autoFuture') && (special || d.key !== 'autoSpecial') && (mobility || d.key !== 'autoMobility') && (land || d.key !== 'autoLandmark') && (unveil || d.key !== 'autoUnveil') && (nem || d.key !== 'autoNemesis') && (role !== 'finance' || d.key === 'autoCrisis') && !s.execs.delegations[role]?.includes(d.key)) g.command({ type: 'setDelegation', role, key: d.key, on: true });
+  for (const role of order) if (s.execs?.seats[role]) for (const d of DELEGATIONS[role]) if ((future || d.key !== 'autoFuture') && (special || d.key !== 'autoSpecial') && (mobility || d.key !== 'autoMobility') && (land || d.key !== 'autoLandmark') && (unveil || d.key !== 'autoUnveil') && (nem || d.key !== 'autoNemesis') && (coop || d.key !== 'autoCoop') && (role !== 'finance' || d.key === 'autoCrisis') && !s.execs.delegations[role]?.includes(d.key)) g.command({ type: 'setDelegation', role, key: d.key, on: true });
   for (const r of s.execs?.replacements ?? []) if (r.status === 'proposed') g.command({ type: 'approveReplacement', id: r.id });
 }
 
@@ -257,7 +261,7 @@ function manageWorld(g: Game, corpMax: number): void {
   }
 }
 /** 5.5.0 2부 봇: 무역 협정은 자동 승인(규칙대로: 아끼는 관세가 로비 비용보다 크면 로비), 현지 공장은 다음 등급이 지난달 수출의 60% 이상을 맡고 아끼는 관세·운송비가 유지비보다 크면 짓는다 */
-function manageWorld2(g: Game, fac8: boolean): void {
+function manageWorld2(g: Game, fac8: boolean, jv?: 'keep' | 'buy'): void {
   const s = g.state, reserve = fixedCost(s) * B.reserveMonths;
   if (s.world && !s.autoDecide?.on.includes('tradeDeal')) g.command({ type: 'setAutoDecide', kind: 'tradeDeal', on: true });
   for (const r of [...(s.world?.regions ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1))) {
@@ -266,13 +270,13 @@ function manageWorld2(g: Game, fac8: boolean): void {
     if (plantError(s, r.id) || s.cash < plantCost(r.id, lv) + reserve || r.sold - (r.plant?.made ?? 0) < plantCapOf(lv) * 0.6) continue;
     if (plantSaveEstimate(s, r.id, lv) > plantUpkeep(r.id, lv)) g.command({ type: 'buildPlant', region: r.id });
   }
-  if (config.world.p2.on) manageWorld3(g, reserve);
+  if (config.world.p2.on) manageWorld3(g, reserve, jv);
 }
 /** 7.11.0 봇: 합작 지분 인수(값이 최근 12개월 상대 몫 × botYears 이하), 현지 연구소(늘어나는 이익 × payback개월이 투자비보다 클 때, 운영비를 두 배로 남기고), 현지 전략 모델(늘어나는 이익 × 48개월이 개발비의 2배 이상, 한 달 한 대) */
-function manageWorld3(g: Game, reserve: number): void {
+function manageWorld3(g: Game, reserve: number, jv?: 'keep' | 'buy'): void {
   const s = g.state, X = config.world.p2;
   for (const r of [...(s.world?.regions ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    if (r.jv) { const p = jvPrice(s, r); if (s.cash >= p + reserve && p <= jvTake12(s, r.id) * X.jv.botYears) g.command({ type: 'buyoutJV', region: r.id }); }
+    if (r.jv && jv !== 'keep') { const p = jvPrice(s, r); if (s.cash >= p + reserve && (jv === 'buy' || p <= jvTake12(s, r.id) * X.jv.botYears)) g.command({ type: 'buyoutJV', region: r.id }); } // 7.12.0 측정: keep = 끝까지 합작, buy = 살 수 있으면 바로
     const lv = labLevel(r) + 1;
     if (lv <= X.lab.cost.length && !localLabError(s, r.id) && s.cash >= labCost(r.id, lv) + reserve * 2 && labGain(s, r) * X.payback > labCost(r.id, lv)) g.command({ type: 'investLab', region: r.id });
   }

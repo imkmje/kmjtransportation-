@@ -41,7 +41,7 @@ function rawHistory(s: CarState, ri: number, body: string): RivalGen[] {
   const r = s.rivals[ri], md = r.models[body], cell = defOf(r.id).cells[body] ?? 0, key = bodyKey(body), noise = rivalNoise(r.id);
   const out: RivalGen[] = [];
   for (let n = md.n, start = md.start; n >= 0; n--) {
-    if (n < md.n) start -= rivalCycle(s.seed, ri, body, n);
+    if (n < md.n) start -= rivalCycle(s.seed, ri, body, n, r.id);
     const late = hashFirst(r.id, body);
     const nz = n === md.n ? md.base - rivalBase(Math.max(0, start)) - cell : n > 0 ? (hash01(s.seed, 3, ri, key, n) * 2 - 1) * noise : late ? (hash01(s.seed, 4, ri, key) * 2 - 1) * noise : 0;
     const d = cell + nz;

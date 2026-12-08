@@ -33,10 +33,11 @@ describe('3.6.0 인수 창: 본사 판매 변화 예상', () => {
 describe('3.6.0 인수 브랜드 매각', () => {
   it('인수 브랜드를 팔면 그 회사가 경쟁사로 돌아오고(인수됨 해제) 라인업이 그대로 있으며, 다시 인수할 수 있다', () => {
     const g = load(), s = g.state; s.cash = 1e10;
-    const id = activeRivals(s)[0].id, n0 = activeRivals(s).length;
+    const id = activeRivals(s)[0].id;
     ok(g.command({ type: 'acquireRival', rivalId: id }));
     expect(isOut(s, id)).toBe(true);
     for (let i = 0; i < 12; i++) g.tick();
+    const n0 = activeRivals(s).length + 1; // 7.12.0: 옛 저장은 그사이 새 경쟁사가 달마다 한 곳씩 들어오므로 팔기 직전 수로 센다
     const sub = s.subs!.find((x) => x.from === id)!, bodies = Object.keys(s.rivals.find((r) => r.id === id)!.models).sort();
     ok(g.command({ type: 'sellSubsidiary', subId: sub.id }));
     expect(isOut(s, id)).toBe(false); expect(activeRivals(s).length).toBe(n0);

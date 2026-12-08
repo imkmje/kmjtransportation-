@@ -8,7 +8,7 @@ import { genCostMult } from './derive';
 import { equipOf, optPerCar } from './equip';
 import { addNews, eraNow, eraTimeline, marketMult, optionTech, regionInfra, regulationsNow } from './events';
 import { josa } from './josa';
-import { carBasePrice, cellMonthly, cellNorm, currentEdition, interp, monthlyDemand, regionRivalPull, rivalBase, rivalCellA, toSaleCar, type SaleCar } from './market';
+import { carBasePrice, cellMonthly, cellNorm, currentEdition, interp, monthlyDemand, regionNorm, regionRivalPull, rivalBase, rivalCellA, rivalReach, toSaleCar, type SaleCar } from './market';
 import { diffOf } from './difficulty';
 import { ptCostAdd } from './research';
 import { monthOf, monthTime, yearOf, yearOfMonth } from './time';
@@ -17,7 +17,7 @@ import { won } from './won';
 import { delegationOn, execSkill } from './execs';
 import { hash01 } from './rng';
 import { motorAw } from './motor';
-import type { CarState, Command, CommandResult, GameEvent, GenWorld, Generation, LedgerWorld, LocalPlant, PendingChoice, TradeMod, WorldRegion } from './types';
+import type { CarState, Command, CommandResult, GameEvent, GenWorld, Generation, LedgerWorld, LocalMaker, LocalPlant, PendingChoice, TradeMod, WorldRegion } from './types';
 import { landRegionAw, traitAdd } from './trait';
 
 const W = config.world, X2 = W.p2;
@@ -666,16 +666,24 @@ export function regionCars(s: CarState, rid: string): RegionCarView[] {
 }
 /** 권역 경쟁사 순위(대략 점유: 차급 규모 × 그 차급의 A^지수 몫, 고객층·사건은 무시). 내 회사·기타 현지 업체 포함 */
 export interface RankRow { id: string; name: string; share: number; mine?: true; local?: true; maker?: true; sub?: true; color?: string; model?: string } // maker(5.5.0): 현지 경쟁사(model: 가장 강한 차급의 모델), sub: 내 자회사
+/** 7.12.0 권역의 현지 경쟁사: 자료(regions.json makers) + 본거지에서 활동하지만 아직 국내·세계에 나오지 않은 경쟁사(rivals.json since ≤ 지금, 몫 config.rivals.homeShare, 표시용).
+ *  s를 빼면 자료만 */
+export function makersOf(rid: string, s?: Pick<CarState, 'rivals' | 'week'>): (LocalMaker & { major?: true })[] {
+  const base = regionById(rid).makers ?? [];
+  if (!s) return base;
+  const y = yearOf(s.week), pre = RIVALS.filter((d) => d.home === rid && d.since !== undefined && d.since <= y && !s.rivals.some((r) => r.id === d.id));
+  return pre.length ? [...base, ...pre.map((d) => ({ id: d.id, name: d.name, trait: d.trait, desc: d.desc, color: d.color, share: config.rivals.homeShare, cells: d.cells, models: d.models, major: true as const }))] : base;
+}
 /** 5.5.0 현지 업체 몫(local)을 현지 경쟁사와 나머지('기타')로 나눈 비율: 현지 경쟁사 j = share_j × (1 + 강약)^지수, 기타 = 1 − Σ share. 합은 1(권역 경쟁 합은 4.0.0과 같다) */
-export function localSplit(rid: string, body: string): { id: string; f: number }[] {
-  const mk = regionById(rid).makers ?? [], e = config.market.shareExp, w = mk.map((x) => ({ id: x.id, v: x.cells[body] === undefined ? 0 : x.share * Math.max(0, 1 + x.cells[body]) ** e }));
+export function localSplit(rid: string, body: string, s?: Pick<CarState, 'rivals' | 'week'>): { id: string; f: number }[] {
+  const mk = makersOf(rid, s), e = config.market.shareExp, w = mk.map((x) => ({ id: x.id, v: x.cells[body] === undefined ? 0 : x.share * Math.max(0, 1 + x.cells[body]) ** e }));
   const rest = Math.max(0, 1 - mk.reduce((a, x) => a + x.share, 0)), tot = w.reduce((a, x) => a + x.v, rest);
   return tot > 0 ? [...w.map((x) => ({ id: x.id, f: x.v / tot })), { id: 'local', f: rest / tot }] : [{ id: 'local', f: 1 }];
 }
 /** 현지 경쟁사의 가장 강한 차급과 모델 이름 */
-export const makerTop = (rid: string, id: string): { body: string; model: string } | null => { const x = regionById(rid).makers?.find((y) => y.id === id); if (!x) return null; const b = Object.keys(x.cells).sort((a, c) => x.cells[c] - x.cells[a] || (a < c ? -1 : 1))[0]; return { body: b, model: x.models[b] }; };
+export const makerTop = (rid: string, id: string, s?: Pick<CarState, 'rivals' | 'week'>): { body: string; model: string } | null => { const x = makersOf(rid, s).find((y) => y.id === id); if (!x) return null; const b = Object.keys(x.cells).sort((a, c) => x.cells[c] - x.cells[a] || (a < c ? -1 : 1))[0]; return { body: b, model: x.models[b] }; };
 /** 5.5.0 권역의 현지 경쟁사 소개(강한 차급 순 모델 3개) */
-export const regionMakers = (rid: string) => (regionById(rid).makers ?? []).map((x) => ({ id: x.id, name: x.name, trait: x.trait, desc: x.desc, color: x.color,
+export const regionMakers = (rid: string, s?: Pick<CarState, 'rivals' | 'week'>) => makersOf(rid, s).map((x) => ({ id: x.id, name: x.name, trait: x.trait, desc: x.desc, color: x.color, major: !!x.major,
   models: Object.keys(x.cells).sort((a, b) => x.cells[b] - x.cells[a] || (a < b ? -1 : 1)).slice(0, 3).map((b) => ({ body: b, name: x.models[b] })) }));
 /** 7.4.0 권역 칸별 경쟁 판매 어림(대/월, 내 회사·자회사 몫을 빼기 전): 경쟁사(id)·현지 경쟁사(mk:id)·기타(local). rest: 내 회사·자회사 몫을 뺀 비율 */
 export function regionCellRows(s: CarState, rid: string, m = monthOf(s.week)): { rows: { id: string; body: string; v: number }[]; rest: number; size: number } {
@@ -684,17 +692,17 @@ export function regionCellRows(s: CarState, rid: string, m = monthOf(s.week)): {
   for (const body of Object.keys(R.bodyShare)) {
     const cell = cellMonthly(body, t, rid);
     if (cell <= 0) continue;
-    const tot = regionRivalPull(s, rid, body, m, true), rm = diffOf(s).rivalMult, loc = R.local * (rivalBase(m) * rm) ** e, norm = cellNorm(s.rivals, s.seed, body, m);
+    const tot = regionRivalPull(s, rid, body, m, true), rm = diffOf(s).rivalMult, loc = R.local * (rivalBase(m) * rm) ** e, norm = cellNorm(s.rivals, s.seed, body, m), k = regionNorm(s, rid, body, m, norm);
     for (const x of s.rivals) if (x.models[body] && !s.rivalry?.out.includes(x.id)) {
-      const a = rivalCellA(s.rivals, s.seed, x, body, m, norm) * (RIVALS.find((d) => d.id === x.id)?.regions[rid] ?? 1) * rm, share = tot > 0 ? a ** e / tot : 0;
-      rows.push({ id: x.id, body, v: cell * share });
+      const a = rivalCellA(s.rivals, s.seed, x, body, m, norm) * rivalReach(x.id, rid, m) * rm, share = tot > 0 ? a ** e * k / tot : 0;
+      if (share > 0) rows.push({ id: x.id, body, v: cell * share });
     }
-    for (const x of localSplit(rid, body)) rows.push({ id: x.id === 'local' ? 'local' : `mk:${x.id}`, body, v: cell * (tot > 0 ? (loc * x.f) / tot : 0) });
+    for (const x of localSplit(rid, body, s)) rows.push({ id: x.id === 'local' ? 'local' : `mk:${x.id}`, body, v: cell * (tot > 0 ? (loc * x.f) / tot : 0) });
   }
   return { rows, rest: Math.max(0, 1 - (regionOf(s, rid)?.share ?? 0) - subShare), size };
 }
 export function regionRanking(s: CarState, rid: string): RankRow[] {
-  const R = regionById(rid), m = monthOf(s.week), size = regionMarket(s, rid, m);
+  const m = monthOf(s.week), size = regionMarket(s, rid, m);
   const r = regionOf(s, rid), mineShare = r?.share ?? 0, acc = new Map<string, number>();
   const subs = (s.subs ?? []).filter((x) => (x.abroad?.[rid]?.sold ?? 0) > 0).sort((a, b) => a.id - b.id);
   let local = 0;
@@ -702,7 +710,7 @@ export function regionRanking(s: CarState, rid: string): RankRow[] {
   for (const x of C.rows) if (x.id === 'local') local += x.v; else acc.set(x.id, (acc.get(x.id) ?? 0) + x.v);
   const scale = size > 0 ? C.rest / size : 0;
   const out: RankRow[] = s.rivals.filter((x) => acc.has(x.id)).map((x) => ({ id: x.id, name: x.name, share: (acc.get(x.id) ?? 0) * scale }));
-  for (const x of R.makers ?? []) out.push({ id: x.id, name: x.name, share: (acc.get(`mk:${x.id}`) ?? 0) * scale, maker: true, color: x.color, model: makerTop(rid, x.id)?.model });
+  for (const x of makersOf(rid, s)) out.push({ id: x.id, name: x.name, share: (acc.get(`mk:${x.id}`) ?? 0) * scale, maker: true, color: x.color, model: makerTop(rid, x.id, s)?.model });
   out.push({ id: 'local', name: '기타 현지 업체', share: local * scale, local: true });
   for (const x of subs) out.push({ id: `sub:${x.id}`, name: x.name, share: x.abroad![rid].sold / size, sub: true, color: x.color });
   if (r) out.push({ id: 'mine', name: s.companyName, share: mineShare, mine: true });

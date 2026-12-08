@@ -2,6 +2,7 @@
 import { equipOf, expectEffect } from '../src/sim/equip';
 import { yearOf } from '../src/sim/time';
 import { describe, it, expect, vi } from 'vitest';
+import { coopPlan } from '../src/sim/coop';
 import { readFileSync } from 'node:fs';
 import { Game, allGens, linesUsed, sellingGens } from '../src/sim/game';
 import { steady, steadyExec } from '../src/sim/bots';
@@ -126,6 +127,7 @@ const CHECK: Record<string, (s: CarState, r: ReturnType<typeof execReports>[numb
   build: (s, r) => { const [body, seg] = r.key.split(':'); return r.facts.length < 2 || r.facts[1].includes(`예상 월 판매 ${marketIdea(s, body, seg).sales}대`); },
   adUp: (s, r) => { const g = allGens(s).find((x) => x.id === r.goto!.id)!; return g.awareness < X.market.lowAwareness; },
   adDown: (s, r) => { const g = allGens(s).find((x) => x.id === r.goto!.id)!; return g.marketing >= 2 && g.lostSales >= 1; },
+  coopIdea: (s, r) => coopPlan(s).length === Number(r.text.match(/협력이 (\d+)건/)?.[1]), // 7.12.0
   expectEquip: (s, r) => { const g = allGens(s).find((x) => x.id === r.goto!.id)!, fx = expectEffect(equipOf(currentEdition(g)), g.body, yearOf(s.week)); return fx.missing.length + fx.optOnly.length > 0; }, // 1.1.0
 };
 
@@ -390,7 +392,7 @@ describe('결정론·저장', () => {
       expect(execInfo(g.state).used).toBe(0);
       ok(g.command({ type: 'appointExec', role: 'hr', staffId: g.state.staff[0].id }));
       toMonthEnd(g);
-      expect(g.state.saveVersion).toBe(29);
+      expect(g.state.saveVersion).toBe(30);
     }
   });
 });

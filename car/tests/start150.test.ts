@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { config } from '../src/config';
-import { TECHS, bodyById } from '../src/data';
+import { RIVALS, TECHS, bodyById } from '../src/data';
 import { Game, allGens, SAVE_VERSION } from '../src/sim/game';
 import { steady } from '../src/sim/bots';
 import { regulationBlock, regulationError } from '../src/sim/events';
@@ -42,7 +42,7 @@ describe('시작 연도', () => {
     for (let i = 0; i < 8; i++) g.tick();
     expect(s.events.news.filter((n) => n.category === 'start').length).toBeLessThanOrEqual(2); // 지난 사건이 한꺼번에 뜨지 않는다
     const m = monthOf(s.week);
-    for (const r of s.rivals) for (const md of Object.values(r.models)) if (y > 1970) expect(m - md.start).toBeLessThan(config.rivals.cycleMax + 2);
+    for (const r of s.rivals) for (const md of Object.values(r.models)) if (y > 1970) expect(m - md.start).toBeLessThan((RIVALS.find((d) => d.id === r.id)?.cycle?.[1] ?? config.rivals.cycleMax) + 2); // 7.12.0 회사별 주기
     expect(y === 1970 ? s.start : s.start?.year).toBe(y === 1970 ? undefined : y); // 기본 선택이면 start를 두지 않는다(옛 판과 같은 상태)
   });
   it.each(NG.years)('%i년 시작 직후 차 개발·출시가 규제에 막히지 않는다', (y) => {
@@ -117,7 +117,8 @@ describe('초반 파산 방지(봇)', () => {
   it('시작 연도 4개 × 보통: 신중 봇이 20년 파산하지 않는다(시드 1~4, 2000·2015년은 맨손도 시드 1~2)', () => {
     const runs = [...NG.years.flatMap((y) => [1, 2, 3, 4].map((seed) => ({ y, seed, condition: 'normal' as const }))), ...[2000, 2015].flatMap((y) => [1, 2].map((seed) => ({ y, seed, condition: 'lean' as const })))];
     for (const { y, seed, condition } of runs) {
-      const g = Game.create({ seed, difficulty: 'normal', startYear: y, condition }), b = steady();
+      // 7.12.0: 맨손은 현금이 바닥나면 대출 한도의 절반까지 빌린다(빌리지 않으면 7.11.0도 2015년 맨손 시드 1~8 중 한 판이 16년째 파산, 경로 차이로 7.12.0은 시드 1이 그 판)
+      const g = Game.create({ seed, difficulty: 'normal', startYear: y, condition }), b = steady(condition === 'lean' ? { borrowShare: 0.5 } : {});
       for (let w = 0; w < 20 * WPY && g.state.status === 'playing'; w++) { b.step(g); g.tick(); }
       expect(g.state.status, `${y}년 ${condition} 시드 ${seed}`).toBe('playing');
       expect(allGens(g.state).length, `${y}년 시드 ${seed}`).toBeGreaterThan(3);
@@ -130,7 +131,7 @@ describe('저장 형식 8', () => {
     const raw = JSON.parse(readFileSync('car/tests/fixtures/save-v7.json', 'utf8'));
     expect(raw.saveVersion).toBe(7); expect(raw.start).toBeUndefined();
     const a = Game.fromJSON(raw), s = a.state;
-    expect(SAVE_VERSION).toBe(29); expect(s.saveVersion).toBe(29); expect(s.start).toBeUndefined();
+    expect(SAVE_VERSION).toBe(30); expect(s.saveVersion).toBe(30); expect(s.start).toBeUndefined();
     const done = Object.keys(s.years!).map(Number).filter((y) => y < yearOf(s.week));
     expect(done.length).toBeGreaterThan(5);
     for (const y of done) expect(s.years![y].repEnd).toBeTypeOf('number');

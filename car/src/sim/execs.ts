@@ -43,6 +43,7 @@ export const DELEGATIONS: Record<ExecRole, { key: string; label: string; note?: 
     { key: 'autoMobility', label: '모빌리티 사업 자동 운영', note: `해마다 1월(사업이 새로 열리면 그달) 열린 모빌리티 사업마다 국내부터 판매 법인이 있는 해외 권역까지, 진출비와 첫해 차 구입 어림이 지금 현금(운영비 ${config.mobility.reserveMonths}개월 치를 뺀 몫)의 ${Math.round(config.mobility.auto.share * 100)}% 안인 가장 큰 규모로 진출합니다. 진출한 지 ${config.mobility.auto.upMonths / 12}년이 지난 사업은 같은 기준으로 한 칸 키웁니다. 투입 차는 가장 맞는 판매 중인 차로 둡니다. 직접 정한 사업은 건드리지 않습니다(6.3.0).` },
     { key: 'autoLandmark', label: '랜드마크 자동 건설', note: `해마다 1월, 공사 중인 랜드마크가 없으면 지을 수 있는 것 가운데 건설비가 싼 것부터 하나 착공합니다. 건설비가 지금 현금(쌓인 개발비와 운영비 ${config.landmark.reserveMonths}개월 치를 뺀 몫)의 ${Math.round(config.landmark.auto.share * 100)}% 안일 때만 짓습니다. 해외 플래그십 전시관은 판매 법인이 있는 권역 가운데 지난달 판매가 가장 많은 곳에 짓습니다(6.4.0).` },
     { key: 'autoUnveil', label: '신차 공개 행사 자동 결정', note: `새 차종·풀체인지·파생 모델을 출시할 때 공개 행사를 정합니다. 행사비가 지금 현금(쌓인 개발비와 운영비 ${config.unveil.reserveMonths}개월 치를 뺀 몫)의 ${Math.round(config.unveil.auto.share * 100)}% 안인 가장 큰 규모로, 장소는 사전 계약이 가장 많이 붙는 곳으로 고릅니다. 연 행사와 사전 계약 대수는 보고함에 남습니다. 페이스리프트는 행사 없이 출시합니다(7.0.0).` },
+    { key: 'autoCoop', label: '경쟁사 협력 자동 운영', note: `달마다 맺을 수 있는 협력 가운데 이득만 있는 것을 맺습니다: 엔진 팔기(빈 자리만큼), 나온 지 2년 넘은 동력 엔진 사 오기(연구 중이 아닐 때), 설계 단계 새 차종·풀체인지의 공동 개발(그 차급에서 가장 약한 회사와), 기술 제휴 중인 회사와 공동 연구·기술 빌려주기. 숙적과는 맺지 않습니다.` },
     { key: 'autoNemesis', label: '숙적 영입·입찰 자동 결정', note: `숙적과 인재 영입 경쟁·인수 다툼이 생기면, 계약금·입찰가가 지금 현금(쌓인 개발비와 운영비 ${config.nemesis.reserveMonths}개월 치를 뺀 여유)의 ${Math.round(config.nemesis.auto.share * 100)}% 안인 가장 높은 단계를 고릅니다. 안 되면 건너뜁니다. 숙적을 바꾸는 일은 위임하지 않습니다.` }], finance: [{ key: 'autoPriceWar', label: '가격 전쟁 자동 대응', note: '경쟁사가 가격을 내리면, 버틸 때 줄어드는 판매가 인하 폭보다 크면 따라 내리고 아니면 가격을 지킵니다(3.5.0).' },
     { key: 'autoCrisis', label: '위기 자동 대응', note: `위기 사건이 생기면, 대응 비용이 지금 현금의 ${Math.round(config.crisis.delegate.cashShare * 100)}% 안이고 운영비 ${config.crisis.delegate.reserveMonths}개월 치가 남는 가장 적극적인 대응을 고릅니다. 현금 여유가 적으면 비용이 적은 대응을 고릅니다. 고른 결과는 보고함과 오늘 탭에 남습니다(6.1.0).` }],
   production: [{ key: 'autoAlloc', label: '생산 배분 자동 조정' }],
@@ -69,6 +70,7 @@ const KIND_TITLE: Record<string, string> = {
   autoLandmark: '랜드마크 자동 건설', // 6.4.0
   autoUnveil: '신차 공개 행사 자동 결정', // 7.0.0
   autoNemesis: '숙적 영입·입찰 자동 결정', // 7.1.0
+  autoCoop: '경쟁사 협력 자동 운영', coopIdea: '경쟁사 협력 제안', // 7.12.0
   replaceDone: '교체 고용 완료', replaceFail: '교체 고용 실패', replaceHold: '교체 고용 보류', replaceCancel: '교체 고용 취소', replaceWait: '교체 고용 대기',
 };
 

@@ -102,6 +102,28 @@ export function oldRegions(): () => void {
 /** 7.10.0: 새 권역을 잘라(7.9.0 권역 표로) fn을 돌린다(7.9.0 해시 비교용) */
 export function cut7100<T>(fn: () => T): T { const b = oldRegions(); try { return fn(); } finally { b(); } }
 /** 7.11.0: 세계 시장 확장 2부(합작 법인·현지 전략 모델·현지 연구소·권역 규제 목록·환율 흐름·판매 법인 이득 등급·유지비의 lateMult 제외·봇과 임원의 새 규칙)를 끈다. 되돌리는 함수를 돌려준다 */
-export function oldWorld2(): () => void { const X = config.world.p2, was = X.on; X.on = false; return () => { X.on = was; }; }
+export function oldWorld2(): () => void { const X = config.world.p2, was = X.on, r = oldRivals(); X.on = false; return () => { X.on = was; r(); }; } // 7.12.0 경쟁사 다양화·협력도 끈다(7.11.0 → 7.10.0 순서로 잘라 낸다)
 /** 7.11.0: 2부를 끄고 fn을 돌린다(7.10.0 해시 비교용) */
 export function cut7110<T>(fn: () => T): T { const b = oldWorld2(); try { return fn(); } finally { b(); } }
+/** 7.12.0: 경쟁사 다양화(새 경쟁사 6곳·세력 곡선·본거지 현지 경쟁사·고친 모델 이름)와 경쟁사 협력을 끈다. 이미 잘랐으면 아무것도 하지 않는다. 되돌리는 함수를 돌려준다 */
+export const RENAMED_7120: Record<string, Record<string, string>> = { porty: { sports: '머스탕' }, toyoda: { minivan: '시엔나', sedanC: '코로나도' } };
+export const MAKER_RENAMED_7120: Record<string, Record<string, string>> = { jilio: { suv: '보유에', cuv: '싱유에', sedanL: '싱루이' }, protom: { van: '주아라' }, kodra: { pickup: '바르도' } };
+export function oldRivals(): () => void {
+  const B = config.rivals.base6 as readonly string[];
+  if (RIVALS.every((r) => B.includes(r.id))) return () => {};
+  const undo: (() => void)[] = [];
+  const kept = RIVALS.map((r, i) => [i, r] as const).filter(([, r]) => !B.includes(r.id));
+  for (const [i] of [...kept].reverse()) RIVALS.splice(i, 1);
+  undo.push(() => { for (const [i, r] of kept) RIVALS.splice(i, 0, r); });
+  for (const r of RIVALS) {
+    const p = r.power; if (p) { delete r.power; undo.push(() => { r.power = p; }); }
+    for (const [b, n] of Object.entries(RENAMED_7120[r.id] ?? {})) { const now = r.models[b]; r.models[b] = n; undo.push(() => { r.models[b] = now; }); }
+  }
+  for (const R of REGIONS) for (const mk of R.makers ?? []) for (const [b, n] of Object.entries(MAKER_RENAMED_7120[mk.id] ?? {})) { const now = mk.models[b]; mk.models[b] = n; undo.push(() => { mk.models[b] = now; }); }
+  for (const [sid, old] of [['rally', { porty: 80, toyoda: 78, bmv: 72, hyundae: 70, hondi: 62 }], ['formula', { bmv: 84, hondi: 80, toyoda: 78, porty: 74, hyundae: 66 }]] as const) { const x = config.motorsport.series.find((y) => y.id === sid)!, now = x.rivals; x.rivals = { ...old }; undo.push(() => { x.rivals = now; }); }
+  const ind = REGIONS.find((r) => r.id === 'ind') as { tariff: number[]; priceMult: number } | undefined; if (ind) { const tf = ind.tariff, pm = ind.priceMult; ind.tariff = [0.6, 0.6, 0.45, 0.3, 0.18, 0.12, 0.1]; ind.priceMult = 0.9; undo.push(() => { ind.tariff = tf; ind.priceMult = pm; }); } // 7.12.0 인도권 관세·가격 배수
+  const C = config.coop as { on: boolean } | undefined, was = C?.on; if (C) C.on = false; undo.push(() => { if (C) C.on = was!; });
+  return () => { for (const u of undo.reverse()) u(); };
+}
+/** 7.12.0: 경쟁사 다양화·협력을 끄고 fn을 돌린다(7.11.0 해시 비교용) */
+export function cut7120<T>(fn: () => T): T { const b = oldRivals(); try { return fn(); } finally { b(); } }

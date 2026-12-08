@@ -58,9 +58,9 @@ describe('6.2.0 회사 성향', () => {
 
 describe('6.2.0 저장 형식 21', () => {
   it('형식 20 픽스처(6.1.0 코드): 성향 없음으로 열리고 한 번만 고를 수 있다, 안내는 확인할 때까지', () => {
-    const r = raw(20); expect(r.saveVersion).toBe(20); expect(SAVE_VERSION).toBe(29);
+    const r = raw(20); expect(r.saveVersion).toBe(20); expect(SAVE_VERSION).toBe(30);
     const g = Game.fromJSON(r), s = g.state;
-    expect(s.saveVersion).toBe(29); expect(s.trait).toBeUndefined(); expect(traitInfo(s)).toMatchObject({ id: 'none', canPick: true, notice: true }); expect(scenInfo(s)).toBeNull();
+    expect(s.saveVersion).toBe(30); expect(s.trait).toBeUndefined(); expect(traitInfo(s)).toMatchObject({ id: 'none', canPick: true, notice: true }); expect(scenInfo(s)).toBeNull();
     ok(g.command({ type: 'ackTrait' })); expect(traitInfo(s).notice).toBe(false); expect(traitInfo(s).canPick).toBe(true);
     const w0 = s.week; ok(g.command({ type: 'pickTrait', trait: 'quality' }));
     expect(s.trait).toEqual({ id: 'quality', since: w0, got: [] }); expect(traitInfo(s).canPick).toBe(false);
@@ -70,7 +70,7 @@ describe('6.2.0 저장 형식 21', () => {
   });
   it('형식 8~20이 모두 열리고 1년 이어진다', () => {
     for (let v = 8; v <= 20; v++) {
-      const g = Game.fromJSON(raw(v)); expect(g.state.saveVersion).toBe(29); expect(g.state.traitPick).toBeDefined();
+      const g = Game.fromJSON(raw(v)); expect(g.state.saveVersion).toBe(30); expect(g.state.traitPick).toBeDefined();
       months(g, 12); expect(g.state.status).toBe('playing');
     }
   });

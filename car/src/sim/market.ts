@@ -151,12 +151,33 @@ export function regionRivalPull(s: CarState, rid: string, body: string, m: numbe
   const key = `${rid}:${body}:${m}:${s.rivals.map((r) => r.models[body] ? `${r.models[body].n}@${r.models[body].start}` : '-').join(',')}:${s.rivalry?.out.join(',') ?? ''}:${s.difficulty ?? ''}`, c = pullCache.get(key); // 7.5.0 경쟁 모델(세대·출시 달)을 키에 넣는다: 월말이 새 모델로 바꾸기 전에 화면·어림이 채운 값을 정산이 쓰지 않게
   if (c !== undefined && !fresh) return c;
   const e = config.market.shareExp, rm = diffOf(s).rivalMult, norm = cellNorm(s.rivals, s.seed, body, m);
+  const k = regionNorm(s, rid, body, m, norm); // 7.12.0 권역 정규화: 새 경쟁사는 그 권역의 경쟁 몫을 나눠 가질 뿐(새 회사가 없으면 1)
   let v = regionById(rid).local * (rivalBase(m) * rm) ** e;
-  for (const r of s.rivals) if (r.models[body] && !s.rivalry?.out.includes(r.id)) v += (rivalCellA(s.rivals, s.seed, r, body, m, norm) * (defR(r.id).regions[rid] ?? 1) * rm) ** e;
+  for (const r of s.rivals) if (r.models[body] && !s.rivalry?.out.includes(r.id)) v += (rivalCellA(s.rivals, s.seed, r, body, m, norm) * rivalReach(r.id, rid, m) * rm) ** e * k;
   if (fresh) return v;
   if (pullCache.size > 4000) pullCache.clear();
   pullCache.set(key, v);
   return v;
+}
+/** 7.12.0 경쟁사의 권역 세기 배수: rivals.json regions × 진출 전이면 0(reach 연도, 없으면 처음부터) */
+export function rivalReach(id: string, rid: string, m: number): number {
+  const d = defR(id), y = d.reach?.[rid];
+  return y !== undefined && config.time.startYear + m / config.time.monthsPerYear < y ? 0 : d.regions[rid] ?? 1;
+}
+/** 7.12.0 권역 정규화 배수: 7.12.0에 더한 회사(config.rivals.base6 밖)가 있으면, 그 권역의 경쟁 합(기대 세기)이 원래 6곳만 있을 때와 같게 맞춘다.
+ *  새 회사가 없으면 1(7.11.0과 같은 값). 기대 세기 = 세기 몫 × max(0, 기본 A + 강약)^지수 × 권역 배수^지수(정규화 배수 포함) */
+export function regionNorm(s: CarState, rid: string, body: string, m: number, norm: number): number {
+  const B = config.rivals.base6 as readonly string[];
+  if (s.rivals.every((r) => B.includes(r.id) || !r.models[body])) return 1;
+  const b = rivalBase(m), e = config.market.shareExp, old = s.rivals.filter((r) => B.includes(r.id)), nb = cellNorm(old, s.seed, body, m);
+  let num = 0, den = 0;
+  for (const r of s.rivals) {
+    const d = defR(r.id), c = d.cells[body];
+    if (c === undefined || !r.models[body] || s.rivalry?.out.includes(r.id)) continue;
+    const w = presence(d, s.seed, m) * Math.max(0, b + c) ** e * rivalReach(r.id, rid, m) ** e;
+    den += w * norm ** e; if (B.includes(r.id)) num += w * nb ** e;
+  }
+  return den > 0 && num > 0 ? num / den : 1;
 }
 /** 3.0.0 한 차급의 자회사 모델 점유 점수 합(A^지수, 이번 달 값). 경쟁 몫 계산(본사 제 살 깎기·경쟁 모델 점유·자회사 판매)이 함께 쓴다 */
 export const subPull = (s: CarState, body: string, badge?: boolean): number => (s.subs ?? []).reduce((a, x) => a + x.models.reduce((b, md) => b + (md.body === body && (badge === undefined || (md.car?.how === 'badge') === badge) ? md.a ** config.market.shareExp : 0), 0), 0); // badge(3.1.0): true면 배지 모델만, false면 배지가 아닌 모델만
@@ -217,7 +238,10 @@ export const hashFirst = (id: string, body: string): boolean => !defR(id).legacy
 export const entryMonth = (seed: number, id: string): number => { const d = defR(id), j = config.rivals.entryJitter; return d.from === undefined ? -Infinity : (d.from - config.time.startYear) * config.time.monthsPerYear + Math.floor(hash01(seed, 91, bodyKey(id)) * (2 * j + 1)) - j; };
 /** 4.0.0 전기차 전문 회사의 세기 몫(0~1) */
 export const evPresence = (seed: number, m: number): number => Math.min(1, config.rivals.evFloor + chargingInfra(seed, m) * config.rivals.evPer);
-const presence = (d: RivalDef, seed: number, m: number): number => (d.ev ? evPresence(seed, m) : 1);
+/** 7.12.0 연대별 세력 곡선(rivals.json power, 없으면 1) */
+export const rivalPower = (d: RivalDef, m: number): number => (d.power ? interp(d.power.years, d.power.vals, config.time.startYear + m / config.time.monthsPerYear) : 1);
+/** 판매 계산에 드는 세기 몫: 전기차 전문 회사는 충전 인프라만큼(4.0.0) × 세력 곡선(7.12.0) */
+export const presence = (d: RivalDef, seed: number, m: number): number => (d.ev ? evPresence(seed, m) : 1) * rivalPower(d, m);
 /** 4.0.0 경쟁 세기 정규화 배수(차급마다): 지금 있는 회사들의 Σ 몫 × (기본 A + 강약)^지수가 처음 3곳의 합과 같아지게 */
 export function cellNorm(rivals: RivalState[], seed: number, body: string, m: number): number {
   const b = rivalBase(m), e = config.market.shareExp;
@@ -229,7 +253,8 @@ export function cellNorm(rivals: RivalState[], seed: number, body: string, m: nu
 /** 4.0.0 경쟁 차 한 칸의 판매 계산용 세기(정규화·전기차 몫 포함, 경쟁 2부 가감 전) */
 export function rivalCellA(rivals: RivalState[], seed: number, r: RivalState, body: string, m: number, norm = cellNorm(rivals, seed, body, m)): number {
   const d = defR(r.id);
-  return rivalA(r.models[body], m) * norm * (d.ev ? evPresence(seed, m) ** (1 / config.market.shareExp) : 1);
+  const p = presence(d, seed, m);
+  return rivalA(r.models[body], m) * norm * (p === 1 ? 1 : p ** (1 / config.market.shareExp)) * (r.sis?.[body] !== undefined && m < r.sis[body] ? 1 + config.coop.dev.boost : 1); // 7.12.0 공동 개발 자매 모델
 }
 /** 경쟁사의 성장(3단계 설계 결정 b): 경쟁 차 기본 A = 1970년 base에서 해마다 growth씩 올라 max에서 멈춘다. 새 모델을 낼 때의 달로 정한다 */
 export const rivalBase = (month: number): number => {
@@ -237,18 +262,20 @@ export const rivalBase = (month: number): number => {
   return Math.min(r.baseMax, r.base + (r.baseGrowth * month) / config.time.monthsPerYear);
 };
 export const bodyKey = (body: string): number => [...body].reduce((h, ch) => Math.imul(h, 31) + ch.charCodeAt(0), 7) >>> 0;
-export const rivalCycle = (seed: number, ri: number, body: string, n: number): number =>
-  config.rivals.cycleMin + Math.floor(hash01(seed, 1, ri, bodyKey(body), n) * (config.rivals.cycleMax - config.rivals.cycleMin + 1));
+export const rivalCycle = (seed: number, ri: number, body: string, n: number, id?: string): number => { // id(7.12.0): 회사별 주기 범위(rivals.json cycle)
+  const [lo, hi] = (id && RIVALS.find((x) => x.id === id)?.cycle) || [config.rivals.cycleMin, config.rivals.cycleMax];
+  return lo + Math.floor(hash01(seed, 1, ri, bodyKey(body), n) * (hi - lo + 1));
+};
 /** 이미 있던 칸 값(base)으로 첫 모델을 만든다. 출시 달은 0 이전으로 흩어 둔다(모든 경쟁 차가 한꺼번에 낡지 않게) */
-export function firstRivalModel(seed: number, ri: number, body: string, base: number): RivalModel {
-  const cycle = rivalCycle(seed, ri, body, 0);
+export function firstRivalModel(seed: number, ri: number, body: string, base: number, id?: string): RivalModel {
+  const cycle = rivalCycle(seed, ri, body, 0, id);
   return { n: 0, start: 0 - Math.floor(hash01(seed, 2, ri, bodyKey(body)) * cycle), cycle, base }; // 0 -: -0이 저장 왕복에서 0이 되어 상태 비교가 어긋나지 않게
 }
 /** 4.0.0 새로 나타나는 회사(또는 저장 변환으로 더하는 회사)의 첫 라인업: 첫 모델 출시를 m 이전 반 주기 안으로 흩는다. 강약 난수는 해시 */
 export function enterRival(seed: number, ri: number, id: string, m: number): RivalState {
   const d = defR(id), models: Record<string, RivalModel> = {};
   for (const body of Object.keys(d.cells).sort()) {
-    const md = firstRivalModel(seed, ri, body, 0), start = m + Math.floor(md.start / 2);
+    const md = firstRivalModel(seed, ri, body, 0, id), start = m + Math.floor(md.start / 2);
     models[body] = { ...md, start, base: rivalBase(Math.max(0, start)) + d.cells[body] + (hash01(seed, 4, ri, bodyKey(body)) * 2 - 1) * rivalNoise(id) };
   }
   return { id, name: d.name, cells: {}, models };
@@ -261,14 +288,14 @@ export function rivalA(md: RivalModel, month: number): number {
 }
 /** 매달: 등장할 때가 된 회사를 더하고(4.0.0), 주기가 끝난 칸은 새 모델(기본 A를 해시 난수로 다시 뽑음, 게임 난수 소비 없음), 그리고 칸 값 갱신(정규화 포함). ID·차체 순 */
 export function updateRivals(rivals: RivalState[], seed: number, month: number): void {
-  for (const d of RIVALS) if (d.from !== undefined && !rivals.some((r) => r.id === d.id) && month >= entryMonth(seed, d.id)) rivals.push(enterRival(seed, rivals.length, d.id, month));
+  for (const d of RIVALS) if (d.from !== undefined && !rivals.some((r) => r.id === d.id) && month >= entryMonth(seed, d.id)) { rivals.push(enterRival(seed, rivals.length, d.id, month)); break; } // 7.12.0 한 달에 한 곳(옛 저장은 지난 회사가 차례로 들어온다)
   rivals.forEach((st, ri) => {
     const def = RIVALS.find((x) => x.id === st.id);
     for (const body of Object.keys(st.models).sort()) {
       const md = st.models[body];
       if (month - md.start >= md.cycle) {
         const n = md.n + 1;
-        st.models[body] = { n, start: month, cycle: rivalCycle(seed, ri, body, n), base: rivalBase(month) + (def?.cells[body] ?? 0) + (hash01(seed, 3, ri, bodyKey(body), n) * 2 - 1) * rivalNoise(st.id) };
+        st.models[body] = { n, start: month, cycle: rivalCycle(seed, ri, body, n, st.id), base: rivalBase(month) + (def?.cells[body] ?? 0) + (hash01(seed, 3, ri, bodyKey(body), n) * 2 - 1) * rivalNoise(st.id) };
       }
     }
   });

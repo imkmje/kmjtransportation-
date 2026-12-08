@@ -11,7 +11,7 @@ import { REGION, bodyKey, cellMonthly, entryMonth, interp } from './market';
 import { regionInfra } from './events';
 import { hash01 } from './rng';
 import { rivalHistory } from './rivals';
-import { regionCellRows, regionOf } from './world';
+import { makersOf, regionCellRows, regionOf } from './world';
 import { monthOf, monthTime, yearOf, yearOfMonth } from './time';
 import type { CarState } from './types';
 
@@ -92,11 +92,11 @@ export function streetView(s: CarState, region: string, cap: number = C.cap.mid)
       let sum = 0, k = 0; for (let mm = from; mm <= to; mm++, k++) sum += survival(m - mm);
       if (k) add(acc, myCar(g), w.total * sum / k);
     }
-    const CR = regionCellRows(s, region, m), R = regionById(region);
+    const CR = regionCellRows(s, region, m);
     for (const x of CR.rows) {
       const v = x.v * CR.rest;
       if (x.id === 'local' || x.id.startsWith('mk:')) {
-        const mk = x.id === 'local' ? null : R.makers.find((y) => `mk:${y.id}` === x.id) ?? null, salt = hash01(s.seed, 41, bodyKey(x.id)) * C.makerCycle;
+        const mk = x.id === 'local' ? null : makersOf(region, s).find((y) => `mk:${y.id}` === x.id) ?? null, salt = hash01(s.seed, 41, bodyKey(x.id)) * C.makerCycle;
         spread(v, x.body, region, m, -Infinity, (mm, q) => {
           const y = yearOfMonth(mm), gy = y - Math.floor((y + salt) % C.makerCycle);
           add(acc, { key: `${mk ? x.id : 'l'}:${x.body}:${gy}`, kind: mk ? 'maker' : 'local', owner: mk ? x.id : 'local', name: mk ? mk.models[x.body] ?? bodyById(x.body).name : bodyById(x.body).name, company: mk?.name ?? '기타 현지 업체', body: x.body, year: gy, onSale: gy + C.makerCycle > year, seed: seedOf(s.seed, 42, bodyKey(x.id), bodyKey(x.body), gy), ...(mk ? { color: mk.color } : {}) }, q);

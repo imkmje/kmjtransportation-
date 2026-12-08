@@ -151,6 +151,8 @@ export const config = {
     // 전기차 전문 회사(rivals.json ev)는 세기 몫 = min(1, evFloor + 충전 인프라 × evPer)만큼만 센다(전기차가 퍼질수록 세진다). 등장 연도(from) ± entryJitter개월(시드 해시)
     refIds: ['hyundae', 'porty', 'toyoda'], evFloor: 0.15, evPer: 1.5, entryJitter: 12,
     lateCells: ['suvL', 'suvS', 'sedanC', 'offroader', 'van', 'roadster', 'cuv', 'super'], // 0.6.0에 더한 칸: 새 게임의 첫 모델 강약 난수를 게임 난수 대신 해시로 뽑는다(기존 시드의 난수 순서가 그대로)
+    // 7.12.0 경쟁사 다양화: 원래 6곳(이 밖의 회사가 권역에 있으면 권역 경쟁 합을 6곳 때로 맞춘다, market.regionNorm). homeShare: 본거지 진출 전 회사가 본거지 현지 업체 몫에서 갖는 비중(표시용)
+    base6: ['hyundae', 'porty', 'toyoda', 'bmv', 'hondi', 'tesler'], homeShare: 0.15,
     bodies780: ['sedanC', 'offroader', 'van', 'roadster', 'cuv', 'super'], // 7.8.0에 더한 차체(lateCells에도 넣어 해시로 뽑는다. 3.7.1 옛 모델 이름 변환의 칸 순서에서는 뺀다)
   },
   lifecycle: { // 8장
@@ -648,12 +650,12 @@ export const config = {
       { id: 'rally', name: '세계 랠리·내구', short: '랠리·내구', hq: 5, region: true, budget: [5000000, 10000000, 15000000, 20000000],
         bodies: ['sports', 'coupe', 'suvS', 'suv', 'suvL', 'pickup', 'offroader', 'cuv'], car: 12, researchPts: 12, fields: ['powertrain', 'body'],
         techs: ['pw_efi', 'pw_dohc', 'pw_vvt', 'pw_gdi', 'pw_turbo', 'pw_next', 'bd_abs', 'bd_suv', 'pr_sim', 'pr_ai', 'ec_hybrid2'],
-        rivals: { porty: 80, toyoda: 78, bmv: 72, hyundae: 70, hondi: 62 } as Record<string, number>, locals: true, localPower: { volksbagen: 74, chevore: 66, datta: 50 } as Record<string, number>,
+        rivals: { porty: 80, toyoda: 78, bmv: 72, hyundae: 70, landrobin: 62 } as Record<string, number>, locals: true, // 7.12.0 랠리의 다섯째 팀: 혼디 → 랜드로빈(같은 전력, 1993년 등장 전에는 빠진다) localPower: { volksbagen: 74, chevore: 66, datta: 50 } as Record<string, number>,
         rep: 6, sales: 0.08, salesMonths: 24, units: 800, limitedRep: 3 },
       { id: 'formula', name: '최상위 포뮬러', short: '포뮬러', hq: 6, region: false, budget: [30000000, 50000000, 75000000, 100000000],
         bodies: [] as string[], car: 0, researchPts: 24, fields: ['powertrain', 'body', 'eco'],
         techs: ['pw_dohc', 'pw_vvt', 'pw_gdi', 'pw_turbo', 'pw_next', 'bd_sports', 'pr_cad', 'pr_sim', 'pr_ai', 'pr_gigaCasting', 'ec_hybrid2', 'ec_battery3'],
-        rivals: { bmv: 84, hondi: 80, toyoda: 78, porty: 74, hyundae: 66 } as Record<string, number>, locals: false,
+        rivals: { bmv: 84, hondi: 80, toyoda: 78, porty: 74, ferraro: 66 } as Record<string, number>, locals: false, // 7.12.0 포뮬러의 다섯째 팀: 현다이 → 페라로(같은 전력)
         rep: 10, sales: 0.1, salesMonths: 24, units: 1500, limitedRep: 5 },
     ] as { id: string; name: string; short: string; hq: number; region: boolean; budget: number[]; bodies: string[]; car: number; researchPts: number; fields: string[]; techs: string[]; rivals: Record<string, number>; locals: boolean; localPower?: Record<string, number>; rep: number; sales: number; salesMonths: number; units: number; limitedRep: number }[],
   },
@@ -999,6 +1001,14 @@ export const config = {
   // 7.8.0 동력별 점유(시장 탭, 보기 전용). 경쟁사 차의 동력은 판매 계산에 없어 시대 곡선으로 어림한다(시드·달에서 다시 셈해 저장하지 않는다).
   // 경쟁 시장의 동력 몫 = 곡선(국내 기준, 그 동력이 나온 해부터) × 권역 동력 배수(regions.json pt) × 유행(market.json trend) × 시대 사건 동력 배수.
   // 전기는 곡선 × 충전 인프라 보급률. 가솔린(첫 동력)은 나머지(최소 gasMin). 회사 성격: 동력 배수(rival)를 곱해 합 1로 다시 맞춘다. 전기차 전문 회사(ev)는 전기 100%
+  // 7.12.0 경쟁사와의 협력(sim/coop.ts): 엔진 공급(팔기·사 오기), 공동 개발, 기술 제휴의 공동 연구·기술 빌려주기. 금액 만원, 기간 개월. 끊어도 벌칙 없음
+  coop: {
+    on: true, fromYear: 1980, hqMin: 3, repMin: 30, // 1980년부터, 본사 3등급·평판 30부터. 숙적과는 맺을 수 없다
+    engine: { sellRate: 0.05, sellMonths: 60, sellMax: 3, buyCost: 0.08 }, // 팔기: 달마다 그 동력 연구비 × 5%를 60개월, 동시에 3건. 사 오기: 그 동력 차 대당 원가 +8%(직접 연구를 마치면 저절로 끝)
+    dev: { share: 0.3, max: 2, months: 60, boost: 0.05 }, // 차 공동 개발: 개발비 30%를 상대가 낸다, 동시에 2건. 상대는 출시 달부터 60개월 그 차급에 자매 모델(점유 점수 +5%)
+    joint: { cut: 0.3 }, // 공동 연구(기술 제휴 한 건에 한 번): 남은 연구량 −30%, 연구비 30% 환급
+    lic: { rate: 0.05, months: 24, years: 6 }, // 기술 빌려주기(제휴 한 곳에 한 건): 최근 6년 안에 마친 내 기술, 달마다 연구비 × 5%를 24개월
+  },
   ptShare: {
     years: [1970, 1980, 1990, 2000, 2010, 2020, 2030, 2040, 2050],
     curve: {
@@ -1009,6 +1019,6 @@ export const config = {
       phev: [0, 0, 0, 0, 0.01, 0.05, 0.07, 0.04, 0.02], // 7.9.0 전기와 같이 충전 인프라 배수(ptInfraMult)를 곱한다
     } as Record<string, number[]>,
     gasMin: 0.02,
-    rival: { hyundae: { ev: 1.1, lpg: 1.6 }, porty: { diesel: 1.2, ev: 0.85, lpg: 0.6 }, toyoda: { hybrid: 1.9, ev: 0.8, phev: 1.2, lpg: 1.1 }, bmv: { diesel: 1.3, ev: 1.1, phev: 1.4, lpg: 0.3 }, hondi: { hybrid: 1.4, lpg: 0.8 } } as Record<string, Record<string, number>>,
+    rival: { hyundae: { ev: 1.1, lpg: 1.6 }, porty: { diesel: 1.2, ev: 0.85, lpg: 0.6 }, toyoda: { hybrid: 1.9, ev: 0.8, phev: 1.2, lpg: 1.1 }, bmv: { diesel: 1.3, ev: 1.1, phev: 1.4, lpg: 0.3 }, hondi: { hybrid: 1.4, lpg: 0.8 }, mercena: { diesel: 1.4, phev: 1.3, hybrid: 0.7, ev: 0.9, lpg: 0.2 }, suzuky: { lpg: 1.3, hybrid: 1.0, ev: 0.6, diesel: 0.8 }, ferraro: { diesel: 0.05, hybrid: 0.6, phev: 1.3, ev: 0.5, lpg: 0 }, isuzoo: { diesel: 2.0, lpg: 1.2, hybrid: 0.5, ev: 0.7, phev: 0.4 }, landrobin: { diesel: 1.5, phev: 1.25, ev: 0.7, hybrid: 0.8, lpg: 0.1 } } as Record<string, Record<string, number>>,
   },
 };

@@ -84,7 +84,7 @@ describe('7.4.0 시대 단계', () => {
 
 describe('7.4.0 sim 불변', () => {
   it('거리 구성을 읽어도 상태·이후 진행이 같다, 저장 형식 26 그대로', () => {
-    expect(SAVE_VERSION).toBe(29);
+    expect(SAVE_VERSION).toBe(30);
     const a = load(22), b = load(22), h0 = hash(a);
     for (const r of streetRegions(a.state).map((x) => x.id)) { streetView(a.state, r, 30); streetView(a.state, r, 60); if (r !== 'domestic' && streetRegions(a.state).find((x) => x.id === r)?.open) regionRanking(a.state, r); }
     expect(hash(a)).toBe(h0);

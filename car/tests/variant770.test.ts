@@ -158,15 +158,15 @@ describe('7.7.0 손익 이력', () => {
 
 describe('7.7.0 저장 형식 27', () => {
   it('형식 26 저장을 열면 27, 보조 없음·기록 없음, 한 달 뒤부터 쌓인다. 손익 이력은 출시 달부터', () => {
-    const r = raw(26); expect(r.saveVersion).toBe(26); expect(SAVE_VERSION).toBe(29);
-    const g = Game.fromJSON(r), s = g.state; expect(s.saveVersion).toBe(29);
+    const r = raw(26); expect(r.saveVersion).toBe(26); expect(SAVE_VERSION).toBe(30);
+    const g = Game.fromJSON(r), s = g.state; expect(s.saveVersion).toBe(30);
     expect(allGens(s).every((x) => x.segment2 === undefined && x.segSold === undefined && x.devFrom === undefined)).toBe(true);
     const x = sellingGens(s).find((y) => y.status === 'onSale')!, H = Q.pnlHistory(s, x.id)!;
     expect(H.devStart).toBeNull(); expect(H.line[0].month).toBe(x.launchMonth);
     expect(Q.genBuyers(x)).toBeNull();
     const m0 = monthOf(s.week); run(g, 2);
     const B = Q.genBuyers(x)!; expect(B.since).toBeGreaterThanOrEqual(m0); expect(B.last.length).toBeGreaterThan(0);
-    expect(JSON.parse(JSON.stringify(g.toJSON())).saveVersion).toBe(29);
+    expect(JSON.parse(JSON.stringify(g.toJSON())).saveVersion).toBe(30);
     const back = Game.fromJSON(JSON.parse(JSON.stringify(g.toJSON())));
     expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(g.toJSON()));
   });

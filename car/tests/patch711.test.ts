@@ -24,7 +24,7 @@ const months = (g: Game, n: number) => { for (let i = 0; i < n; i++) toMonthEnd(
 const newest = (s: CarState): Generation => allGens(s).sort((a, b) => b.id - a.id)[0];
 
 describe('7.1.1 모빌리티 현금 보호', () => {
-  it('저장 형식은 7.1.1에서 25 그대로(7.2.0에서 26)', () => expect(SAVE_VERSION).toBe(29));
+  it('저장 형식은 7.1.1에서 25 그대로(7.2.0에서 26)', () => expect(SAVE_VERSION).toBe(30));
   /** 리스 사업을 반쯤 채우고, 이용료가 아주 큰 상태(이용료로 차 값을 메워 현금 보호 계산을 통과하던 경우) */
   const rich = () => {
     const g = Game.fromJSON(raw('car/tests/fixtures/save-v21.json')), s = g.state;

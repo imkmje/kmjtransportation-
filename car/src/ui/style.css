@@ -1604,3 +1604,41 @@ label.chk.w-auto input,label.chk.e-train input{width:22px;height:22px;flex:none}
 .pt-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.pt-head b{font-size:28px;font-weight:800}
 .pt-tbl td.ev,.pt-tbl th.ev{background:var(--accent-bg);font-weight:800}
 .sub-capwhy{margin:-4px 0 10px}
+/* 7.12.0 경쟁사 다양화: 보기 단추, 회사 줄의 본거지, 진출 예정·현지 회사, 권역별·차급별 강자, 회사 카드, 세력 추이 */
+.rv-mode{gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.rv-home{display:block;color:var(--ink3);font-weight:600}
+.rv-later{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px;margin-top:6px}
+.rv-lt{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px dashed var(--line);border-radius:12px;font-size:13px;line-height:1.4}
+.rv-lt span{min-width:0;word-break:keep-all}
+.rv-locals{margin-top:12px}.rv-locals summary{cursor:pointer;font-weight:700;font-size:13px;min-height:32px;display:flex;align-items:center;gap:4px}
+.rv-st{display:flex;flex-direction:column;gap:4px}
+.rv-sr{display:grid;grid-template-columns:minmax(64px,92px) minmax(0,1fr);gap:8px;align-items:start;padding:7px 8px;border-bottom:1px solid var(--line);font-size:13px}
+.rv-top{display:flex;flex-wrap:wrap;gap:4px 12px}
+.rv-ti{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.rv-ti small{color:var(--ink3)}
+.rv-me{color:var(--ink)}
+.rv-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:6px 12px;margin:4px 0 0;padding:10px 12px;background:var(--soft);border-radius:12px;font-size:13px}
+.rv-facts small{display:block;color:var(--ink3);font-weight:700;font-size:11px}
+.rv-facts span{word-break:keep-all}
+.rv-trend{display:flex;align-items:flex-end;gap:4px;overflow-x:auto;padding:4px 0}
+.rv-trend span{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:26px;font-size:10px}
+.rv-trend i{display:block;width:14px;border-radius:3px 3px 0 0}
+.rv-trend b{font-size:10px;font-weight:700}
+.rv-trend small{color:var(--ink3)}
+
+/* 7.12.0 경쟁사 협력 카드 */
+.co-card .lbl{margin:10px 0 4px}
+.co-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px}
+.co-row b{display:block;font-size:13px;overflow-wrap:anywhere}
+.co-row small{display:block;color:var(--ink3);font-size:12px;line-height:1.4}
+/* 7.12.0 전 차종 비교의 출시 칸: 지난 기간이 '19년 11…'로 잘리지 않게 두 줄까지 */
+.gtr .g-when small{white-space:normal;word-break:keep-all;overflow:visible;text-overflow:clip;line-height:1.25}
+/* 7.12.0 현지 전략 모델 칸: 작은 단추(값은 둘째 줄), 이익 어림은 눌러서 펼친다. 차 상세 권역 표는 가로 스크롤 없이 */
+.w-lmb{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:2px 10px;font-size:12.5px}
+.w-lmb small{font-size:11px;color:inherit;opacity:.8;font-weight:700}
+.w-gain{font-size:12px;margin-top:2px}.w-gain summary{cursor:pointer;color:var(--ink3);min-height:32px;display:flex;align-items:center;font-weight:700}
+.w-gain small{display:block;white-space:normal;max-width:160px;color:var(--ink2)}
+.w-lmc{white-space:nowrap;vertical-align:middle}
+.w-regs td,.w-regs th{white-space:normal;word-break:keep-all}
+.w-regs{width:100%}
+.w-sub{display:block;font-size:11.5px;font-weight:600;white-space:nowrap}

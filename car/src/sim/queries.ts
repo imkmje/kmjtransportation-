@@ -14,6 +14,8 @@ import { diffOf } from './difficulty';
 import { regulationBlock, requiredOptions } from './events';
 export { difficultyInfo } from './difficulty';
 export { myCellShare, rivalHistory, rivalLineup, rivalModelsIn, type RivalGen, type RivalModelView } from './rivals';
+export { coopView, coopError, engineFee } from './coop'; // 7.12.0
+export { companyCards, powerTrend, strongByRegion, strongByBody, type CompanyCard, type StrongRow } from './rivalview'; // 7.12.0
 export { startYearOf, startOf, challengeInfo, startOptionsError, START_YEARS, CONDITIONS, CHALLENGES, SCENARIOS, scenarioList, scenInfo, lockReason, scenRules, scenHqMax } from './start';
 export { TRAITS, traitInfo, traitLines, traitDef } from './trait'; // 6.2.0
 import { defectCut, devSpeed, levelForTier, ptCostAdd } from './research';
