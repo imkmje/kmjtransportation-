@@ -239,7 +239,10 @@ export interface Nameplate { id: number; name: string; generations: Generation[]
 
 /** 경쟁 차 한 대(칸 하나): n번째 모델, start 달에 출시, cycle개월 뒤 교체, base = 새 차일 때의 기본 A */
 export interface RivalModel { n: number; start: number; cycle: number; base: number }
-export interface RivalState { id: string; name: string; cells: Record<string, number>; models: Record<string, RivalModel>; sis?: Record<string, number> } // sis(7.12.0): 공동 개발 자매 모델이 있는 차체 → 끝나는 달 // cells: 칸(차체)별 지금 점유 점수 A
+export interface RivalState { id: string; name: string; cells: Record<string, number>; models: Record<string, RivalModel>; sis?: Record<string, number>; form?: number; f?: number; gone?: string[] } // form(7.13.0): 실적으로 오르내리는 기세(A 배수, 없으면 1), f: 판매 계산 배수(기세 × 몫 다툼 × 전기차 신흥, 경쟁 세기가 약함이면 없음), gone: 철수한 차급
+/** 7.13.0 경쟁 세기와 기록 */
+export type CompeteLevel = 'weak' | 'normal' | 'strong';
+export interface CompeteState { level?: CompeteLevel; notice?: boolean; hist?: Record<string, Record<string, number>>; acc?: Record<string, number> } // level: 고른 세기(없으면 난이도에서), notice: 옛 저장 안내 한 줄, hist: 해마다 1월에 적는 지난해 내 차급 몫, acc: 차급별 마지막 세대교체 앞당김 달 // sis(7.12.0): 공동 개발 자매 모델이 있는 차체 → 끝나는 달 // cells: 칸(차체)별 지금 점유 점수 A
 
 export interface LedgerEntry {
   month: number; year: number; monthOfYear: number;
@@ -467,7 +470,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 30;
+  saveVersion: 31;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -508,6 +511,7 @@ export interface CarState {
   trait?: { id: Exclude<TraitId, 'none'>; since: number; got: string[] }; // 6.2.0 회사 성향(형식 21). since: 적용 시작 주, got: 이룬 성향 이정표. 없으면 성향 없음
   traitPick?: { notice?: true }; // 6.2.0 옛 판(형식 20 이하): 성향을 한 번 고를 수 있음(notice: 오늘 탭 안내 한 줄)
   roadmap?: RoadmapState; // 7.2.0 라인업 로드맵(형식 26). 없으면 빈 로드맵. 판매·현금·평판 계산은 읽지 않는다
+  compete?: CompeteState; // 7.13.0 경쟁 세기(형식 31). 없으면 난이도에서 정한다
   coop?: CoopState; // 7.12.0 경쟁사와의 협력(형식 30). 없으면 협력 없음
   nemesis?: NemesisState; // 7.1.0 숙적 구도(형식 25). 없으면 끔(결과가 7.0.0과 같다). 새 게임 화면의 기본은 켬, 옛 저장은 켬으로 연다
   unveil?: UnveilState; // 7.0.0 신차 공개 행사(형식 24). 없으면 아직 연 적 없음(결과가 6.4.0과 같다)
@@ -576,7 +580,7 @@ export type Command =
   | { type: 'resolveEvent'; eventId: number; choice: number }
   | { type: 'setAutoDecide'; kind: string; on: boolean; choice?: AutoAnswer } // 3.7.0 결정 자동 승인(kind 'all'이면 모든 종류). 3.7.1 choice: 자동 답(한 종류만)
   | { type: 'setAutoDecideGuard'; on: boolean } // 3.7.0 큰돈이 드는 결정은 묻기
-  | { type: 'setCrisisMode'; mode: CrisisMode } | { type: 'setCrisisPrep'; prep: CrisisPrep; on: boolean } | { type: 'ackCrisis' } // 6.1.0 위기 사건 설정·대비 수단·옛 저장 안내 확인
+  | { type: 'setCrisisMode'; mode: CrisisMode } | { type: 'setCrisisPrep'; prep: CrisisPrep; on: boolean } | { type: 'ackCrisis' } | { type: 'setCompete'; level: CompeteLevel } | { type: 'ackCompete' } // 6.1.0 위기 사건 설정·대비 수단·옛 저장 안내 확인
   | { type: 'pickTrait'; trait: TraitId } | { type: 'ackTrait' } // 6.2.0 옛 판에서 성향 한 번 고르기, 안내 확인
   // ---------- 임원(0.7.0) ----------
   | { type: 'appointExec'; role: ExecRole; staffId: number }

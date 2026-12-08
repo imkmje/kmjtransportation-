@@ -25,6 +25,7 @@ import { nemChoiceError, nemRoom } from './nemesis';
 import { SUB_KINDS, autoSpec, badgeCost, foundError, isDirect, newModelName, slotError, subFunds, subPlanPreview, areaBodies } from './subs';
 import { monthOf, monthTime, yearOf } from './time';
 import { SERIES, budgetOf, carChoices, motorState, seriesError } from './motor';
+import { competeLine } from './compete';
 import { FUTURE, eta, futureOpenError, labError } from './future';
 import { conceptCost, conceptError, eliteHaloError, haloCost, haloError, shopError } from './special';
 import { autoIdent as Q_autoIdent, luxCritic as Q_luxCritic } from './lux';
@@ -66,6 +67,7 @@ export interface SteadyOptions {
   crisis?: 'delegate' | 'active' | 'passive'; // 6.1.0 측정용(위기 사건이 켜진 판): delegate = 재무 임원 '위기 자동 대응' 위임(steadyExec, 재무 자리는 이 위임만 켬), active = 대비 수단을 모두 켜고 늘 가장 적극적인 대응, passive = 늘 가장 소극적인 대응. 생략하면 기본 선택(가운데)
   autoDecide?: boolean; // 3.7.0: 결정 자동 승인을 모두 켜고 결정 창에 답하지 않는다(안전선에 걸린 것은 4주 뒤 기본 선택)
   jv?: 'keep' | 'buy'; // 7.12.0 측정용: keep = 합작 지분을 끝까지 사지 않는다, buy = 살 수 있으면(현금 여유) 바로 산다. 빼면 7.11.0 기준(값이 상대 몫 botYears년 치 이하)
+  respond?: boolean; // 7.13.0 측정용(잘 대응하는 봇): 몫을 뺏기는 차(competeLine.losing)는 24개월부터 페이스리프트(풀체인지를 앞당기는 것은 측정에서 손해라 넣지 않음)
   coop?: 'direct' | 'delegate'; // 7.12.0 측정용: direct = 달마다 coopPlan대로 경쟁사 협력을 맺는다, delegate = 기획 임원 '경쟁사 협력 자동 운영' 위임(steadyExec). 빼면 쓰지 않는다
   rivalry?: boolean; // 3.5.0: 경쟁사 인재 영입·기술 제휴(기술 구매)·자회사 상장·경쟁사 인수를 쓴다(선택, 기존 균형 봇은 쓰지 않는다)
   future?: 'low' | 'full' | 'delegate' | 'boost'; // 5.8.0 측정용: 열린 미래 기술 과제를 달마다 낮음 / 전력으로, delegate = 연구소장 '미래 기술 투자 자동 조정' 위임(steadyExec), boost = 전력 + 전용 연구소(현금이 건설비 + 운영비 12개월 치 이상이면 다음 등급) + 직속 전담팀 배치(elite와 함께, 남은 진척이 가장 큰 과제) + 공동 개발(기술 제휴가 있으면, rivalry와 함께)
@@ -533,7 +535,7 @@ function startProjects(g: Game, o: SteadyOptions): void {
   const targeted = (id: number | null) => s.projects.some((p) => p.targetId === id);
   const npOf = (x: Generation) => s.nameplates.find((n) => n.generations.includes(x))!;
   for (const x of onSale) {
-    if (o.faceliftMonths !== Infinity && hash01(s.seed, 61, x.id) < o.faceliftShare && !x.editions.some((e) => e.kind === 'facelift') && age(x) >= o.faceliftMonths && changeAt(s, o, x) === o.changeMonths && age(x) < o.changeMonths - B.leadMonths && !targeted(x.id)) { // 약한 차는 리프트 없이 교체, 생산 한도에 묶인 차는 리프트를 미룬다(늘어난 주문을 팔 수 없으므로)
+    if (o.faceliftMonths !== Infinity && hash01(s.seed, 61, x.id) < o.faceliftShare && !x.editions.some((e) => e.kind === 'facelift') && age(x) >= (o.respond && competeLine(s, x).losing ? B.respondFacelift : o.faceliftMonths) && (changeAt(s, o, x) === o.changeMonths || (o.respond && age(x) < config.lifecycle.fullChange.afterMonths)) && age(x) < o.changeMonths - B.leadMonths && !targeted(x.id)) { // 약한 차는 리프트 없이 교체, 생산 한도에 묶인 차는 리프트를 미룬다(늘어난 주문을 팔 수 없으므로)
       const equip = pickEquip(s, x.body, x.segment, x.powertrain, o.optPick, equipOf(currentEdition(x)));
       g.command({ type: 'startFacelift', generationId: x.id, options: stdOf(equip), equip, team: pickTeam(s) }); // 1.1.0: 추천 구성으로 갱신(기대가 바뀐 장비), 아니면 그대로에 규제 장비만
       return;

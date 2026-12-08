@@ -30,6 +30,7 @@ import { clearError, clearPriceOf, fixError, fixTeam } from './insight';
 import { presidents, subCommand, subsMonthStart, subsSettle } from './subs';
 import { chiefs, lux575, luxEligible, newLux } from './lux';
 import { applyTradeChoice, noteLoss, settleGen, splitMade, tradeAuto, worldCommand, worldDemand, worldMonthStart, worldPrep, worldSettle, type RegionSum } from './world';
+import { competeCommand, competeLevel } from './compete';
 import { RENAMED_CARS_7120, applyRivalChoice, autoChoice, emptyRivalry, rivalryCommand, rivalryMonthEnd, rivalryMonthStart, warPriceMult } from './rivalry';
 import { addReport, delegationOn, profitAlloc } from './execs';
 import { applyLimited, limitedAffordable, limitedAuto, motorCommand, motorDelegated, motorEliteBusy, motorMonth, motorSalesMult } from './motor';
@@ -48,7 +49,7 @@ import { STATS, type CarState, type Command, type CommandResult, type Edition, t
 
 /** 저장 형식 번호. 2: 차종의 일생(페이스리프트·풀체인지·3D 시드·경쟁 차 교체). 3: 직원·본사·공장(9장). 4: 연구·시대 사건·조합 노트·차체 10종(10·11장, 5.5).
  *  형식 1·2·3은 fromJSON이 올린다 */
-export const SAVE_VERSION = 30; // 30(7.12.0): 경쟁사 협력(coop, 개발의 coop, 경쟁사 자매 모델 sis, 제휴의 joint, 장부의 coop). 옛 저장은 협력 없음, 실제 이름과 겹치던 경쟁 차 이름은 시상식·숙적 기사 기록에서도 새 이름으로. 새 경쟁사는 진출 연도가 지났으면 다음 달부터 차례로 들어온다. 29(7.11.0): 합작 법인(권역 jv)·현지 연구소(권역 lab)·현지 전략 모델(세대 권역 lm)·장부의 합작 상대 몫(jv). 옛 저장은 모두 없음(새 칸은 빠질 수 있다). 28(7.10.0): 해외 권역 8곳. 옛 '신흥 시장'(em)의 진출·판매 법인·현지 공장·평판·판매 기록을 '동아시아'(ea)로 옮긴다(migrateV27), 새 권역 5곳은 진출 전. 27(7.7.0): 보조 겨냥 고객층(개발·세대의 segment2), 세대의 고객층별 판매 기록(buy)·개발 시작 주(devFrom). 옛 저장은 보조 없음, 기록은 이 버전부터 쌓는다. 26(7.2.0): 라인업 로드맵(roadmap). 옛 저장은 빈 로드맵(roadmap 없음과 같다). 25(7.1.0): 숙적 구도(nemesis, 결정의 nm, 연대기 기록은 nemesis.log). 옛 저장은 켠 채로 연다. 24(7.0.0): 신차 공개 행사(unveil, 세대의 show, 장부의 unveil·차 줄의 pre). 23(6.4.0): 본사 8등급, 랜드마크(land, 장부의 land, 연 기록의 land, 연대기 기록 k 'land'). 22(6.3.0): 모빌리티 신사업(mob, 장부의 mob·mobRev·mobUnits·mobInv, 차 줄의 fleet, 연 기록의 mob, 연대기 기록 k 'mob'). 21(6.2.0): 회사 성향(trait, 옛 판은 traitPick으로 한 번 고름)·시나리오(start.scen). 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
+export const SAVE_VERSION = 31; // 31(7.13.0): 경쟁 세기(compete: 고른 세기·옛 저장 안내·차급 몫 기록·세대교체 앞당김 달), 경쟁사 기세(form)·판매 계산 배수(f). 옛 저장은 난이도의 세기로 열고 약함이 아니면 안내 한 줄. 30(7.12.0): 경쟁사 협력(coop, 개발의 coop, 경쟁사 자매 모델 sis, 제휴의 joint, 장부의 coop). 옛 저장은 협력 없음, 실제 이름과 겹치던 경쟁 차 이름은 시상식·숙적 기사 기록에서도 새 이름으로. 새 경쟁사는 진출 연도가 지났으면 다음 달부터 차례로 들어온다. 29(7.11.0): 합작 법인(권역 jv)·현지 연구소(권역 lab)·현지 전략 모델(세대 권역 lm)·장부의 합작 상대 몫(jv). 옛 저장은 모두 없음(새 칸은 빠질 수 있다). 28(7.10.0): 해외 권역 8곳. 옛 '신흥 시장'(em)의 진출·판매 법인·현지 공장·평판·판매 기록을 '동아시아'(ea)로 옮긴다(migrateV27), 새 권역 5곳은 진출 전. 27(7.7.0): 보조 겨냥 고객층(개발·세대의 segment2), 세대의 고객층별 판매 기록(buy)·개발 시작 주(devFrom). 옛 저장은 보조 없음, 기록은 이 버전부터 쌓는다. 26(7.2.0): 라인업 로드맵(roadmap). 옛 저장은 빈 로드맵(roadmap 없음과 같다). 25(7.1.0): 숙적 구도(nemesis, 결정의 nm, 연대기 기록은 nemesis.log). 옛 저장은 켠 채로 연다. 24(7.0.0): 신차 공개 행사(unveil, 세대의 show, 장부의 unveil·차 줄의 pre). 23(6.4.0): 본사 8등급, 랜드마크(land, 장부의 land, 연 기록의 land, 연대기 기록 k 'land'). 22(6.3.0): 모빌리티 신사업(mob, 장부의 mob·mobRev·mobUnits·mobInv, 차 줄의 fleet, 연 기록의 mob, 연대기 기록 k 'mob'). 21(6.2.0): 회사 성향(trait, 옛 판은 traitPick으로 한 번 고름)·시나리오(start.scen). 20(6.1.0): 위기 사건·경쟁사 사건(crisis, 결정의 cr, 장부의 crisis, 연대기 기록의 crisis·rival). 옛 저장은 '보통'으로 열고 안내 한 줄. 19(6.0.1): 박물관·연대기용 짧은 기록(archive: 자회사 모델의 지난 세대·모델별 누적 판매·한정판·특별판·격 변화·자회사 매각). 18(5.9.0): 특별한 차(special, 장부의 special·specialRev, 연 기록의 special, 결정의 so). 17(5.8.0): 미래 기술 대형 과제(future, 장부의 future, 연 기록의 future). 16(5.7.5): 고급 브랜드 운영 2부(lux의 look·rung·naming·mkt·org·chief·prod·sp·spAt·spent, 자회사 모델 dl·my·myN·spN). 15(5.7.0): 고급 브랜드 운영(자회사 lux, 자회사 모델 plat·platNext, 개발 중 차 plat). 14(5.6.0): 모터스포츠(motor, 장부의 motor·motorRev, 결정의 ms). 13(5.5.0): 세계 시장 2부(권역의 현지 공장 plant, 무역 사건 trade·협정 deals·lastTrade, 세대 권역의 loc, 자회사 해외 판매 regions·abroad, 임원 해외 담당 자리, 결정의 tr). 12(4.1.0): 직속 전담팀(elite, 직원·개발·세대의 elite, 수작 opus), 전 직원(former), 도전 과제 실패(start.failed), 경쟁 모델 이름 일부 교체. 11(4.0.0): 세계 시장(world, 세대의 권역 수출 world·국내 우선 domFirst, 장부의 권역 몫), 경쟁사 6곳·모델 이름 교체.  10(3.5.0): 경쟁 2부(rivalry), 직원 월급 가산(pay)·영입한 경쟁사(from), 세대·자회사 모델 수상, 자회사 상장 지분·인수 브랜드.  9(3.0.0): 자회사(subs)·장부의 자회사 배당·투자. 8(1.5.0): 새 게임 선택지(start), 연 기록의 연말 평판(repEnd). 1.1.0: 장비 구성(equip). 6(1.2.0): 배터리 공장(batteryPlant), 전기차 배터리 용량·전용 플랫폼. 7(1.3.0): 평론가별 시승기·파생 모델·직원 성과·세대교체 위임
 /** difficulty: 생략하면 'easy'(0.4.1 새 게임 기본) */
 export interface GameOptions { seed: number; companyName?: string; difficulty?: Difficulty; startYear?: number; condition?: StartCondition; challenges?: Challenge[]; crisis?: CrisisMode; trait?: TraitId; scenario?: ScenarioId; nemesis?: boolean } // 7.1.0 숙적 구도(생략하면 끔: 7.0.0과 같은 판. 새 게임 화면은 켬을 넘긴다). 6.2.0 회사 성향(생략·none = 성향 없음)·시나리오(생략·free = 자유 판, 시작 연도·위기는 시나리오가 정한다). 6.1.0 위기 사건(생략하면 끔: 6.0.1과 같은 판. 새 게임 화면은 보통을 넘긴다). 1.5.0 시작 연도(기본 1970)·조건(기본 보통)·도전 과제(기본 없음)
 
@@ -792,6 +793,7 @@ export class Game {
       case 'ackTrait': if (s.traitPick) delete s.traitPick.notice; return OK;
       case 'coopEngine': case 'coopDev': case 'coopJoint': case 'coopLicense': case 'coopEnd': return coopCommand(s, cmd)!; // 7.12.0
       case 'setNemesis': { const e = nemPickError(s, cmd.rivalId); if (e) return fail(e); return { ok: true, events: setNemesisCmd(s, cmd.rivalId) }; } // 7.1.0
+      case 'setCompete': case 'ackCompete': return competeCommand(s, cmd); // 7.13.0
       case 'setCrisisMode': case 'setCrisisPrep': case 'ackCrisis': { const x = crisisCommand(s, cmd)!; for (const r of x.rep) this.addRep(r.value, r.reason, false); return x.r; } // 6.1.0
       case 'setAutoDecideGuard': {
         const a = (s.autoDecide ??= { on: [] });
@@ -1131,6 +1133,7 @@ export class Game {
     if ((st.saveVersion as number) === 27) migrateV27(st);
     if ((st.saveVersion as number) === 28) { (st as { saveVersion: number }).saveVersion = 29; if (st.world && config.world.p2.on) st.world.regFrom = monthOf(st.week); } // 형식 28 → 29(7.11.0): 합작 법인·현지 연구소·현지 전략 모델 없음(새 칸은 빠질 수 있다). 이미 지난 권역 자료 규제는 연 달부터 3년 뒤에(예고 없이 막히지 않게)
     if ((st.saveVersion as number) === 29) migrateV29(st);
+    if ((st.saveVersion as number) === 30) { (st as { saveVersion: number }).saveVersion = 31; if (config.compete.on && competeLevel(st) !== 'weak') st.compete = { notice: true }; } // 형식 30 → 31(7.13.0): 저장된 난이도의 경쟁 세기(쉬움 약함·보통 보통·어려움 강함), 약함이 아니면 오늘 탭 안내 한 줄
     fillSubAreas(st); // 7.9.0 7.8.0 전 저장의 자회사 맡을 영역에 새 차체(경쟁사 새 칸을 채우기 전에 판단)
     fillRivalCells(st); // 0.6.0 소형·대형 SUV처럼 나중에 더한 칸(저장 형식은 그대로 4)
     return new Game(st);
@@ -1307,7 +1310,7 @@ function fillRivalCells(st: CarState): void {
   const m = monthOf(st.week);
   st.rivals.forEach((r, ri) => {
     const def = RIVALS.find((x) => x.id === r.id);
-    for (const body of Object.keys(def?.cells ?? {}).sort()) if (!r.models[body]) {
+    for (const body of Object.keys(def?.cells ?? {}).sort()) if (!r.models[body] && !r.gone?.includes(body)) { // 7.13.0 철수한 차급은 채우지 않는다
       r.models[body] = firstRivalModel(st.seed, ri, body, rivalBase(m) + def!.cells[body], r.id);
       if (config.rivals.bodies780.includes(body)) { r.models[body].start += m; continue; } // 7.8.0 칸: 옛 저장에 넣는 모델은 지금 세대 주기 안에 나온 것으로(1970년 기준이면 첫 달에 낡은 차로 팔린다). 몫은 아래에서 모든 회사의 모델을 넣은 뒤
       r.cells[body] = rivalCellA(st.rivals, st.seed, r, body, m);

@@ -147,7 +147,7 @@ describe('7.12.0 저장 형식 30', () => {
   const raw = () => JSON.parse(readFileSync('car/tests/fixtures/save-v29.json', 'utf8'));
   it('형식 29(2005년 판) → 30: 협력 없음, 시상식의 옛 차 이름은 새 이름, 숙적·경쟁 기록 유지, 지난 새 회사는 다음 달부터 한 곳씩', () => {
     const old = raw(), g = Game.fromJSON(old), s = g.state;
-    expect(SAVE_VERSION).toBe(30); expect(s.saveVersion).toBe(30);
+    expect(SAVE_VERSION).toBe(31); expect(s.saveVersion).toBe(31);
     expect(s.coop).toBeUndefined();
     const cars = s.rivalry!.awards.filter((a) => a.who === 'rival').map((a) => a.car);
     expect(cars).not.toContain('시엔나'); expect(old.rivalry.awards.some((a: { car: string }) => a.car === '시엔나')).toBe(true);

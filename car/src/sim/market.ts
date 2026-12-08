@@ -1,5 +1,6 @@
 // 판매 공식(설계서 7.3). 국내 시장만, 지역 취향은 1. 유행과 시대 사건(11장)의 배수가 들어간다
 import { config } from '../config';
+import { competeP } from './compete';
 import { COMPAT, MARKET, RIVALS, SEGMENTS, VARIANTS, bodyById, optionById, powertrainById, regionById } from '../data';
 import { grades, lifeFactor } from './cars';
 import { eraCostAdd, repEffect, salesFleetMult } from './company';
@@ -148,7 +149,7 @@ const pullCaches = new WeakMap<RivalState[], Map<string, number>>(); // 성능: 
  *  7.5.0 근본 원인을 고침: 키에 경쟁 모델(세대·출시 달)이 들어가 fresh 없이 불러도 진행이 바뀌지 않는다(자회사 인수 창 어림 brandMonth 등) */
 export function regionRivalPull(s: CarState, rid: string, body: string, m: number, fresh = false): number {
   let pullCache = pullCaches.get(s.rivals); if (!pullCache) pullCaches.set(s.rivals, (pullCache = new Map()));
-  const key = `${rid}:${body}:${m}:${s.rivals.map((r) => r.models[body] ? `${r.models[body].n}@${r.models[body].start}` : '-').join(',')}:${s.rivalry?.out.join(',') ?? ''}:${s.difficulty ?? ''}`, c = pullCache.get(key); // 7.5.0 경쟁 모델(세대·출시 달)을 키에 넣는다: 월말이 새 모델로 바꾸기 전에 화면·어림이 채운 값을 정산이 쓰지 않게
+  const key = `${rid}:${body}:${m}:${s.rivals.map((r) => r.models[body] ? `${r.models[body].n}@${r.models[body].start}@${r.f ?? 1}` : '-').join(',')}:${s.rivalry?.out.join(',') ?? ''}:${s.difficulty ?? ''}`, c = pullCache.get(key); // 7.5.0 경쟁 모델(세대·출시 달)을 키에 넣는다: 월말이 새 모델로 바꾸기 전에 화면·어림이 채운 값을 정산이 쓰지 않게. 7.13.0 판매 배수 f도(달 중간에 바뀜)
   if (c !== undefined && !fresh) return c;
   const e = config.market.shareExp, rm = diffOf(s).rivalMult, norm = cellNorm(s.rivals, s.seed, body, m);
   const k = regionNorm(s, rid, body, m, norm); // 7.12.0 권역 정규화: 새 경쟁사는 그 권역의 경쟁 몫을 나눠 가질 뿐(새 회사가 없으면 1)
@@ -192,7 +193,7 @@ export function rivalResponse(state: CarState, body: string, t: number): number 
   let sold = 0;
   for (const n of state.nameplates) for (const g of n.generations) if (g.body === body && g.status !== 'discontinued') sold += g.sales.at(-1) ?? 0;
   const size = cellMonthly(body, t);
-  return size > 0 ? 1 + on * R.k * Math.max(0, sold / size - R.share0) : 1;
+  return size > 0 ? 1 + on * R.k * (competeP(state)?.respK ?? 1) * Math.max(0, sold / size - R.share0) : 1; // 7.13.0 경쟁 세기 배수
 }
 export const currentEdition = (g: Generation) => g.editions[g.editions.length - 1];
 export const ageMonths = (g: Generation, month: number): number => month - g.launchMonth;
@@ -254,7 +255,7 @@ export function cellNorm(rivals: RivalState[], seed: number, body: string, m: nu
 export function rivalCellA(rivals: RivalState[], seed: number, r: RivalState, body: string, m: number, norm = cellNorm(rivals, seed, body, m)): number {
   const d = defR(r.id);
   const p = presence(d, seed, m);
-  return rivalA(r.models[body], m) * norm * (p === 1 ? 1 : p ** (1 / config.market.shareExp)) * (r.sis?.[body] !== undefined && m < r.sis[body] ? 1 + config.coop.dev.boost : 1); // 7.12.0 공동 개발 자매 모델
+  return rivalA(r.models[body], m) * norm * (r.f ?? 1) * (p === 1 ? 1 : p ** (1 / config.market.shareExp)) * (r.sis?.[body] !== undefined && m < r.sis[body] ? 1 + config.coop.dev.boost : 1); // 7.12.0 공동 개발 자매 모델
 }
 /** 경쟁사의 성장(3단계 설계 결정 b): 경쟁 차 기본 A = 1970년 base에서 해마다 growth씩 올라 max에서 멈춘다. 새 모델을 낼 때의 달로 정한다 */
 export const rivalBase = (month: number): number => {

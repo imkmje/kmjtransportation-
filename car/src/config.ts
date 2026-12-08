@@ -177,6 +177,7 @@ export const config = {
     lookCandidates: 3, // 3D 모양 후보 수
   },
   bots: { // 균형 봇의 경영 규칙(16장, 테스트용)
+    respondFacelift: 24, // 7.13.0 respond 봇: 몫을 뺏기는 차의 페이스리프트 나이(개월)
     reserveMonths: 6,
     eliteCashMonths: 12, // 4.1.0 전담팀 봇: 영입비를 내고도 운영비 12개월 치가 남을 때만
     worldFill: 0.8, // 4.0.0 수출 봇: 권역 판매가 판매 상한의 80% 이상이면 판매 법인 투자 // 고정비(월급 + 유지비) 몇 개월치를 남기고 투자하는가
@@ -1002,6 +1003,15 @@ export const config = {
   // 경쟁 시장의 동력 몫 = 곡선(국내 기준, 그 동력이 나온 해부터) × 권역 동력 배수(regions.json pt) × 유행(market.json trend) × 시대 사건 동력 배수.
   // 전기는 곡선 × 충전 인프라 보급률. 가솔린(첫 동력)은 나머지(최소 gasMin). 회사 성격: 동력 배수(rival)를 곱해 합 1로 다시 맞춘다. 전기차 전문 회사(ev)는 전기 100%
   // 7.12.0 경쟁사와의 협력(sim/coop.ts): 엔진 공급(팔기·사 오기), 공동 개발, 기술 제휴의 공동 연구·기술 빌려주기. 금액 만원, 기간 개월. 끊어도 벌칙 없음
+  // 7.13.0 경쟁 현실화(sim/compete.ts). 약함(weak)은 null = 7.12.0과 같은 계산. 1980~1990년에 서서히 켜진다(첫 10년 보호)
+  compete: { on: true, from: 1980, to: 1990, protect: 10, lateYear: 2000, refN: 6, histYears: 12, newsStep: 0.1, accelCool: 24, accelAge: 0.5, evIds: ['tesler', 'byado'] as string[],
+    fold: { keep: 3 }, lose: { drop: 0.03, rel: 0.15 }, // lose: 지난해보다 몫이 3%p 넘게, 또 15% 넘게 줄면 '몫을 뺏기는 중'
+    byDiff: { easy: 'weak', normal: 'normal', hard: 'strong' } as Record<string, 'weak' | 'normal' | 'strong'>,
+    levels: {
+      weak: null,
+      normal: { crowd: 0.3, ev: 1, form: { rate: 0.1, min: 0.9, max: 1.1 }, fold: { form: 0.92, share: 0.02 }, accel: { share: 0.3 }, respK: 1.5 },
+      strong: { crowd: 0.8, ev: 1.5, form: { rate: 0.15, min: 0.8, max: 1.2 }, fold: { form: 0.84, share: 0.03 }, accel: { share: 0.25 }, respK: 2 },
+    } as Record<'weak' | 'normal' | 'strong', { crowd: number; ev: number; form: { rate: number; min: number; max: number }; fold: { form: number; share: number }; accel: { share: number }; respK: number } | null> },
   coop: {
     on: true, fromYear: 1980, hqMin: 3, repMin: 30, // 1980년부터, 본사 3등급·평판 30부터. 숙적과는 맺을 수 없다
     engine: { sellRate: 0.05, sellMonths: 60, sellMax: 3, buyCost: 0.08 }, // 팔기: 달마다 그 동력 연구비 × 5%를 60개월, 동시에 3건. 사 오기: 그 동력 차 대당 원가 +8%(직접 연구를 마치면 저절로 끝)

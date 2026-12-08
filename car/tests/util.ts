@@ -112,6 +112,7 @@ export function oldRivals(): () => void {
   const B = config.rivals.base6 as readonly string[];
   if (RIVALS.every((r) => B.includes(r.id))) return () => {};
   const undo: (() => void)[] = [];
+  const K = config.compete, kOn = K.on; K.on = false; undo.push(() => { K.on = kOn; }); // 7.13.0 경쟁 현실화도 끈다
   const kept = RIVALS.map((r, i) => [i, r] as const).filter(([, r]) => !B.includes(r.id));
   for (const [i] of [...kept].reverse()) RIVALS.splice(i, 1);
   undo.push(() => { for (const [i, r] of kept) RIVALS.splice(i, 0, r); });
@@ -125,5 +126,7 @@ export function oldRivals(): () => void {
   const C = config.coop as { on: boolean } | undefined, was = C?.on; if (C) C.on = false; undo.push(() => { if (C) C.on = was!; });
   return () => { for (const u of undo.reverse()) u(); };
 }
+/** 7.13.0: 경쟁 현실화를 끄고(= 경쟁 세기 약함, 7.12.0 방식) fn을 돌린다(7.12.0 해시 비교용) */
+export function cut7130<T>(fn: () => T): T { const K = config.compete, was = K.on; K.on = false; try { return fn(); } finally { K.on = was; } }
 /** 7.12.0: 경쟁사 다양화·협력을 끄고 fn을 돌린다(7.11.0 해시 비교용) */
 export function cut7120<T>(fn: () => T): T { const b = oldRivals(); try { return fn(); } finally { b(); } }

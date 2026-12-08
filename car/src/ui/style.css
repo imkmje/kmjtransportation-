@@ -876,6 +876,10 @@ button.g-more[aria-expanded="true"]{background:var(--ink);border-color:var(--ink
   .gtable.ga .gtr{grid-template-columns:minmax(0,1.4fr) 70px minmax(64px,.9fr) minmax(0,.75fr) minmax(0,.85fr) minmax(0,1.05fr) 46px minmax(96px,.85fr)}
 }
 .g-st-all{flex-basis:100%;justify-content:flex-end;padding:0 8px 8px}
+.g-ga-in{display:none}.g-ga-in{align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--ink2)}
+@container (max-width:860px){ /* 7.13.0 세로: 위임 칸을 줄 끝에서 빼고 펼침(⋯/+n) 안에 */
+  .gtable.ga .gtr-w>.g-auto,.gtable.ga .gtr-w.head>.g-auto{display:none}.gtable.ga .g-ga-in{display:inline-flex}
+}
 .disc-ask{margin-top:8px;padding:10px;border-radius:12px;background:var(--soft)}.disc-ask .row{flex-wrap:wrap;margin-top:8px}.disc-ask .btn{min-height:44px}
 .g-life{display:flex;flex-direction:column;gap:2px}.g-life .life{display:block;height:8px;margin:0}.g-life small{font-size:12px;font-weight:700;color:var(--ink2)}
 .g-st{display:flex;flex-wrap:wrap;gap:4px}
@@ -1642,3 +1646,9 @@ label.chk.w-auto input,label.chk.e-train input{width:22px;height:22px;flex:none}
 .w-regs td,.w-regs th{white-space:normal;word-break:keep-all}
 .w-regs{width:100%}
 .w-sub{display:block;font-size:11.5px;font-weight:600;white-space:nowrap}
+
+/* 7.13.0 협력 카드: 추천 한 줄, 종류별 접기 */
+.co-rec .co-row{border-color:var(--ink);background:var(--soft)}.co-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:800;color:var(--ink2)}
+.cmp-line .cl-txt{margin:4px 0 0;font-size:14px;font-weight:700}.cmp-line.losing{border-color:var(--bad,#c0392b)}.cmp-line .warnbox{margin-top:8px}
+.g-cl{flex-basis:100%;text-align:right;font-size:12px;font-weight:700;color:var(--ink2)}
+.rv-tr{display:block;flex-basis:100%;margin-top:2px;font-size:12px;color:var(--ink2)}
