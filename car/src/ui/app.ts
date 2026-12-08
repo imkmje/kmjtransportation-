@@ -793,7 +793,7 @@ export function startApp(): void {
     sheetBody.innerHTML = `<div class="mon"><div class="eyebrow"><i></i>${esc(s.companyName)} · 월 결산</div><h2>${ml(L)} 결산${P ? ` <small class="hint">전월(${ml(P)})과 비교</small>` : ''}</h2>
       <div class="kpis mon-kpis">${kp('판매', `${num(wSold(L))}<span>대</span>`, wSold(L), P ? wSold(P) : undefined)}${kp('매출', money(L.revenue), L.revenue, P?.revenue)}${kp('이익', money(L.profit, true), L.profit, P?.profit, L.profit >= 0 ? 'pos' : 'neg')}${kp('월말 현금', money(L.cash), L.cash, P?.cash, L.cash < 0 ? 'neg' : '')}</div>
       <div class="mon-cols"><section><p class="lbl">차종별 판매와 이익</p>${cars}<p class="note">차종 이익 = 매출 − 원가 − 광고 − 리콜${L.world ? ' − 관세·운송비' : ''}(직원 월급·유지비·개발비 전).</p>${L.world ? monWorld(L, P) : ''}</section>
-      <section><p class="lbl">지출 내역</p><table class="tbl mon-costs"><tr><th>항목</th><th class="r">금액</th><th class="r">전월 대비</th></tr><tr><td>판매 수입</td><td class="r pos">${money(L.revenue)}</td>${dd(L.revenue, P?.revenue)}</tr>${L.mobUnits ? `<tr class="mon-mobunits"><td><small>판매 수입 중 모빌리티 사업부가 산 내 차 ${num(L.mobUnits)}대</small></td><td class="r"></td><td></td></tr>` : ''}${(() => { const pre = Math.round((L.cars ?? []).reduce((x, c) => x + (c.pre ?? 0), 0)); return pre ? `<tr class="mon-pre"><td><small>판매 수입 중 사전 계약 인도 ${num(pre)}대${ib('term:사전 계약')}</small></td><td class="r"></td><td></td></tr>` : ''; })()}${L.subDiv !== undefined ? `<tr class="mon-subdiv"><td>자회사 배당</td><td class="r pos">${money(L.subDiv ?? 0)}</td>${dd(L.subDiv ?? 0, P ? P.subDiv ?? 0 : undefined)}</tr>` : ''}${L.motorRev ? `<tr class="mon-motorrev"><td>우승 기념 한정판 판매</td><td class="r pos">${money(L.motorRev)}</td>${dd(L.motorRev, P ? P.motorRev ?? 0 : undefined)}</tr>` : ''}${L.mobRev ? `<tr class="mon-mobrev"><td>모빌리티 이용료·중고차 매각</td><td class="r pos">${money(L.mobRev)}</td>${dd(L.mobRev, P ? P.mobRev ?? 0 : undefined)}</tr>` : ''}${L.specialRev ? `<tr class="mon-sprev"><td>특별한 차(초고급차 판매·맞춤 제작 웃돈·특별 주문)</td><td class="r pos">${money(L.specialRev)}</td>${dd(L.specialRev, P ? P.specialRev ?? 0 : undefined)}</tr>` : ''}${rows}<tr class="sum"><td>이익</td><td class="r ${L.profit >= 0 ? 'pos' : 'neg'}">${money(L.profit, true)}</td>${dd(L.profit, P?.profit)}</tr></table></section></div>${nav}</div>`;
+      <section><p class="lbl">지출 내역</p><table class="tbl mon-costs"><tr><th>항목</th><th class="r">금액</th><th class="r">전월 대비</th></tr><tr><td>판매 수입</td><td class="r pos">${money(L.revenue)}</td>${dd(L.revenue, P?.revenue)}</tr>${L.mobUnits ? `<tr class="mon-mobunits"><td><small>판매 수입 중 모빌리티 사업부가 산 내 차 ${num(L.mobUnits)}대</small></td><td class="r"></td><td></td></tr>` : ''}${(() => { const pre = Math.round((L.cars ?? []).reduce((x, c) => x + (c.pre ?? 0), 0)); return pre ? `<tr class="mon-pre"><td><small>판매 수입 중 사전 계약 인도 ${num(pre)}대${ib('term:사전 계약')}</small></td><td class="r"></td><td></td></tr>` : ''; })()}${L.subDiv !== undefined ? `<tr class="mon-subdiv"><td>자회사 배당</td><td class="r pos">${money(L.subDiv ?? 0)}</td>${dd(L.subDiv ?? 0, P ? P.subDiv ?? 0 : undefined)}</tr>` : ''}${L.motorRev ? `<tr class="mon-motorrev"><td>우승 기념 한정판 판매</td><td class="r pos">${money(L.motorRev)}</td>${dd(L.motorRev, P ? P.motorRev ?? 0 : undefined)}</tr>` : ''}${L.mobRev ? `<tr class="mon-mobrev"><td>모빌리티 이용료·중고차 매각</td><td class="r pos">${money(L.mobRev)}</td>${dd(L.mobRev, P ? P.mobRev ?? 0 : undefined)}</tr>` : ''}${L.coop ? `<tr class="mon-coop"><td>경쟁사 협력(엔진 공급 대금·기술 사용료·공동 연구 환급)</td><td class="r pos">${money(L.coop)}</td>${dd(L.coop, P ? P.coop ?? 0 : undefined)}</tr>` : ''}${L.specialRev ? `<tr class="mon-sprev"><td>특별한 차(초고급차 판매·맞춤 제작 웃돈·특별 주문)</td><td class="r pos">${money(L.specialRev)}</td>${dd(L.specialRev, P ? P.specialRev ?? 0 : undefined)}</tr>` : ''}${rows}<tr class="sum"><td>이익</td><td class="r ${L.profit >= 0 ? 'pos' : 'neg'}">${money(L.profit, true)}</td>${dd(L.profit, P?.profit)}</tr></table></section></div>${nav}</div>`;
     openSheet(true); renderTop();
   }
   /** 4.0.0 월 결산의 해외 권역 표 */
@@ -1694,7 +1694,7 @@ export function startApp(): void {
   function genWorldCard(g: Generation): string {
     const s = game!.state, rows = WD.genWorldRows(s, g);
     if (!rows.length) return '';
-    return `<p class="lbl" style="margin-top:12px">권역별 판매 <small class="hint">지난달 · 국내 ${num(g.sales.at(-1) ?? 0)}대</small></p><div class="tblwrap"><table class="tbl w-regs"><tr><th>권역</th><th>수출</th><th class="r">권역 가격</th><th class="r">지난달</th><th class="r">누적</th><th class="r">누적 이익</th>${config.world.p2.on ? `<th>전략형${ib('term:현지 전략 모델')}</th>` : ''}</tr>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${r.on ? '수출 중' : '<span class="hint">안 함</span>'}</td><td class="r">${money(r.price)}</td><td class="r">${num(r.sold)}대</td><td class="r">${num(r.total)}대</td><td class="r ${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, true)}</td>${config.world.p2.on ? `<td>${lmCell(g.id, r.rid)}</td>` : ''}</tr>`).join('')}</table></div>
+    return `<p class="lbl" style="margin-top:12px">권역별 판매 <small class="hint">지난달 · 국내 ${num(g.sales.at(-1) ?? 0)}대</small></p><div class="tblwrap"><table class="tbl w-regs"><tr><th>권역</th><th class="r">권역 가격</th><th class="r">지난달</th><th class="r">누적 이익</th>${config.world.p2.on ? `<th>전략형${ib('term:현지 전략 모델')}</th>` : ''}</tr>${rows.map((r) => `<tr><td>${esc(r.name)}<small class="hint w-sub">${r.on ? '수출 중' : '수출 안 함'}</small></td><td class="r">${money(r.price)}</td><td class="r">${num(r.sold)}대</td><td class="r ${r.profit >= 0 ? 'pos' : 'neg'}">${money(r.profit, true)}<small class="hint w-sub">누적 ${num(r.total)}대</small></td>${config.world.p2.on ? `<td>${lmCell(g.id, r.rid)}</td>` : ''}</tr>`).join('')}</table></div>
       <button class="lnk" data-act="goWorld" data-v="${rows[0].rid}">세계 화면에서 수출·권역 가격 바꾸기</button>`;
   }
   /** 7.11.0 현지 전략 모델 칸: 나옴 · n개월 남음 · [전략형 · 개발비] 단추(막혔으면 이유) */
@@ -1702,7 +1702,7 @@ export function startApp(): void {
     const c = WD.regionCars(game!.state, rid).find((x) => x.id === id), L = c?.lm; if (!L) return '';
     if (L.on) return '<span class="gb on">전략형</span>';
     if (L.left) return `<small class="hint">개발 중 ${L.left}개월 남음</small>`;
-    return `<button class="btn sm" data-act="wLM" data-id="${id}" data-k="${rid}" ${L.error ? 'disabled' : ''} title="${esc(L.error ?? `${L.months}개월, 그 권역 수요 +${Math.round(config.world.p2.lm.sales * 100)}%`)}">전략형 · ${money(L.cost)}</button>${L.error ? `<small class="hint w-why">${esc(L.error)}</small>` : L.gain > 0 ? `<small class="hint">월 이익 +${money(L.gain)} 어림</small>` : ''}`;
+    return `<button class="btn sm w-lmb" data-act="wLM" data-id="${id}" data-k="${rid}" ${L.error ? 'disabled' : ''} title="${esc(L.error ?? `${L.months}개월, 그 권역 수요 +${Math.round(config.world.p2.lm.sales * 100)}%`)}">개발<small>${money(L.cost)}</small></button>${L.error ? `<details class="w-gain"><summary>안 되는 이유</summary><small>${esc(L.error)}</small></details>` : L.gain > 0 ? `<details class="w-gain"><summary>이익 어림</summary><small>월 이익 +${money(L.gain)} 어림 · ${L.months}개월 개발</small></details>` : ''}`; // 7.12.0 작은 단추, 어림은 눌러서 펼친다
   }
   /** 2.0.0 내 차 한 대와 같은 차급의 경쟁 모델(모델 단위 비교): 이름·세대·출시 연도·평론(경쟁 차는 추정)·가격·점유·능력치 막대 */
   function showRivalCompare(id: number): void { // 4.0.0 경쟁사 6곳: 경쟁 모델은 그 차급 점유 상위 3종
@@ -1733,11 +1733,20 @@ export function startApp(): void {
     const row = (v: Q.RivalModelView) => `<details class="rv-model"><summary><span class="g-th">${thumb(rivalLook(v), -0.65, 160, 100)}</span><span class="rv-n"><b>${esc(v.name)}</b><small>${bodyById(v.body).name} · ${v.number}세대 · ${v.year}년 출시</small></span><span class="rv-c">추정 평론 <b>${score(v.critic)}</b>${v.hit ? '<i class="rv-hit">히트작</i>' : ''}</span></summary>
       <table class="tbl rv-hist"><tr><th>세대</th><th class="r">출시</th><th class="r">추정 평론</th></tr>${[...Q.rivalHistory(s, ri, v.body)].reverse().map((h) => `<tr><td>${h.number}세대${h.n === v.n ? ' <small>지금</small>' : ''}</td><td class="r">${h.year}년</td><td class="r">${score(h.critic)}${(h.n === v.n ? v.hit : h.hit) ? ' <i class="rv-hit">히트작</i>' : ''}</td></tr>`).join('')}</table></details>`;
     return `<div class="rv-sheet"><div class="eyebrow"><i></i>경쟁사 · ${esc(game!.dateLabel)}</div><div class="rv-head">${logo(id, 36)}<div><h2>${esc(L.name)} <small class="hint">${esc(L.trait)}</small></h2><p class="hint">${esc(L.desc)}</p></div></div>
-      ${rivalActions(id)}
+      ${rvFacts(id)}${rivalActions(id)}
       <p class="lbl" style="margin-top:12px">라인업</p><div class="rv-list">${L.models.map(row).join('')}</div>
       <p class="note">모델을 누르면 지난 세대가 펼쳐집니다. 추정 평론${ib('term:추정 평론')}은 시장에서 보이는 세기로 어림한 값입니다. 첫 세대의 추정 평론은 회사의 차급별 강약만으로 어림합니다.</p>
       <div class="row end" style="margin-top:12px"><button class="btn" data-act="rivalClose">닫기</button></div></div>`;
     openSheet(); renderTop();
+  }
+  /** 7.12.0 회사 카드: 본거지·진출·강약·동력·권역·세대교체 주기·대표 모델·세력 추이(5년마다 어림) */
+  function rvFacts(id: string): string {
+    const c = Q.companyCards(game!.state).find((x) => x.id === id); if (!c) return '';
+    const yr = (m: number) => (m / 12).toFixed(m % 12 ? 1 : 0), T = c.trend.filter((x) => x.year >= c.since - 4), mx = Math.max(...T.map((x) => x.share), 1e-9);
+    const f: [string, string][] = [['본거지', `${esc(c.homeName)} · ${c.since}년부터`], ['국내 진출', c.entry && c.entry > config.time.startYear ? `${c.entry}년` : '처음부터'], ['강한 차급', esc(c.strong.join('·') || '고르게')], ...(c.weak.length ? [['약한 차급', esc(c.weak.join('·'))] as [string, string]] : []),
+      ['강한 동력', esc(c.pts.join('·') || '가솔린')], ['강한 권역', esc(c.regions.join('·') || '고르게')], ['세대교체', c.cycle ? `${yr(c.cycle[0])}~${yr(c.cycle[1])}년마다` : '-'], ['대표 모델', c.models.map((m) => `「${esc(m.name)}」`).join(' ')]];
+    const tr = T.length > 1 ? `<div class="rv-trend" aria-label="세력 추이">${T.map((x) => `<span><i style="height:${Math.max(2, Math.round((x.share / mx) * 36))}px;background:${c.color}"></i><small>${String(x.year).slice(2)}</small><b>${Math.round(x.share * 100)}</b></span>`).join('')}</div>` : '';
+    return `<div class="rv-facts">${f.map(([k, v]) => `<div><small>${k}</small><span>${v}</span></div>`).join('')}</div>${tr ? `<p class="lbl" style="margin-top:10px">세력 추이 <small class="hint">경쟁사끼리 나눈 국내 몫 어림(%)</small>${ib('term:세력 추이')}</p>${tr}` : ''}`;
   }
   /** 7.1.0 시장 › 경쟁사 맨 위 '숙적' 칸: 숙적 요약·전적·올해 판매 대결·진행 중인 다툼·최근 비교 기사·지난 숙적 */
   function nemCard(): string {
@@ -1785,7 +1794,33 @@ export function startApp(): void {
     const acq = `<div class="card rv-card"><h3>인수${ib('term:경쟁사 인수')}</h3><p class="hint">지금 값 <b>${money(x.acquire.price)}</b>${x.acquire.reason ? ` · <span class="neg">${esc(x.acquire.reason)}</span>` : ''}</p><button class="btn" data-act="acqOpen" data-v="${id}" style="margin-top:6px">인수 검토</button></div>`;
     const NI = Q.nemesisInfo(s), ne = NI ? Q.nemPickError(s, id) : null, isNem = NI?.id === id;
     const nem = NI ? `<div class="card rv-card"><h3>숙적${ib('term:숙적 구도')}</h3>${isNem ? `<p class="hint">지금 숙적입니다. 전적 ${NI.total[0]}승 ${NI.total[1]}패${NI.total[2] ? ` ${NI.total[2]}무` : ''}.</p>` : `${ne ? '' : `<p class="hint">직접 지목은 ${config.nemesis.pickYears}년에 한 번입니다. 직접 고른 숙적은 자동으로 바뀌지 않습니다.${NI.name ? ` 지금 숙적 ${esc(NI.name)}${josa(NI.name, '은/는')} 지난 숙적 기록으로 넘어갑니다.` : ''}</p>`}<button class="btn ink" data-act="nemPick" data-v="${id}" ${ne ? 'disabled' : ''} style="margin-top:6px">숙적으로 지목</button>${ne ? `<p class="hint neg">${esc(ne)}</p>` : ''}`}</div>` : '';
-    return `${now ? `<ul class="rv-now">${now}</ul>` : '<p class="hint rv-now0">지금 이 회사와 걸린 일은 없습니다.</p>'}<div class="rv-acts">${nem}${ally}${tal}${acq}</div>`;
+    return `${now ? `<ul class="rv-now">${now}</ul>` : '<p class="hint rv-now0">지금 이 회사와 걸린 일은 없습니다.</p>'}<div class="rv-acts">${nem}${coopCard(id)}${ally}${tal}${acq}</div>`;
+  }
+  /** 7.12.0 경쟁사와의 협력: 엔진 공급(팔기·사 오기), 차 공동 개발, 제휴 중이면 공동 연구·기술 빌려주기. 맺기·끝내기 모두 이 자리에서(확인 창 없음) */
+  function coopCard(id: string): string {
+    if (!config.coop.on || !Q.rivalRelations(game!.state).some((r) => r.id === id && !r.out)) return '';
+    const s = game!.state, v = Q.coopView(s, id), C = config.coop, pc = (x: number) => `${Math.round(x * 100)}%`, dis = v.err ? 'disabled' : '';
+    const row = (main: string, sub: string, btn: string) => `<div class="co-row"><span><b>${main}</b>${sub ? `<small>${sub}</small>` : ''}</span>${btn}</div>`;
+    const b = (act: string, label: string, data: string, ink = false, off = dis) => `<button class="btn${ink ? ' ink' : ''}" data-act="${act}" data-v="${id}" ${data} ${off}>${label}</button>`;
+    const eng = [
+      ...v.eng.map((d) => row(`${esc(d.name)} 엔진 ${d.buy ? '사 오는 중' : '공급 중'}`, d.buy ? `대당 원가 +${pc(C.engine.buyCost)} · 직접 연구를 마치면 저절로 끝` : `월 ${money(d.fee)} · ${d.monthsLeft}개월 남음`, b('coopEnd', '끝내기', `data-k="eng" data-t="${d.pt}"`, false, ''))),
+      ...v.sell.map((d) => row(`${esc(d.name)} 엔진 팔기`, `월 ${money(d.fee)} · ${C.engine.sellMonths}개월`, b('coopEng', '맺기', `data-t="${d.pt}" data-b="0"`, true))),
+      ...v.buy.map((d) => row(`${esc(d.name)} 엔진 사 오기`, `연구 없이 이 동력으로 개발 · 대당 원가 +${pc(C.engine.buyCost)}`, b('coopEng', '맺기', `data-t="${d.pt}" data-b="1"`, true))),
+    ].join('') || '<p class="hint">지금 팔거나 사 올 엔진이 없습니다.</p>';
+    const dev = [
+      ...v.dev.map((d) => row(`「${esc(d.name)}」 공동 개발 중`, `${esc(d.body)} · 개발비 ${pc(C.dev.share)}를 상대가 냄`, b('coopEnd', '끝내기', `data-k="dev" data-p="${d.id}"`, false, ''))),
+      ...v.devOpen.map((d) => row(`「${esc(d.name)}」`, `${esc(d.body)} · 남은 개발비 −${pc(C.dev.share)}`, b('coopDev', '공동 개발', `data-p="${d.id}"`, true))),
+      ...v.sis.map((x) => row(`${esc(x.body)} 자매 모델`, `이 회사 그 차급 +${pc(C.dev.boost)} · ${x.monthsLeft}개월 남음`, '')),
+    ].join('') || `<p class="hint">개발 중인 새 차종·풀체인지가 없습니다${v.devFull ? `(동시에 ${C.dev.max}건까지)` : ''}.</p>`;
+    const tech = v.allied ? [
+      v.jointUsed ? row(`「${esc(v.jointUsed)}」 공동 연구함`, '이 제휴에서 한 번', '') : '',
+      ...v.joint.map((x) => row(`「${esc(x.name)}」 공동 연구`, `남은 연구량 −${pc(C.joint.cut)} · 연구비 ${pc(C.joint.cut)} 환급`, b('coopJoint', '맺기', `data-t="${x.techId}"`, true))),
+      ...v.lic.map((d) => row(`「${esc(d.name)}」 빌려주는 중`, `월 ${money(d.fee)} · ${d.monthsLeft}개월 남음`, b('coopEnd', '끝내기', 'data-k="lic"', false, ''))),
+      ...v.licOpen.slice(0, 3).map((x) => row(`「${esc(x.name)}」 빌려주기`, `월 ${money(x.fee)} · ${C.lic.months}개월`, b('coopLic', '맺기', `data-t="${x.techId}"`, true))),
+    ].join('') || '<p class="hint">지금 공동 연구할 연구나 빌려줄 기술이 없습니다.</p>' : '<p class="hint">기술 제휴를 맺으면 공동 연구와 기술 빌려주기를 쓸 수 있습니다.</p>';
+    const sum = v.sum && (v.sum.eng + v.sum.lic + v.sum.dev + v.sum.joint) > 0 ? `<p class="note">지금까지(모든 회사): 엔진 대금 ${money(v.sum.eng)} · 기술 사용료 ${money(v.sum.lic)} · 공동 개발로 아낀 개발비 ${money(Math.round(v.sum.dev))} · 공동 연구 환급 ${money(v.sum.joint)}</p>` : '';
+    return `<div class="card rv-card co-card"><h3>협력${ib('term:경쟁사 협력')}</h3>${v.err ? `<p class="hint neg">${esc(v.err)}</p>` : ''}
+      <p class="lbl">엔진 공급${ib('term:엔진 공급')}</p>${eng}<p class="lbl">차 공동 개발${ib('term:차 공동 개발')}</p>${dev}<p class="lbl">공동 연구·기술 빌려주기${ib('term:기술 빌려주기')}</p>${tech}${sum}</div>`;
   }
   /** 3.5.0 인수 창: 평가액·웃돈·값, 인수 뒤 예상 실적 */
   function showAcquire(id: string): void {
@@ -3173,9 +3208,9 @@ export function startApp(): void {
     const office = `<div class="w-office"><p class="lbl">판매 법인${ib('term:판매 법인')} · ${v.office ? `${v.office}등급 · 월 유지비 ${money(v.upkeep)}` : '없음(수출만)'}</p>${steps}
       ${nx ? `<p class="hint">${nx.level}등급: 투자비 ${money(nx.cost)}, 월 유지비 ${money(nx.upkeep)}, 판매 상한 시장의 ${Math.round(v.capShare * 100)}% → ${Math.round(nx.capShare * 100)}%, 인지도가 더 빨리 오릅니다.${need}</p>${use}<button class="btn" data-act="wOffice" data-v="${v.id}" ${nx.error ? 'disabled' : ''}>판매 법인 ${nx.level}등급 투자 · ${money(nx.cost)}</button>${nx.error ? `<p class="hint">${esc(nx.error)}</p>` : ''}` : '<p class="hint">가장 높은 등급입니다.</p>'}</div>`;
     const auto = `<label class="chk w-auto"><input type="checkbox" data-act="wAuto" data-v="${v.id}" ${v.auto ? 'checked' : ''}> 자동 수출${ib('term:자동 수출')} <small class="hint">이익이 나는 새 차를 넣고 단종·적자 차를 뺍니다</small></label>`;
-    const list = cars.length ? `<div class="tblwrap"><table class="tbl w-cars"><tr><th>차종</th><th>수출</th><th class="r">권역 가격</th><th class="r">지난달</th><th class="r">대당 이익</th><th class="r">누적 이익</th></tr>${cars.map((c) => `<tr><td>${esc(c.name)} <small class="hint">${esc(bodyById(c.body).name)}</small>${c.block ? `<br><small class="neg">${esc(c.block)}</small>` : ''}${c.lm && (c.on || c.lm.on || c.lm.left) ? `<div class="w-lm">${lmCell(c.id, v.id)}</div>` : ''}</td>
+    const list = cars.length ? `<div class="tblwrap"><table class="tbl w-cars"><tr><th>차종</th><th>수출</th><th class="r">권역 가격</th><th class="r">지난달</th><th class="r">대당 이익</th><th class="r">누적 이익</th>${config.world.p2.on ? '<th>전략형</th>' : ''}</tr>${cars.map((c) => `<tr><td>${esc(c.name)} <small class="hint">${esc(bodyById(c.body).name)}</small>${c.block ? `<br><small class="neg">${esc(c.block)}</small>` : ''}</td>
       <td><button class="btn sm ${c.on ? 'ink' : ''}" data-act="wExp" data-id="${c.id}" data-k="${v.id}" data-v="${c.on ? 'off' : 'on'}" ${c.block && !c.on ? 'disabled' : ''} aria-pressed="${c.on}">${c.on ? '수출 중' : '켜기'}</button></td>
-      <td class="r"><button class="lnk" data-act="wPrice" data-id="${c.id}" data-k="${v.id}">${money(c.price)}</button><br><small class="hint">${c.manual ? '수동' : '자동'}</small></td><td class="r">${num(c.sold)}대</td><td class="r ${c.unit >= 0 ? 'pos' : 'neg'}">${money(c.unit, true)}</td><td class="r ${c.profit >= 0 ? 'pos' : 'neg'}">${money(c.profit, true)}</td></tr>`).join('')}</table></div>`
+      <td class="r"><button class="lnk" data-act="wPrice" data-id="${c.id}" data-k="${v.id}">${money(c.price)}</button><br><small class="hint">${c.manual ? '수동' : '자동'}</small></td><td class="r">${num(c.sold)}대</td><td class="r ${c.unit >= 0 ? 'pos' : 'neg'}">${money(c.unit, true)}</td><td class="r ${c.profit >= 0 ? 'pos' : 'neg'}">${money(c.profit, true)}</td>${config.world.p2.on ? `<td class="w-lmc">${c.lm && (c.on || c.lm.on || c.lm.left) ? lmCell(c.id, v.id) : ''}</td>` : ''}</tr>`).join('')}</table></div>`
       : '<p class="hint">판매 중인 차가 없습니다.</p>';
     const rank = regionRank(v), plant = v.plant ? plantBlock(v, cars) : `<p class="hint w-plant">현지 공장${ib('term:현지 공장')}은 판매 법인 ${config.world.plant.office}등급부터 지을 수 있습니다.</p>`;
     const trade = v.trade.length || v.deal ? `<div class="w-trade"><p class="lbl">무역 사건${ib('term:무역 사건')}</p><ul class="w-tl">${[...v.trade, ...(v.deal ? [v.deal] : [])].map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '';
@@ -3316,10 +3351,31 @@ export function startApp(): void {
       ${me && me.total ? `<tr><td><b>${esc(s.companyName)}</b></td>${order.map((id) => `<td class="r${id === EVID ? ' ev' : ''}">${pc(me.share[id])}</td>`).join('')}</tr>` : ''}${d.rivals.map((r) => `<tr><td>${esc(r.name)}</td>${order.map((id) => `<td class="r${id === EVID ? ' ev' : ''}">${pc(r.share[id])}</td>`).join('')}</tr>`).join('')}</table></div></div>`;
     return wide ? `<div class="split"><div class="sp-l">${head}${mineCard}</div><section class="sp-r" aria-label="추이와 경쟁사">${trend}${tbl}</section></div>` : head + trend + mineCard + tbl;
   }
+  /** 7.12.0 등장 예정 회사(본거지에서만 활동 중인 곳 포함): 이름·성격·본거지·진출 예정 연도 */
+  function rvLater(C: Q.CompanyCard[]): string {
+    const L = C.filter((c) => c.kind === 'soon' || c.kind === 'later');
+    return L.length ? `<p class="lbl" style="margin-top:12px">진출 예정${ib('term:진출 예정 경쟁사')}</p><div class="rv-later">${L.map((c) => `<div class="rv-lt">${logo(c.id, 22)}<span><b>${esc(c.name)}</b> <small class="hint">${esc(c.trait)}</small><br><small>${c.kind === 'soon' ? `${esc(c.homeName)}에서 활동 중 · ` : ''}${c.entry}년쯤 국내 진출</small></span></div>`).join('')}</div>` : '';
+  }
+  /** 7.12.0 권역 현지 회사(그 권역에서만 판다. 인수·협력 대상이 아니다) */
+  function rvLocals(C: Q.CompanyCard[]): string {
+    const L = C.filter((c) => c.kind === 'local');
+    return L.length ? `<details class="rv-locals"><summary>권역 현지 회사 ${L.length}곳${ib('term:현지 경쟁사')}</summary><div class="rv-later">${L.map((c) => `<div class="rv-lt">${logo(c.id, 22)}<span><b>${esc(c.name)}</b> <small class="hint">${esc(c.homeName)} · ${esc(c.trait)}</small><br><small>${c.models.map((m) => `「${esc(m.name)}」`).join(' ')}</small></span></div>`).join('')}</div></details>` : '';
+  }
+  /** 7.12.0 권역별·차급별 강자 표: 줄마다 위 3곳(내 회사는 굵게) */
+  function rvStrong(mode: 'region' | 'body'): string {
+    const s = game!.state, rows = mode === 'region' ? Q.strongByRegion(s) : Q.strongByBody(s);
+    const modes = `<div class="row rv-mode" role="group" aria-label="보기">${([['co', '회사'], ['region', '권역별'], ['body', '차급별']] as const).map(([k, n]) => `<button class="btn sm${rvMode === k ? ' ink' : ''}" data-act="rvMode" data-v="${k}" aria-pressed="${rvMode === k}">${n}</button>`).join('')}</div>`;
+    const who = (x: Q.StrongRow['rows'][number]) => x.mine ? `<b class="rv-me">${esc(x.name)}</b>` : `${logo(x.id, 16)}<span>${esc(x.name)}${x.maker ? ' <small class="hint">현지</small>' : ''}</span>`;
+    return `<div class="card rivals-card"><h3>${mode === 'region' ? '권역별' : '차급별'} 강자 <small class="hint">대략 점유</small></h3>${modes}<div class="rv-st">${rows.map((r) => `<div class="rv-sr"><b>${esc(r.name)}</b><span class="rv-top">${r.rows.length ? r.rows.map((x, i) => `<span class="rv-ti">${i + 1}. ${who(x)} <small>${(x.share * 100).toFixed(0)}%</small></span>`).join('') : '<small class="hint">아직 열리지 않은 시장</small>'}</span></div>`).join('')}</div>
+      <p class="note">${mode === 'region' ? '국내는 지난달 판매 어림, 해외는 권역 경쟁사 순위(현지 회사 포함)입니다. 진출하지 않은 권역도 보입니다.' : '국내 차급마다 지난달 점유 어림입니다. 경쟁사가 늘면 한 회사의 몫은 줄고, 시장 전체의 경쟁 세기는 그대로입니다.'}</p></div>`;
+  }
+  let rvMode: 'co' | 'region' | 'body' = 'co';
   function rivalsView(): string {
     const s = game!.state, mine = sellingGens(s).reduce((a, g) => a + WD.madeLast(g), 0), rel = Q.rivalRelations(s), wide = todayWide();
     if (rivalSel && !Q.rivalLineup(s, rivalSel)) rivalSel = null;
-    const cards0 = `<div class="card rivals-card"><h3>경쟁사</h3><div class="rivals">${s.rivals.map((r, i) => rel[i].out ? (Q.nemTakenBy(s, r.id) ? `<div class="rv-co rv-out">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>${esc(Q.nemTakenBy(s, r.id)!)}에 인수됨</small></span><small class="rv-strong">숙적이 가져감</small></div>` : `<div class="rv-co rv-out">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>인수함 · 내 자회사</small></span><small class="rv-strong">${esc(s.subs?.find((x) => x.from === r.id)?.name ?? '')}</small></div>`) : `<button class="rv-co" data-act="rivalOpen" data-v="${r.id}" aria-label="${esc(r.name)} 라인업 보기">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>${esc(RIVALS.find((x) => x.id === r.id)?.trait ?? '')}</small>${relTags(rel[i])}</span><small class="rv-strong">${rivalStrong(r.cells)}<br><b class="rv-sold">국내 월 판매 약 ${num(Math.round(Q.rivalValue(s, r.id).monthly / 100) * 100)}대</b><br>라인업 ${Object.keys(r.models).length}종 ›</small></button>`).join('')}<div class="me">${myLogo(26)}<span>${esc(s.companyName)}<br><small>평판 ${Math.round(s.reputation)}</small></span><span>지난달 ${num(mine)}대</span></div></div><p class="note">회사를 누르면 모델 라인업과 지난 세대, 기술 제휴·인재 영입·인수를 봅니다. 경쟁사 이름·모델 이름·로고는 실제 브랜드를 본뜬 가상의 것이며, 도형은 새로 그렸습니다.</p></div>`;
+    const C = Q.companyCards(s), cc = (id: string) => C.find((x) => x.id === id), coLine = (id: string) => { const c = cc(id); return c ? `<small class="rv-home">${esc(c.homeName)} · ${c.entry && c.entry > config.time.startYear ? `${c.entry}년 진출` : '처음부터'}</small>` : ''; };
+    const modes = `<div class="row rv-mode" role="group" aria-label="보기">${([['co', '회사'], ['region', '권역별'], ['body', '차급별']] as const).map(([k, n]) => `<button class="btn sm${rvMode === k ? ' ink' : ''}" data-act="rvMode" data-v="${k}" aria-pressed="${rvMode === k}">${n}</button>`).join('')}</div>`;
+    const cards0 = rvMode !== 'co' ? rvStrong(rvMode) : `<div class="card rivals-card"><h3>경쟁사 ${s.rivals.length - rel.filter((x) => x.out).length}곳</h3>${modes}<div class="rivals">${s.rivals.map((r, i) => rel[i].out ? (Q.nemTakenBy(s, r.id) ? `<div class="rv-co rv-out">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>${esc(Q.nemTakenBy(s, r.id)!)}에 인수됨</small></span><small class="rv-strong">숙적이 가져감</small></div>` : `<div class="rv-co rv-out">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>인수함 · 내 자회사</small></span><small class="rv-strong">${esc(s.subs?.find((x) => x.from === r.id)?.name ?? '')}</small></div>`) : `<button class="rv-co" data-act="rivalOpen" data-v="${r.id}" aria-label="${esc(r.name)} 라인업 보기">${logo(r.id, 26)}<span>${esc(r.name)}<br><small>${esc(RIVALS.find((x) => x.id === r.id)?.trait ?? '')}</small>${coLine(r.id)}${relTags(rel[i])}</span><small class="rv-strong">${rivalStrong(r.cells)}<br><b class="rv-sold">국내 월 판매 약 ${num(Math.round(Q.rivalValue(s, r.id).monthly / 100) * 100)}대</b><br>라인업 ${Object.keys(r.models).length}종 ›</small></button>`).join('')}<div class="me">${myLogo(26)}<span>${esc(s.companyName)}<br><small>평판 ${Math.round(s.reputation)}</small></span><span>지난달 ${num(mine)}대</span></div></div>${rvLater(C)}${rvLocals(C)}<p class="note">회사를 누르면 모델 라인업과 지난 세대, 기술 제휴·인재 영입·인수를 봅니다. 경쟁사 이름·모델 이름·로고는 실제 브랜드를 본뜬 가상의 것이며, 도형은 새로 그렸습니다.</p></div>`;
     const ce = Q.crisisInfo(s).rivals; // 6.1.0 진행 중인 경쟁사 사건
     const cards = nemCard() + (ce.length ? `<div class="card rv-evts"><h3>경쟁사 사건 ${ib('term:경쟁사 사건')}</h3><ul class="rv-ev">${ce.map((e) => `<li><b>${esc(e.name)} · ${esc(e.who)}</b><small>${esc(e.effect)} · ${e.monthsLeft}개월 남음</small></li>`).join('')}</ul></div>` : '') + cards0; // 진행 중인 사건을 목록 위에
     const det = rivalSel ? rivalHtml(rivalSel) : '<div class="td-empty"><h1>경쟁사를 고르세요</h1><p>회사를 누르면 모델 라인업·지난 세대와 기술 제휴·인재 영입·인수가 여기 열립니다.</p></div>';
@@ -4739,6 +4795,11 @@ export function startApp(): void {
       case 'msGo': mkLast = 'motor'; if (v) msSel = v; go('motor'); return;
       case 'nemPick': if (game && run(game.command({ type: 'setNemesis', rivalId: v }))) { toast(`${game.state.rivals.find((r) => r.id === v)?.name ?? ''}${josa(game.state.rivals.find((r) => r.id === v)?.name ?? '', '을/를')} 숙적으로 지목했습니다.`); showRivalLineup(v); } return;
       case 'allyRival': if (game && run(game.command({ type: 'allyRival', rivalId: v }))) { toast('기술 제휴를 맺었습니다. 연구 속도가 빨라지고, 이 회사의 앞선 기술을 사 올 수 있습니다.'); showRivalLineup(v); } return;
+      case 'coopEng': if (game && run(game.command({ type: 'coopEngine', rivalId: v, pt: el.dataset.t ?? '', buy: el.dataset.b === '1' }))) { toast(el.dataset.b === '1' ? '엔진을 사 오기로 했습니다. 이 동력으로 개발할 수 있습니다.' : '엔진 공급 계약을 맺었습니다. 대금은 월 결산에 들어옵니다.'); showRivalLineup(v); } return;
+      case 'coopDev': if (game && run(game.command({ type: 'coopDev', rivalId: v, projectId: Number(el.dataset.p) }))) { toast('공동 개발을 시작했습니다. 남은 개발비 일부를 상대가 냅니다.'); showRivalLineup(v); } return;
+      case 'coopJoint': if (game && run(game.command({ type: 'coopJoint', rivalId: v, techId: el.dataset.t ?? '' }))) { toast('공동 연구를 시작했습니다. 환급은 이달 결산에 들어옵니다.'); showRivalLineup(v); } return;
+      case 'coopLic': if (game && run(game.command({ type: 'coopLicense', rivalId: v, techId: el.dataset.t ?? '' }))) { toast('기술을 빌려주기로 했습니다. 사용료는 월 결산에 들어옵니다.'); showRivalLineup(v); } return;
+      case 'coopEnd': if (game && run(game.command({ type: 'coopEnd', kind: (el.dataset.k ?? 'eng') as 'eng' | 'dev' | 'lic', rivalId: v, ...(el.dataset.t ? { pt: el.dataset.t } : {}), ...(el.dataset.p ? { projectId: Number(el.dataset.p) } : {}) }))) { toast('협력을 끝냈습니다.'); showRivalLineup(v); } return;
       case 'endAlly': if (game && await ask('제휴를 끝낼까요? 계약금은 돌아오지 않습니다.', '제휴 끝내기', true) && run(game.command({ type: 'endAlliance', rivalId: v }))) showRivalLineup(v); return;
       case 'buyTech': if (game && run(game.command({ type: 'buyRivalTech', rivalId: v, techId: el.dataset.t ?? '' }))) { toast('기술을 사 와 연구를 마친 것으로 처리했습니다.'); showRivalLineup(v); } return;
       case 'talentHire': { if (!game) return; const t = game.state.rivalry?.talent.find((x) => x.id === Number(el.dataset.id)), rid = t?.rivalId ?? ''; if (t && run(game.command({ type: 'hireRivalTalent', talentId: t.id }))) { toast(`${t.name}${josa(t.name, '을/를')} 영입했습니다. 직원 목록에 있습니다.`); showRivalLineup(rid); } return; }
@@ -4836,6 +4897,7 @@ export function startApp(): void {
       case 'landReg': landReg[el.dataset.k!] = v; render(); return; // 6.4.0 랜드마크
       case 'landBuild': { if (!game) return; const id = el.dataset.k!, nm = Q.landInfo(game.state).rows.find((x) => x.id === id)?.name ?? ''; if (run(game.command({ type: 'landBuild', id, ...(v ? { region: v } : {}) }))) { toast(`「${nm}」 공사를 시작했습니다. 건설비는 다음 월 결산부터 나눠 냅니다.`); render(); } return; }
       case 'rivalClose': rivalSel = null; lastPanel = ''; render(); return;
+      case 'rvMode': rvMode = v === 'region' || v === 'body' ? v : 'co'; lastPanel = ''; render(); return; // 7.12.0
       case 'techClose': techSel = null; lastPanel = ''; render(); return;
       case 'priRes': if (game && run(game.command({ type: 'prioritizeResearch', techId: v }))) { toast(`이 연구가 주간 연구 점수의 ${Math.round(config.research.priorityShare * 100)}%를 받습니다. 나머지는 다른 연구가 나눠 받습니다.`); render(); } return;
       case 'resolveEv': {

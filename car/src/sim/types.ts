@@ -21,7 +21,7 @@ export interface RegionDef { id: string; name: string; taste: string; years: num
 export interface RegionReg { name: string; year: number; month: number; options?: string[]; powertrains?: string[] } // from·infra·lateMult(7.10.0): 진출할 수 있는 첫해(없으면 처음부터), 충전 인프라 배수(연도 표, 전국 보급률에 곱하고 1에서 자른다. 없으면 1), 판매 법인 2등급부터와 현지 공장의 비용·유지비에 더 곱하는 배수(없으면 1). plantMult·makers(5.5.0): 현지 공장 비용 배수, 그 권역에서만 강한 현지 경쟁사
 /** 5.5.0 현지 경쟁사(regions.json makers, 그 권역에서만 판다): 기타 현지 업체 몫(local)의 share를 차급별 강약(cells, (1 + 강약)^지수 가중)으로 나눠 가진다. 국내에는 등장하지 않고 인수·제휴 대상이 아니다 */
 export interface LocalMaker { id: string; name: string; trait: string; desc: string; color: string; share: number; cells: Record<string, number>; models: Record<string, string> }
-export interface RivalDef { id: string; name: string; trait: string; cells: Record<string, number>; desc: string; shape: Stats; models: Record<string, string>; color: string; field: TechField; segment: string; legacy?: string[]; regions: Record<string, number>; from?: number; noise?: number; ev?: true; premium?: number } // 4.0.0: models 차체 → 모델 이름(실제 대표 차 이름을 비튼 것), legacy 3.7.1까지의 이름 목록(저장 변환용, 있으면 처음부터 있던 3곳), regions 권역별 세기 배수, from 등장 연도(없으면 처음부터), noise 강약 난수 폭(없으면 config), ev 전기차 전문(충전 인프라만큼 세진다), premium 표시 가격 웃돈 // color·field·segment(3.5.0): 로고 색, 앞선 연구 분야(기술 제휴), 인수 브랜드의 기본 고객층 // desc·shape·models(2.0.0): 한 줄 성격, 능력치 모양(등급 가감), 모델 이름 목록(차체 수 이상)
+export interface RivalDef { id: string; name: string; trait: string; cells: Record<string, number>; desc: string; shape: Stats; models: Record<string, string>; color: string; field: TechField; segment: string; legacy?: string[]; regions: Record<string, number>; from?: number; noise?: number; ev?: true; premium?: number; home?: string; since?: number; reach?: Record<string, number>; cycle?: [number, number]; power?: { years: number[]; vals: number[] } } // 7.12.0: home 본거지 권역('domestic' = 국내), since 본거지에서 활동을 시작한 해(from보다 이르면 그때까지 본거지의 현지 경쟁사로 보인다), reach 권역별 진출 연도(없으면 from), cycle 세대교체 주기 범위(개월, 없으면 config), power 연대별 세력 곡선(없으면 1). 4.0.0: models 차체 → 모델 이름(실제 대표 차 이름을 비튼 것), legacy 3.7.1까지의 이름 목록(저장 변환용, 있으면 처음부터 있던 3곳), regions 권역별 세기 배수, from 등장 연도(없으면 처음부터), noise 강약 난수 폭(없으면 config), ev 전기차 전문(충전 인프라만큼 세진다), premium 표시 가격 웃돈 // color·field·segment(3.5.0): 로고 색, 앞선 연구 분야(기술 제휴), 인수 브랜드의 기본 고객층 // desc·shape·models(2.0.0): 한 줄 성격, 능력치 모양(등급 가감), 모델 이름 목록(차체 수 이상)
 /** 1.3.0 파생 모델(variants.json): 쓸 수 있는 차체, 기본 고객층, 능력치 배수, 시장 기준가·원가 배수, 개발비(바탕 세대 개발비의 몫)·설계 주, powertrain(전기차판), rep(출시 평판 가점) */
 export interface VariantDef { id: string; name: string; suffix: string; info: string; bodies: string[]; segment?: string; powertrain?: string; mult: Stats; price: number; cost: number; devShare: number; designWeeks: number; rep?: number; segs?: Record<string, number> } // segs(7.7.0): 고객층별 궁합 배수(차체 궁합에 곱한다, 없으면 1)
 /** 1.3.0 평론가(critics.json): config.critics.list와 같은 id·순서 */
@@ -131,6 +131,7 @@ export interface Project extends ProjectSpec {
   id: number; startWeek: number;
   level: number; // 실제 동력 단계(개발을 시작할 때 tier와 연구 단계로 정해 고정)
   kind: ProjectKind;
+  coop?: string; // 7.12.0 차 공동 개발 상대 경쟁사 ID(개발비 일부를 상대가 낸다)
   targetId: number | null; // facelift: 세대 ID, fullchange: 차종 ID, new: null
   chassisSeed: number; faceSeed: number; // 3D 모양 시드(sim은 숫자만 보관)
   phase: 'design' | 'test';
@@ -238,7 +239,7 @@ export interface Nameplate { id: number; name: string; generations: Generation[]
 
 /** 경쟁 차 한 대(칸 하나): n번째 모델, start 달에 출시, cycle개월 뒤 교체, base = 새 차일 때의 기본 A */
 export interface RivalModel { n: number; start: number; cycle: number; base: number }
-export interface RivalState { id: string; name: string; cells: Record<string, number>; models: Record<string, RivalModel> } // cells: 칸(차체)별 지금 점유 점수 A
+export interface RivalState { id: string; name: string; cells: Record<string, number>; models: Record<string, RivalModel>; sis?: Record<string, number> } // sis(7.12.0): 공동 개발 자매 모델이 있는 차체 → 끝나는 달 // cells: 칸(차체)별 지금 점유 점수 A
 
 export interface LedgerEntry {
   month: number; year: number; monthOfYear: number;
@@ -249,6 +250,7 @@ export interface LedgerEntry {
   profit: number; cash: number; sold: number;
   world?: Record<string, LedgerWorld>; tariff?: number; ship?: number; worldUpkeep?: number; worldInv?: number; jv?: number; // jv(7.11.0): 합작 상대가 가져간 몫(profit에서 뺌, 적자면 음수). // 4.0.0 권역별 몫(revenue·cogs에 들어 있음), 관세·운송비·판매 법인 유지비(profit에서 뺌), 진출비·법인 투자(oneOff에 들어 있음). 해외가 없던 달에는 없다
   subDiv?: number; subInv?: number; // 3.0.0 자회사 배당(profit에 더한다)·자회사 설립·투자(oneOff에 들어 있음). 자회사가 없던 달에는 없다
+  coop?: number; // 7.12.0 경쟁사 협력 수입(엔진 공급 대금·기술 사용료, profit에 더함). 없던 달에는 없다
   future?: number; // 5.8.0 미래 기술 과제 투자 + 연구소 유지비(profit에서 뺌). 쓰지 않은 달에는 없다
   land?: number; // 6.4.0 랜드마크 공사비(달마다 나눠 냄) + 유지비(profit에서 뺌). 쓰지 않은 달에는 없다
   unveil?: number; // 7.0.0 신차 공개 행사비(oneOff에 들어 있음). 연 달에만 있다
@@ -407,7 +409,7 @@ export interface PriceWar { id: number; rivalId: string; body: string; from: num
 /** 경쟁사 인재(영입 후보) */
 export interface RivalTalent { id: number; rivalId: string; name: string; role: Role; ability: number; potential: number; pay: number; fee: number; until: number } // pay: 월급 가산(웃돈), fee: 영입비, until: 이 달 전까지 후보
 /** 기술 제휴 */
-export interface Alliance { rivalId: string; from: number; until: number; fee: number }
+export interface Alliance { rivalId: string; from: number; until: number; fee: number; joint?: string } // joint(7.12.0): 이 제휴로 공동 연구한 기술
 /** 시상식 수상 한 건 */
 export interface Award { year: number; cat: string; name: string; who: 'mine' | 'sub' | 'rival'; company: string; car: string; body: string; score: number; genId?: number; subId?: number }
 export interface RivalryState {
@@ -465,7 +467,7 @@ export interface SpecialState {
 export interface SpecialOrderChoice { name: string; gain: number; her: number; rep: number; brand: number | null; results: string[] }
 
 export interface CarState {
-  saveVersion: 29;
+  saveVersion: 30;
   difficulty?: Difficulty;
   seed: number; rng: number;
   week: number;
@@ -506,6 +508,7 @@ export interface CarState {
   trait?: { id: Exclude<TraitId, 'none'>; since: number; got: string[] }; // 6.2.0 회사 성향(형식 21). since: 적용 시작 주, got: 이룬 성향 이정표. 없으면 성향 없음
   traitPick?: { notice?: true }; // 6.2.0 옛 판(형식 20 이하): 성향을 한 번 고를 수 있음(notice: 오늘 탭 안내 한 줄)
   roadmap?: RoadmapState; // 7.2.0 라인업 로드맵(형식 26). 없으면 빈 로드맵. 판매·현금·평판 계산은 읽지 않는다
+  coop?: CoopState; // 7.12.0 경쟁사와의 협력(형식 30). 없으면 협력 없음
   nemesis?: NemesisState; // 7.1.0 숙적 구도(형식 25). 없으면 끔(결과가 7.0.0과 같다). 새 게임 화면의 기본은 켬, 옛 저장은 켬으로 연다
   unveil?: UnveilState; // 7.0.0 신차 공개 행사(형식 24). 없으면 아직 연 적 없음(결과가 6.4.0과 같다)
   land?: LandState; // 6.4.0 랜드마크(형식 23). 없으면 아직 짓지 않음(결과가 6.3.1과 같다)
@@ -537,6 +540,11 @@ export type Command =
   | { type: 'startDerivative'; generationId: number; variant: string; name?: string; segment?: string; segment2?: string | null; battery?: Battery; team?: number[] } // 1.3.0 파생 모델(판매 중인 세대 바탕). 같은 종류의 파생 차종이 있으면 그 다음 세대가 된다
   | { type: 'renameNameplate'; nameplateId: number; name: string; withDerivatives?: boolean } // 1.5.0 출시한 차종 이름 바꾸기. withDerivatives: 「바탕이름 접미사」 꼴인 파생 차종 이름도 함께
   | { type: 'setGenAuto'; nameplateId: number; on: boolean; launch?: boolean } // 1.3.0 세대교체 위임(기획 임원). launch 생략 = 출시도 자동
+  | { type: 'coopEngine'; rivalId: string; pt: string; buy: boolean } // 7.12.0 엔진 공급: buy = 사 오기, 아니면 팔기
+  | { type: 'coopDev'; rivalId: string; projectId: number } // 7.12.0 차 공동 개발
+  | { type: 'coopJoint'; rivalId: string; techId: string } // 7.12.0 공동 연구(제휴 중)
+  | { type: 'coopLicense'; rivalId: string; techId: string } // 7.12.0 기술 빌려주기(제휴 중)
+  | { type: 'coopEnd'; kind: 'eng' | 'dev' | 'lic'; rivalId: string; pt?: string; projectId?: number } // 7.12.0 협력 끝내기(벌칙 없음)
   | { type: 'setNemesis'; rivalId: string } // 7.1.0 숙적 직접 지목·바꾸기(config.nemesis.pickYears년에 한 번)
   | { type: 'launch'; projectId: number; price: number; marketing: number; color: string; wheels: 0 | 1 | 2; show?: UnveilPick } // show(7.0.0): 공개 행사. 빼면 조용히 출시(기획 임원 위임이면 임원이 정한다)
   | { type: 'discontinue'; generationId: number; derivatives?: boolean } // derivatives(7.9.0): 바탕 차를 단종할 때 판매 중인 파생 모델도 함께 단종(없으면 함께, false면 파생은 계속 판매)
@@ -743,3 +751,12 @@ export interface NemesisState {
 }
 /** 숙적과 겨루는 결정: k talent 인재 영입 경쟁(name·role·ability·potential 후보, pay 단계별 월급 가산) · bid 인수 다툼(target 매물 회사). rival 숙적, costs 단계별 계약금·입찰가(이길 때만 낸다), p 단계별 이길 확률, results 선택지 글(건너뛰기 포함) */
 export interface NemChoice { k: 'talent' | 'bid'; rival: string; target?: string; name?: string; role?: Role; ability?: number; potential?: number; pay?: number[]; costs: number[]; p: number[]; results: string[] }
+
+/** 7.12.0 경쟁사와의 협력. eng: 엔진 공급(buy = 사 오기, until은 팔기만), lic: 기술 빌려주기, sum: 누적 수입·절감(만원, 화면·측정용) */
+export interface CoopState {
+  eng: { rivalId: string; pt: string; buy: boolean; from: number; until?: number; fee?: number }[];
+  lic: { rivalId: string; techId: string; from: number; until: number; fee: number }[];
+  sum: { eng: number; lic: number; dev: number; joint: number };
+  n: { eng: number; buy: number; dev: number; joint: number; lic: number }; // 맺은 건수(측정용)
+  back?: number; // 이달 결산에 돌려받을 공동 연구 환급
+}

@@ -35,6 +35,7 @@ export function unlockedIds(s: CarState, type: UnlockType): Set<string> {
   const all: { id: string }[] = type === 'body' ? BODIES : type === 'option' ? OPTIONS : POWERTRAINS;
   const set = new Set(all.filter((x) => !lockedBy[type].has(x.id)).map((x) => x.id));
   for (const e of effectsOf(s)) if (e.type === type) set.add(e.id);
+  if (type === 'powertrain') for (const d of s.coop?.eng ?? []) if (d.buy) set.add(d.pt); // 7.12.0 사 온 엔진
   return set;
 }
 /** 기획 화면용: 연구로 연 차체·옵션·동력(자료 순서) */

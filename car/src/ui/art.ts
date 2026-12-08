@@ -23,12 +23,19 @@ const LOGO: Record<string, string> = {
   trolla: '<rect x="3" y="8" width="26" height="16" rx="3" fill="#5b8c3a"/><path d="M7 20l5-7 4 5 3-3 6 5" fill="none" stroke="#f3f1e4" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>',
   kodra: '<circle cx="16" cy="16" r="13" fill="#8e5a2b"/><path d="M10 16h12M16 10v12" stroke="#f6e7cf" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="16" r="7" fill="none" stroke="#f6e7cf" stroke-width="1.6"/>',
   holden: '<ellipse cx="16" cy="16" rx="13" ry="10.5" fill="#a8323e"/><path d="M8.5 18.5c3-6 9-8 15-4.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="12" r="1.8" fill="#fff"/>',
+  // 7.12.0 새 경쟁사(도형은 새로 그렸다. 실제 로고를 따르지 않는다): 메르세나 = 방패 안 두 줄, 수주키 = 원 안 세 점, 페라로 = 마름모 안 꺾쇠, 이스주 = 판 위 두 줄, 랜드로빈 = 육각 안 능선, 비야도 = 둥근 판 위 잎
+  mercena: '<path d="M16 3l11 5v7c0 7-5 11.5-11 14C10 26.5 5 22 5 15V8z" fill="#5b6470"/><path d="M10.5 13h11M10.5 18.5h11" stroke="#eef0f2" stroke-width="2.2" stroke-linecap="round"/>',
+  suzuky: '<circle cx="16" cy="16" r="13" fill="#2c8c7c"/><circle cx="10" cy="16" r="2.4" fill="#fff"/><circle cx="16" cy="16" r="2.4" fill="#fff"/><circle cx="22" cy="16" r="2.4" fill="#fff"/>',
+  ferraro: '<path d="M16 3l13 13-13 13L3 16z" fill="#d23a1e"/><path d="M10 18.5l6-6 6 6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  isuzoo: '<rect x="3.5" y="6" width="25" height="20" rx="3" fill="#c27c0e"/><path d="M9 20.5h14M11 11.5h10" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>',
+  landrobin: '<path d="M9 4h14l6 12-6 12H9L3 16z" fill="#2f5d3a"/><path d="M8 21l5-7 3 4 2-3 6 6" fill="none" stroke="#e9e2c8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>',
+  byado: '<rect x="4" y="4" width="24" height="24" rx="12" fill="#1f8fb0"/><path d="M10.5 21.5c0-6.5 4.5-11 11-11 0 6.5-4.5 11-11 11z" fill="#e8f6fb"/>',
   other: '<circle cx="16" cy="16" r="12" fill="none" stroke="#5b6470" stroke-width="2.5"/>',
 };
 // rivals.json의 id → 데모 로고 도형
 const RIVAL_LOGO: Record<string, string> = { toyoda: 'toyotto', hyundae: 'hyundoy', porty: 'forty', bmv: 'bmv', hondi: 'hondi', tesler: 'tesler' }; // 4.0.0 비엠브이·혼디·테슬러 로고는 새로 그렸다(실제 로고를 따르지 않는다). 4.1.0 실제 로고를 떠올리게 하던 현다이·도요다·혼디·포티를 다시 그렸다
 /** 2.0.0 경쟁 모델 썸네일의 회사별 차 색 경향(PAINT 안에서) */
-export const RIVAL_PAINT: Record<string, string[]> = { hyundae: ['#1f4fd1', '#eef0f2', '#3a3f47'], porty: ['#14213d', '#c8202f', '#eef0f2'], toyoda: ['#eef0f2', '#c9b38a', '#3a3f47'], bmv: ['#3a3f47', '#14213d', '#eef0f2'], hondi: ['#c8202f', '#eef0f2', '#1f4fd1'], tesler: ['#eef0f2', '#c8202f', '#3a3f47'] };
+export const RIVAL_PAINT: Record<string, string[]> = { hyundae: ['#1f4fd1', '#eef0f2', '#3a3f47'], porty: ['#14213d', '#c8202f', '#eef0f2'], toyoda: ['#eef0f2', '#c9b38a', '#3a3f47'], bmv: ['#3a3f47', '#14213d', '#eef0f2'], hondi: ['#c8202f', '#eef0f2', '#1f4fd1'], tesler: ['#eef0f2', '#c8202f', '#3a3f47'], mercena: ['#3a3f47', '#eef0f2', '#14213d'], suzuky: ['#1f4fd1', '#eef0f2', '#c8202f'], ferraro: ['#c8202f', '#f26a1b', '#c9b38a'], isuzoo: ['#eef0f2', '#3a3f47', '#c9b38a'], landrobin: ['#1f5c4a', '#3a3f47', '#c9b38a'], byado: ['#eef0f2', '#1f4fd1', '#3a3f47'] };
 export const logo = (key: string, z = 26): string =>
   `<svg width="${z}" height="${z}" viewBox="0 0 32 32" aria-hidden="true" style="display:block;flex:none">${LOGO[key] ?? LOGO[RIVAL_LOGO[key]] ?? LOGO.other}</svg>`;
 

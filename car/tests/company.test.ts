@@ -5,7 +5,7 @@ import { Game, allGens, sellingGens } from '../src/sim/game';
 import { steady } from '../src/sim/bots';
 import { capacityOf, conditionMult, factoryBuildMonths, costMultOf, devTeams, eraCostAdd, linesOf, optionSlots, salesAwarenessBonus, salesFleetMult, staffCap, upkeepOf } from '../src/sim/company';
 import { designWeekByStaff, teamSizeMult } from '../src/sim/dev';
-import { monthlyDemand, rivalBase, type SaleCar } from '../src/sim/market';
+import { monthlyDemand, rivalBase, rivalNoise, type SaleCar } from '../src/sim/market';
 import { capacityAdvice, factoryInfo, hiringInfo, hqInfo, planPreview, staffInfo, teamPreview } from '../src/sim/queries';
 import { salaryOf, unitCost } from '../src/sim/cars';
 import { monthOf } from '../src/sim/time';
@@ -479,7 +479,7 @@ describe('저장 형식 2 → 4', () => {
     const v2 = JSON.parse(readFileSync('car/tests/fixtures/save-v2.json', 'utf8'));
     expect(v2.saveVersion).toBe(2);
     const g = Game.fromJSON(v2), s = g.state;
-    expect(s.saveVersion).toBe(29);
+    expect(s.saveVersion).toBe(30);
     expect(s.hqLevel).toBe(1); expect(s.factory).toEqual({ level: 1, build: null }); expect(s.candidates).toEqual([]); expect(s.pendingOneOff).toBe(0);
     for (const x of s.staff) { expect(x.potential).toBe(Math.max(60, x.ability)); expect(x.trainings).toEqual([]); expect(x.restUntil).toBeNull(); }
     for (const x of allGens(s)) { expect(x.allocShare).toBeNull(); expect(x.lostSales).toBe(0); }
@@ -541,7 +541,7 @@ describe('3단계 후속 보정 장치', () => {
     for (const rv of g.state.rivals) for (const body of Object.keys(rv.models)) {
       const md = rv.models[body], cell = (RIVALS.find((x) => x.id === rv.id)!.cells[body] ?? 0);
       expect(md.base - cell).toBeCloseTo(rivalBase(md.start), 0); // ± 난수 0.1
-      expect(Math.abs(md.base - cell - rivalBase(md.start))).toBeLessThanOrEqual(r.noise + 1e-12);
+      expect(Math.abs(md.base - cell - rivalBase(md.start))).toBeLessThanOrEqual(rivalNoise(rv.id) + 1e-12); // 7.12.0 회사별 흔들림(페라로 0.18 등)
     }
   });
   it('7) 직원 20명·본사 5등급: 균등 배분·보통 예산·중간 설계 기간 차의 표시 등급 평균이 1985~1995년 기준 6~9(0.4.2: 1990년부터 기준 상승이 느려져 상한 8.5 → 9)', () => {

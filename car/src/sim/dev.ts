@@ -71,7 +71,7 @@ export function weeklyDevCost(state: CarState, p: Project): number {
   if (p.kind === 'fix') return fixWeekCost(state, genById(state, p.targetId)?.devCost ?? 0, staffOn(state, p));
   if (p.kind === 'facelift') return faceliftWeekCost(genById(state, p.targetId)?.devCost ?? 0);
   if (p.kind === 'derivative') return derivativeWeekCost(genById(state, p.targetId)?.devCost ?? 0, variantById(p.variant)!); // 1.3.0 바탕 세대 개발비의 일부
-  const base = devCostPerWeek(staffOn(state, p), p.budget, diffOf(state).prototypeMult * devScale(state, p.body));
+  const base = devCostPerWeek(staffOn(state, p), p.budget, diffOf(state).prototypeMult * devScale(state, p.body)) * (p.coop ? 1 - config.coop.dev.share : 1); // 7.12.0 공동 개발
   return p.kind === 'fullchange' ? base * fullChangeCostMult(latestGenOf(state, p.targetId)?.body === p.body) : base;
 }
 
@@ -136,6 +136,7 @@ export function stepProject(state: CarState, p: Project, rng: Rng): WeekLog {
   }
   const cost = weeklyDevCost(state, p);
   p.spent += cost; state.pendingDev += cost;
+  if (p.coop && state.coop) state.coop.sum.dev += cost * config.coop.dev.share / (1 - config.coop.dev.share); // 7.12.0 상대가 낸 몫
   p.defectEst = p.defects > 0 ? Math.round(p.defects * (1 + rng.range(-d.estError, d.estError))) : 0;
   if (p.kind !== 'fix' && p.phase === 'test' && p.defects <= 0 && p.testWeeks >= d.minTestWeeks) { // 결함을 다 잡으면 출시 대기: 더 시험해도 얻는 것이 없으므로 직원을 풀고 비용을 멈춘다
     p.waiting = true; log.waitingNow = true; p.crew = team.map((x) => x.id);

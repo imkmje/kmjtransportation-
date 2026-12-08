@@ -22,9 +22,9 @@ const profit12 = (p: Subsidiary) => p.months.slice(-12).reduce((a, y) => a + y.p
 
 describe('5.7.5 저장 형식 16', () => {
   it('형식 15 픽스처(5.7.0으로 만든 2005년 판): 16으로 올라오고 새 칸은 모두 위임·조직 없음, 이미 나온 모델은 디자인 언어가 없다', () => {
-    expect(raw('save-v15.json').saveVersion).toBe(15); expect(SAVE_VERSION).toBe(29);
+    expect(raw('save-v15.json').saveVersion).toBe(15); expect(SAVE_VERSION).toBe(30);
     const g = load(), p = prem(g);
-    expect(g.state.saveVersion).toBe(29);
+    expect(g.state.saveVersion).toBe(30);
     expect(p.lux).toMatchObject({ look: null, rung: {}, naming: null, mkt: [null, null, null, null], org: { studio: 0, center: 0 }, chief: null, prod: null, sp: null, spent: { mkt: 0, org: 0, my: 0 } });
     expect(p.models.every((md) => md.dl === undefined)).toBe(true);
     const back = Game.fromJSON(g.toJSON()); month(g, 3); month(back, 3);
@@ -32,7 +32,7 @@ describe('5.7.5 저장 형식 16', () => {
   });
   it('형식 8~14 픽스처도 모두 16으로 열리고 이어서 돌아간다', () => {
     for (const v of [8, 9, 10, 11, 12, 13, 14]) {
-      const g = load(`save-v${v}.json`); expect(g.state.saveVersion).toBe(29);
+      const g = load(`save-v${v}.json`); expect(g.state.saveVersion).toBe(30);
       const p = g.state.subs?.find((x) => x.kind === 'premium');
       if (p) expect(p.lux?.mkt).toEqual([null, null, null, null]);
       month(g, 2); expect(g.state.status).toBe('playing');

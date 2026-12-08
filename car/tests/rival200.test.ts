@@ -61,7 +61,7 @@ describe('2.0.0 경쟁 모델', () => {
     g.state.rivals.forEach((r, ri) => { for (const b of Object.keys(r.models)) {
       const h = rivalHistory(g.state, ri, b);
       expect(h.map((x) => x.n)).toEqual(h.map((_, i) => i));
-      for (let i = 1; i < h.length; i++) expect(h[i].start - h[i - 1].start).toBe(rivalCycle(g.state.seed, ri, b, i - 1));
+      for (let i = 1; i < h.length; i++) expect(h[i].start - h[i - 1].start).toBe(rivalCycle(g.state.seed, ri, b, i - 1, r.id)); // 7.12.0 회사별 주기
       for (const x of h) if (x.n > 0) { expect({ start: x.start, critic: x.critic, hit: x.hit }).toEqual(seen.get(`${ri}:${b}:${x.n}`)); checked++; }
     } });
     expect(checked).toBeGreaterThan(50);
@@ -121,7 +121,7 @@ describe('2.0.0 경쟁 모델', () => {
       const g = Game.create({ seed, difficulty: 'normal', startYear: 2015 });
       expect(rivalNews(g.state)).toEqual([]);
       ticks(g, 2);
-      expect(rivalNews(g.state).length).toBeLessThanOrEqual(3);
+      expect(rivalNews(g.state).length).toBeLessThanOrEqual(6); // 7.12.0 회사가 6곳 → 12곳이라 두 배까지(한 회사당 기준은 그대로)
       expect(names(g.state).slice(0, names(Game.create({ seed, difficulty: 'normal' }).state).length)).toEqual(names(Game.create({ seed, difficulty: 'normal' }).state)); // 이름은 시작 연도와 무관(2015년 시작에는 그 전에 나타난 테슬러가 뒤에 더 있다)
     }
   });

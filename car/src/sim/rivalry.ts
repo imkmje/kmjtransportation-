@@ -17,6 +17,9 @@ import { startOf } from './start';
 import { brandFixed, brandMonth, buildAcquired, isBrand, subById, subModelView } from './subs';
 import { addHeritage, initAcquiredLux } from './lux';
 import { monthLabel, monthOf, monthTime, yearOf, yearOfMonth } from './time';
+/** 7.12.0 실제 이름과 같아 바꾼 경쟁 차 이름(옛 → 새). 시상식 흔들림은 옛 이름으로 계산해 바꾸기 전과 같은 결과를 낸다 */
+export const RENAMED_CARS_7120: Record<string, string> = { 머스탕: '머스탄', 시엔나: '시엔노', 코로나도: '코로노', 보유에: '보유오', 싱유에: '싱유오', 싱루이: '싱루오', 주아라: '주아로', 바르도: '바르도르' };
+const OLD_CAR_7120 = Object.fromEntries(Object.entries(RENAMED_CARS_7120).map(([a, b]) => [b, a]));
 import { type Award, type CarState, type Command, type CommandResult, type GameEvent, type Generation, type PendingChoice, type PriceWar, type RivalDef, type RivalryState, type Role, type Staff, type Subsidiary } from './types';
 
 const R = config.rivalry, MPY = config.time.monthsPerYear;
@@ -73,7 +76,7 @@ function launchCounters(s: CarState, ev: GameEvent[], m: number): Set<string> {
     const ri = riOf(s, c.rivalId), r = s.rivals[ri];
     if (!r || isOut(s, r.id) || !r.models[c.body]) continue;
     const md = r.models[c.body], n = md.n + 1, def = defOf(r.id);
-    r.models[c.body] = { n, start: m, cycle: rivalCycle(s.seed, ri, c.body, n), base: rivalBase(m) + (def.cells[c.body] ?? 0) + (hash01(s.seed, 3, ri, bodyKey(c.body), n) * 2 - 1) * rivalNoise(r.id) + R.counter.boost * spread(s, c.body) };
+    r.models[c.body] = { n, start: m, cycle: rivalCycle(s.seed, ri, c.body, n, r.id), base: rivalBase(m) + (def.cells[c.body] ?? 0) + (hash01(s.seed, 3, ri, bodyKey(c.body), n) * 2 - 1) * rivalNoise(r.id) + R.counter.boost * spread(s, c.body) };
     r.cells[c.body] = rivalCellA(s.rivals, s.seed, r, c.body, m);
     st.counterCool[c.body] = m + R.counter.cooldown;
     done.add(`${r.id}:${c.body}`);
@@ -203,7 +206,8 @@ function detectCounters(s: CarState, ev: GameEvent[], m: number): void {
     const size = cellMonthly(body, t), share = size > 0 ? (sold.get(body) ?? 0) / size : 0;
     if (share < C.share || st.counters.some((c) => c.body === body) || (st.counterCool[body] ?? -1) > m) continue;
     const rs = rivalShares(s, body);
-    if (!rs.length || rs.some((x) => x.share > share)) continue; // 점유율 1위일 때만
+    const k = Math.max(1, activeRivals(s).length / config.rivals.base6.length); // 7.12.0 회사가 늘어 한 곳 몫이 작아져도 '1위' 기준은 예전과 같게(6곳 기준 몫)
+    if (!rs.length || rs.some((x) => x.share * k > share)) continue; // 점유율 1위일 때만
     const r = activeRivals(s).filter((x) => x.models[body]).sort((a, b) => (defOf(b.id).cells[body] ?? 0) - (defOf(a.id).cells[body] ?? 0) || (a.id < b.id ? -1 : 1))[0];
     const launch = m + C.delayMin + Math.floor(hash01(s.seed, 88, m, bodyKey(body)) * (C.delayMax - C.delayMin + 1)), target = nameOfGen(s, top.get(body)!);
     const quiet = !!st.told?.includes(target); // 3.6.0 알림은 그 차를 겨냥한 첫 예고만(60년에 약 40번 뜨던 것), 뉴스에는 모두 남는다
@@ -225,7 +229,8 @@ function entries(s: CarState, m: number): Entry[] {
     const v = subModelView(s, sub, md);
     out.push({ who: 'sub', company: sub.name, car: md.name, body: md.body, critic: v.critic, tech: (v.grades.P + v.grades.E + v.grades.Q) / 3, design: v.grades.D, subId: sub.id });
   }
-  s.rivals.forEach((r, ri) => { if (isOut(s, r.id)) return; for (const body of Object.keys(r.models).sort()) if (m - r.models[body].start < W) {
+  const thin = Math.min(1, config.rivals.base6.length / Math.max(1, activeRivals(s).length)); // 7.12.0 경쟁사가 6곳보다 많으면 회사마다 후보를 그만큼 덜 낸다(경쟁 후보 수의 기대값은 6곳 때와 같다: 내 수상 기회가 줄지 않게)
+  s.rivals.forEach((r, ri) => { if (isOut(s, r.id)) return; for (const body of Object.keys(r.models).sort()) if (m - r.models[body].start < W && (thin >= 1 || hash01(s.seed, 96, y, bodyKey(r.id), bodyKey(body)) < thin)) {
     const v = rivalModelView(s, ri, body);
     out.push({ who: 'rival', company: r.name, car: v.name, body, critic: v.critic, tech: (v.grades.P + v.grades.E + v.grades.Q) / 3, design: v.grades.D });
   } });
@@ -236,7 +241,7 @@ function awards(s: CarState, ev: GameEvent[], m: number): { value: number; reaso
   A.cats.forEach((c, ci) => {
     const pool = all.filter((x) => !c.bodies || c.bodies.includes(x.body));
     if (!pool.length) return;
-    const score = (x: Entry) => (c.score === 'critic' ? x.critic : c.score === 'tech' ? x.tech : x.design) + (x.bonus ?? 0) + (hash01(s.seed, 89, y, ci, strKey(x.car)) * 2 - 1) * A.jitter;
+    const score = (x: Entry) => (c.score === 'critic' ? x.critic : c.score === 'tech' ? x.tech : x.design) + (x.bonus ?? 0) + (hash01(s.seed, 89, y, ci, strKey(x.who === 'rival' ? OLD_CAR_7120[x.car] ?? x.car : x.car)) * 2 - 1) * A.jitter;
     const win = pool.map((x) => ({ x, v: score(x) })).sort((a, b) => b.v - a.v || (a.x.car < b.x.car ? -1 : 1))[0].x;
     const label = `${y}년 ${c.name}`;
     st.awards.push({ year: y, cat: c.id, name: c.name, who: win.who, company: win.company, car: win.car, body: win.body, score: Math.round((c.score === 'critic' ? win.critic : c.score === 'tech' ? win.tech : win.design) * 10) / 10, ...(win.genId !== undefined ? { genId: win.genId } : {}), ...(win.subId !== undefined ? { subId: win.subId } : {}) });
