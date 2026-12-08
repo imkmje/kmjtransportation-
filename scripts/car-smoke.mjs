@@ -2846,7 +2846,7 @@ if (on('world400')) { const wctx = await browser.newContext({ viewport: { width:
       const p = s.projects.at(-1); g.devCheat('finishDev'); g.command({ type: 'launch', projectId: p.id, price: Math.round(c.Q.carBasePrice(s, p) / 10) * 10, marketing: 1, color: '#2e7d5b', wheels: 1 }); }
     for (const g2 of s.nameplates.flatMap((n) => n.generations)) { const ed = g2.editions.at(-1); for (const k of Object.keys(ed.stats)) ed.stats[k] = 1500; ed.equipLegacy = true; g2.awareness = 0.9; } // 점검용: 판매가 나도록 능력치를 올린다
     s.events.pending.length = 0; c.tick(8); c.render(); });
-  check('4.0.0 경쟁사 6곳(2011년이면 테슬러 등장)', (await WG(() => window.__car.game.state.rivals.map((r) => r.id).join())) === 'hyundae,porty,toyoda,bmv,hondi,tesler');
+  const ids400 = await WG(() => window.__car.game.state.rivals.map((r) => r.id)); check('4.0.0 경쟁사(2011년이면 테슬러 등장, 7.12.0부터 지난 새 회사는 한 달에 한 곳씩 뒤에 붙음)', ids400.slice(0, 6).join() === 'hyundae,porty,toyoda,bmv,hondi,tesler', ids400.join());
   await WG(() => window.__car.goCo('world')); await wp.waitForSelector('.wmap');
   check('4.0.0 회사 › 세계: 지도(권역 8 + 국내, 7.10.0부터)·권역 표 10줄·진출 전', (await wp.locator('.wmap .wm-r[data-act="wSel"]').count()) === 8 && (await wp.locator('.w-sum tr').count()) === 10 && (await wp.locator('.w-reg [data-act="wOpen"]').count()) === 1);
   await shots4('world-before');
@@ -2888,7 +2888,7 @@ if (on('world400')) { const wctx = await browser.newContext({ viewport: { width:
     const o = await overflowOf(wp); check(`4.0.0 알림 ${w}×${h}: 가로 넘침 없음`, o <= 0, String(o)); if (P4) await wp.screenshot({ path: `${P4}/toast-${w}x${h}.png` }); }
   await wp.setViewportSize({ width: 1366, height: 1024 }); await WG(() => { document.getElementById('toasts').innerHTML = ''; });
   await toRivals(wp); await wp.waitForTimeout(200);
-  check('4.0.0 재무: 경쟁사 카드 6장', (await wp.locator('.rivals .rv-co').count()) === 6);
+  check('4.0.0 재무: 경쟁사 카드(7.12.0부터 진출한 회사 수만큼)', (await wp.locator('.rivals .rv-co').count()) === (await WG(() => window.__car.game.state.rivals.length)), String(await wp.locator('.rivals .rv-co').count()));
   await shots4('fin-rivals', () => WG(() => document.querySelector('.rivals')?.scrollIntoView({ block: 'center' })));
   await WG(() => window.__car.goCo('sum')); await wp.waitForTimeout(150);
   check('4.0.0 회사 요약: 세계 시장 칸', (await wp.locator('.co-box[data-v="world"]').count()) === 1);
