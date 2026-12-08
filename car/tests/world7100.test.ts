@@ -94,7 +94,7 @@ describe('7.10.0 옛 저장(형식 27)', () => {
     const d = raw(); expect(d.saveVersion).toBe(27);
     const em = d.world.regions.find((r: { id: string }) => r.id === 'em');
     const g = Game.fromJSON(raw()), s = g.state;
-    expect(s.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(30);
+    expect(s.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(31);
     expect(emLeft(s)).toEqual([]);
     expect(s.world!.regions.map((r) => r.id)).toEqual(d.world.regions.map((r: { id: string }) => (r.id === 'em' ? 'ea' : r.id)));
     expect(regionOf(s, 'ea')).toEqual({ ...em, id: 'ea' });

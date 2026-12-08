@@ -1432,6 +1432,7 @@ export function startApp(): void {
     return tdHead('모터스포츠 · 참고', t.title, t.detail) + `<div class="row td-btns">${go('순위표 보기')}</div>`;
   }
   /** 6.1.0 옛 저장(형식 19 이하)을 처음 열었을 때 오늘 탭 맨 위 안내 한 줄([확인]까지) */
+  const competeNotice = (): string => game!.state.compete?.notice ? `<div class="cr-note cp-note"><span>경쟁이 세졌습니다(경쟁 세기 ${Q.COMPETE_NAME[Q.competeLevel(game!.state)]}). 메뉴 › 설정에서 바꿀 수 있습니다.</span><button class="btn" data-act="cpAck">확인</button></div>` : ''; // 7.13.0 옛 저장 안내
   const crisisNotice = (): string => Q.crisisInfo(game!.state).notice ? `<div class="cr-note"><span>위기 사건이 켜졌습니다. 메뉴 › 설정에서 끌 수 있습니다.</span><button class="btn" data-act="crAck">확인</button></div>` : '';
   /** 6.2.0 오늘 탭 맨 위: 시나리오 목표 달성도 한 줄, 옛 판의 성향 고르기 안내 한 줄([확인]까지) */
   function scenLine(): string {
@@ -1473,7 +1474,7 @@ export function startApp(): void {
     const sel = todaySel === null ? list[0]?.key ?? '' : todaySel, cur = rows.find((x) => x.key === sel);
     const item = (t: TdRow) => { const on = t.key === sel; return `<div class="td-wrap${on ? ' on' : ''}${t.urgent ? ' urgent' : ''}" role="listitem"><button class="td-item" data-act="tdSel" data-k="${esc(t.key)}" ${wide ? `aria-pressed="${on}"` : `aria-expanded="${on}"`}><b>${esc(t.title)}</b><small>${esc(t.detail)}</small>${wide ? '' : `<span class="td-open" aria-hidden="true">${on ? '접기' : '열기'}</span>`}</button>${!wide && on ? `<div class="td-in">${todayDetail(t)}</div>` : ''}</div>`; };
     const A = autoRows(), empty = `<div class="td-empty"><h1>지금 정할 일이 없습니다</h1><p>개발·연구·위임한 일은 알아서 진행됩니다. 시간을 진행하면 새 일이 생기면 멈춥니다.</p><button class="btn ink" data-act="skipGo">다음 일까지</button></div>`;
-    const left = `<section class="td-l" aria-label="오늘 할 일">${scenLine()}${traitNotice()}${crisisNotice()}<h2 class="td-h">내가 정할 일${list.length ? ` ${list.length}건` : ''}</h2>${list.length ? `<div class="td-list" role="list">${list.map(item).join('')}</div>` : wide ? '<p class="hint">정할 일이 없습니다.</p>' : empty}
+    const left = `<section class="td-l" aria-label="오늘 할 일">${scenLine()}${traitNotice()}${competeNotice()}${crisisNotice()}<h2 class="td-h">내가 정할 일${list.length ? ` ${list.length}건` : ''}</h2>${list.length ? `<div class="td-list" role="list">${list.map(item).join('')}</div>` : wide ? '<p class="hint">정할 일이 없습니다.</p>' : empty}
       ${refs.length ? `<details class="td-ref"${cur?.ref ? ' open' : ''}><summary><span class="td-h">참고 ${refs.length}</span><small>급하지 않은 일(보고·빈 자리·생산·장비)</small></summary><div class="td-list" role="list">${refs.map(item).join('')}</div></details>` : ''}
       ${crisisToday()}<h2 class="td-h">알아서 돌아가는 일</h2>${A.rows.length ? `<div class="td-auto">${A.rows.join('')}</div>` : '<p class="hint">진행 중인 개발·연구·위임한 일이 없습니다.</p>'}${A.foot}</section>`;
     const right = wide ? `<section class="td-r" aria-label="상세">${cur ? todayDetail(cur) : empty}</section>` : '';
@@ -1618,6 +1619,7 @@ export function startApp(): void {
   function genBadges(g: Generation): [string, string][] {
     const s = game!.state, T = new Map(todos().map((t) => [t.key, t])), np = Q.nameplateOf(s, g.id), b: [string, string][] = [];
     if (g.status === 'ending') b.push(['이번 달 단종', 'bad']);
+    if (Q.competeLine(s, g).losing) b.push(['몫 뺏기는 중', 'bad']); // 7.13.0
     if (s.projects.some((p) => (p.targetId === (p.kind === 'fullchange' ? np?.id : g.id) && (p.kind === 'facelift' || p.kind === 'fullchange')) || (p.kind === 'derivative' && p.into === np?.id))) b.push(['개발 중', 'dev']);
     if (g.elite && !g.opus) b.push(['전담팀', '']); // 4.1.0 전담팀 차(수작은 평론 칸에 표시)
     if (s.projects.some((p) => p.kind === 'fix' && p.targetId === g.id)) b.push(['개선 중', 'dev']);
@@ -1638,6 +1640,16 @@ export function startApp(): void {
   const evLine = (g: Generation): string => { const e = Q.genEvInfo(game!.state, g.id); return e ? `<p class="hint ev-line" style="margin:-6px 0 10px">주행 거리 <b class="${e.short ? 'neg' : ''}">${num(e.rangeKm)}km</b>(이 차급 기대 ${num(e.expectedKm)}km)${ib('term:주행 거리')} · ${e.batteryName} 배터리 · 10→80% 충전 ${e.chargeMinutes}분 · 전용 플랫폼 ${e.platform ? '적용' : '미적용'}</p>` : ''; };
   const lifeMini = (v: number, cls = '') => `<span class="g-life g-opt${cls ? ` ${cls}` : ''}"><i class="life"><u style="width:${(v * 100).toFixed(1)}%"></u></i><small>${Math.round(v * 100)}%</small></span>`;
   /** 전 차종 한 줄 요약 표 + 개발 중·단종 구역 + 비교 줄 */
+  /** 7.13.0 이 차급 경쟁 한 줄: 경쟁 n대, 가장 센 상대, 내 몫(지난해 대비), 뺏기는 중이면 대응 방법 */
+  function competeText(g: Generation): string {
+    const L = Q.competeLine(game!.state, g), pct = (x: number) => (Math.round(x * 1000) / 10).toFixed(1);
+    return `이 차급 경쟁 ${L.n}대${L.top ? ` · 가장 센 상대 「${esc(L.top.name)}」(${esc(L.top.company)}) 평론 ${score(L.top.critic)}` : ''} · 내 몫 ${pct(L.share)}%${L.delta !== null ? `(지난해 대비 ${L.delta >= 0 ? '+' : '−'}${pct(Math.abs(L.delta))}%p)` : ''}`;
+  }
+  function competeCard(g: Generation): string {
+    if (g.status === 'discontinued') return '';
+    const L = Q.competeLine(game!.state, g);
+    return `<div class="card cmp-line${L.losing ? ' losing' : ''}"><p class="lbl">몫 다툼${ib('term:몫 다툼')}</p><p class="cl-txt">${competeText(g)}</p>${L.losing ? `<p class="warnbox">몫을 뺏기고 있습니다. 대응: ${L.advice.map(esc).join(' · ')}</p>` : ''}</div>`;
+  }
   /** 7.7.0 전 차종 비교의 '누적 이익·본전' 칸: 개발비 뺀 누적 이익과 본전 달(아직이면 예상 달) */
   const netCell = (g: Generation): string => { const H = Q.pnlHistory(game!.state, g.id); if (!H) return '<span class="g-num g-opt"></span>'; return `<span class="g-num g-opt ${H.net >= 0 ? 'pos' : 'neg'}">${money(H.net, true)}<small title="${H.breakeven !== null ? `본전 ${esc(Q.monthLabel(H.breakeven))}` : H.eta !== null ? `본전 예상 ${esc(Q.monthLabel(H.eta))}` : '아직 본전 전'}">${H.breakeven !== null ? `본전 ${shortMonth(H.breakeven)}` : H.eta !== null ? `예상 ${shortMonth(H.eta)}` : '본전 전'}</small></span>`; };
   function garageTable(): View {
@@ -1647,13 +1659,13 @@ export function startApp(): void {
     const head = `<div class="gtr-w head"><span class="s-pick"></span><div class="gtr head"><span class="g-th"></span>${H('name', '차종')}${H('launch', '출시', 'g-opt')}${H('price', '가격', 'r g-opt')}${H('sold', '지난달 판매', 'r')}${H('unit', '대당 이익', 'r g-opt g-unit')}${H('profit', '월 이익', 'r')}${H('net', '누적 이익·본전', 'r g-opt')}${H('life', '수명', 'g-opt g-lf')}${H('review', '평론', 'r g-opt')}${H('', '상태', 'g-opt')}</div><span class="g-more hd" aria-hidden="true"></span>${gaCol ? `<span class="g-auto hd">위임${ib('term:세대교체 위임')}</span>` : ''}</div>`;
     const row = (g: Generation) => {
       const e = currentEdition(g), up = Q.generationUnitProfit(g, s), mp = carMonthProfit(g), name = nameOf(g);
-      const dn = derivNow(g), dl = dn.text, np = Q.nameplateOf(s, g.id)!, B = genBadges(g), open = gMore.has(g.id) && B.length > 1;
+      const dn = derivNow(g), dl = dn.text, np = Q.nameplateOf(s, g.id)!, B = genBadges(g), gaRow = gaCol && g.status === 'onSale', open = gMore.has(g.id);
       const sub = dl ? esc(dl) : `${g.number}세대 · ${bodyById(g.body).name}`;
       return `<div class="gtr-w${dl && !dn.gone ? ' deriv' : ''}"><button class="s-pick" data-act="cmpPick" data-id="${g.id}" aria-pressed="${cmpSel.has(g.id)}" aria-label="${esc(name)} 비교에 넣기"></button><button class="gtr" data-act="gopen" data-id="${g.id}">
         <span class="g-th">${thumb(genLook(g), -0.65, 160, 100)}</span><span class="g-name" title="${esc(EQ.equipLine(edEquip(e)))}"><b>${dl && !dn.gone ? '<i class="d-mark" aria-hidden="true">↳</i>' : ''}${esc(name)}</b><small title="${esc(`${g.number}세대 · ${derivLine(g) || bodyById(g.body).name}`)}">${sub}</small></span>
         <span class="g-when g-opt">${Q.yearOfMonth(g.launchMonth)}.${String((g.launchMonth % 12) + 1).padStart(2, '0')}<small title="${esc(ageText(g))}">${esc(ageText(g).replace(' 지남', ''))}</small></span><span class="g-num g-opt">${num(e.price)}<small title="가격 ${esc(policyShort(g))}">${g.pricePolicy ? `자동${g.pricePolicy.kind === 'best' ? '(최고)' : ` ${g.pricePolicy.pct}%`}` : '수동'}</small></span>
         <span class="g-num">${qty(g.sales.at(-1) ?? 0)}대</span><span class="g-num g-opt g-unit ${up >= 0 ? 'pos' : 'neg'}">${money(up, true)}</span><span class="g-num ${mp >= 0 ? 'pos' : 'neg'}">${money(mp, true)}</span>${netCell(g)}
-        ${lifeMini(Q.lifeBar(s, g), 'g-lf')}<span class="g-num g-opt g-rev"${g.awards?.length ? ` title="수상 ${g.awards.length}회"` : ''}><b>${score(g.reviewAvg)}${g.awards?.length ? `<i class="aw-dot" aria-label="수상 ${g.awards.length}회">★</i>` : ''}</b><small>${g.opus ? '수작' : g.masterpiece ? '명차' : ''}</small></span><span class="g-st">${badgeHtml(B.slice(0, 1))}</span></button>${B.length > 1 ? `<button class="g-more" data-act="gMore" data-id="${g.id}" aria-expanded="${open}" aria-label="${esc(name)} 상태 ${B.length}개 ${open ? '접기' : '모두 보기'}">+${B.length - 1}</button>` : '<span class="g-more" aria-hidden="true"></span>'}${gaCol ? (g.status === 'onSale' ? gaBtn(np.id, true) : '<span class="g-auto" aria-hidden="true"></span>') : ''}${open ? `<div class="g-st g-st-all">${badgeHtml(B)}</div>` : ''}</div>`;
+        ${lifeMini(Q.lifeBar(s, g), 'g-lf')}<span class="g-num g-opt g-rev"${g.awards?.length ? ` title="수상 ${g.awards.length}회"` : ''}><b>${score(g.reviewAvg)}${g.awards?.length ? `<i class="aw-dot" aria-label="수상 ${g.awards.length}회">★</i>` : ''}</b><small>${g.opus ? '수작' : g.masterpiece ? '명차' : ''}</small></span><span class="g-st">${badgeHtml(B.slice(0, 1))}</span></button><button class="g-more" data-act="gMore" data-id="${g.id}" aria-expanded="${open}" aria-label="${esc(name)} 상태·경쟁 ${open ? '접기' : '모두 보기'}">${B.length > 1 ? `+${B.length - 1}` : '⋯'}</button>${gaCol ? (g.status === 'onSale' ? gaBtn(np.id, true) : '<span class="g-auto" aria-hidden="true"></span>') : ''}${open ? `<div class="g-st g-st-all"><span class="g-cl">${competeText(g)}</span>${badgeHtml(B)}${gaRow ? `<span class="g-ga-in">세대교체 위임 ${gaBtn(np.id, true)}</span>` : ''}</div>` : ''}</div>`; // 7.13.0 세로 화면은 위임 칸 대신 펼침(⋯/+n) 안에
     };
     // 1.0.0 같은 네모로 비교(2~4대)와 여러 대 한 번에 바꾸기(자동 가격·광고)
     const n = cmpSel.size, every = n === L.length, bar = `<div class="cmp-bar"><span>고른 차 <small>표 왼쪽 네모로 고릅니다 · 비교는 2~4대, 1대면 경쟁 차와</small></span><b>${n}대 고름</b>
@@ -1802,24 +1814,32 @@ export function startApp(): void {
     const s = game!.state, v = Q.coopView(s, id), C = config.coop, pc = (x: number) => `${Math.round(x * 100)}%`, dis = v.err ? 'disabled' : '';
     const row = (main: string, sub: string, btn: string) => `<div class="co-row"><span><b>${main}</b>${sub ? `<small>${sub}</small>` : ''}</span>${btn}</div>`;
     const b = (act: string, label: string, data: string, ink = false, off = dis) => `<button class="btn${ink ? ' ink' : ''}" data-act="${act}" data-v="${id}" ${data} ${off}>${label}</button>`;
-    const eng = [
-      ...v.eng.map((d) => row(`${esc(d.name)} 엔진 ${d.buy ? '사 오는 중' : '공급 중'}`, d.buy ? `대당 원가 +${pc(C.engine.buyCost)} · 직접 연구를 마치면 저절로 끝` : `월 ${money(d.fee)} · ${d.monthsLeft}개월 남음`, b('coopEnd', '끝내기', `data-k="eng" data-t="${d.pt}"`, false, ''))),
-      ...v.sell.map((d) => row(`${esc(d.name)} 엔진 팔기`, `월 ${money(d.fee)} · ${C.engine.sellMonths}개월`, b('coopEng', '맺기', `data-t="${d.pt}" data-b="0"`, true))),
-      ...v.buy.map((d) => row(`${esc(d.name)} 엔진 사 오기`, `연구 없이 이 동력으로 개발 · 대당 원가 +${pc(C.engine.buyCost)}`, b('coopEng', '맺기', `data-t="${d.pt}" data-b="1"`, true))),
-    ].join('') || '<p class="hint">지금 팔거나 사 올 엔진이 없습니다.</p>';
+    const more = (label: string, rows: string[]) => (rows.length ? `<details class="co-more"><summary>${label} ${rows.length}건 가능 ›</summary>${rows.join('')}</details>` : ''); // 7.13.0 맺을 수 있는 것은 종류별로 접는다
+    const sellR = v.sell.map((d) => row(`${esc(d.name)} 엔진 팔기`, `월 ${money(d.fee)} · ${C.engine.sellMonths}개월`, b('coopEng', '맺기', `data-t="${d.pt}" data-b="0"`, true)));
+    const buyR = v.buy.map((d) => row(`${esc(d.name)} 엔진 사 오기`, `연구 없이 이 동력으로 개발 · 대당 원가 +${pc(C.engine.buyCost)}`, b('coopEng', '맺기', `data-t="${d.pt}" data-b="1"`, true)));
+    const eng = v.eng.map((d) => row(`${esc(d.name)} 엔진 ${d.buy ? '사 오는 중' : '공급 중'}`, d.buy ? `대당 원가 +${pc(C.engine.buyCost)} · 직접 연구를 마치면 저절로 끝` : `월 ${money(d.fee)} · ${d.monthsLeft}개월 남음`, b('coopEnd', '끝내기', `data-k="eng" data-t="${d.pt}"`, false, ''))).join('')
+      + more('엔진 공급', [...sellR, ...buyR]) || '<p class="hint">지금 팔거나 사 올 엔진이 없습니다.</p>';
+    const devR = v.devOpen.map((d) => row(`「${esc(d.name)}」`, `${esc(d.body)} · 남은 개발비 −${pc(C.dev.share)}`, b('coopDev', '공동 개발', `data-p="${d.id}"`, true)));
     const dev = [
       ...v.dev.map((d) => row(`「${esc(d.name)}」 공동 개발 중`, `${esc(d.body)} · 개발비 ${pc(C.dev.share)}를 상대가 냄`, b('coopEnd', '끝내기', `data-k="dev" data-p="${d.id}"`, false, ''))),
-      ...v.devOpen.map((d) => row(`「${esc(d.name)}」`, `${esc(d.body)} · 남은 개발비 −${pc(C.dev.share)}`, b('coopDev', '공동 개발', `data-p="${d.id}"`, true))),
       ...v.sis.map((x) => row(`${esc(x.body)} 자매 모델`, `이 회사 그 차급 +${pc(C.dev.boost)} · ${x.monthsLeft}개월 남음`, '')),
-    ].join('') || `<p class="hint">개발 중인 새 차종·풀체인지가 없습니다${v.devFull ? `(동시에 ${C.dev.max}건까지)` : ''}.</p>`;
+    ].join('') + more('차 공동 개발', devR) || `<p class="hint">개발 중인 새 차종·풀체인지가 없습니다${v.devFull ? `(동시에 ${C.dev.max}건까지)` : ''}.</p>`;
+    const techR = [...v.joint.map((x) => row(`「${esc(x.name)}」 공동 연구`, `남은 연구량 −${pc(C.joint.cut)} · 연구비 ${pc(C.joint.cut)} 환급`, b('coopJoint', '맺기', `data-t="${x.techId}"`, true))),
+      ...v.licOpen.map((x) => row(`「${esc(x.name)}」 빌려주기`, `월 ${money(x.fee)} · ${C.lic.months}개월`, b('coopLic', '맺기', `data-t="${x.techId}"`, true)))];
     const tech = v.allied ? [
       v.jointUsed ? row(`「${esc(v.jointUsed)}」 공동 연구함`, '이 제휴에서 한 번', '') : '',
-      ...v.joint.map((x) => row(`「${esc(x.name)}」 공동 연구`, `남은 연구량 −${pc(C.joint.cut)} · 연구비 ${pc(C.joint.cut)} 환급`, b('coopJoint', '맺기', `data-t="${x.techId}"`, true))),
       ...v.lic.map((d) => row(`「${esc(d.name)}」 빌려주는 중`, `월 ${money(d.fee)} · ${d.monthsLeft}개월 남음`, b('coopEnd', '끝내기', 'data-k="lic"', false, ''))),
-      ...v.licOpen.slice(0, 3).map((x) => row(`「${esc(x.name)}」 빌려주기`, `월 ${money(x.fee)} · ${C.lic.months}개월`, b('coopLic', '맺기', `data-t="${x.techId}"`, true))),
-    ].join('') || '<p class="hint">지금 공동 연구할 연구나 빌려줄 기술이 없습니다.</p>' : '<p class="hint">기술 제휴를 맺으면 공동 연구와 기술 빌려주기를 쓸 수 있습니다.</p>';
+    ].join('') + more('공동 연구·기술 빌려주기', techR) || '<p class="hint">지금 공동 연구할 연구나 빌려줄 기술이 없습니다.</p>' : '<p class="hint">기술 제휴를 맺으면 공동 연구와 기술 빌려주기를 쓸 수 있습니다.</p>';
+    // 7.13.0 가장 이득인 것 하나를 위에 추천(받는 돈 합이 가장 큰 엔진 팔기·기술 빌려주기)
+    const recs = [...v.sell.map((d) => ({ v: d.fee * C.engine.sellMonths, h: row(`추천 · ${esc(d.name)} 엔진 팔기`, `${C.engine.sellMonths}개월 동안 약 ${money(d.fee * C.engine.sellMonths)}`, b('coopEng', '맺기', `data-t="${d.pt}" data-b="0"`, true)) })),
+      ...(v.allied ? v.licOpen.map((x) => ({ v: x.fee * C.lic.months, h: row(`추천 · 「${esc(x.name)}」 빌려주기`, `${C.lic.months}개월 동안 약 ${money(x.fee * C.lic.months)}`, b('coopLic', '맺기', `data-t="${x.techId}"`, true)) })) : []),
+      // 받는 돈이 없는 것(공동 연구·공동 개발·엔진 사 오기)은 그다음 순서로
+      ...(v.allied ? v.joint.map((x) => ({ v: -1, h: row(`추천 · 「${esc(x.name)}」 공동 연구`, `남은 연구량 −${pc(C.joint.cut)}`, b('coopJoint', '맺기', `data-t="${x.techId}"`, true)) })) : []),
+      ...v.devOpen.map((d) => ({ v: -2, h: row(`추천 · 「${esc(d.name)}」 공동 개발`, `남은 개발비 −${pc(C.dev.share)}`, b('coopDev', '공동 개발', `data-p="${d.id}"`, true)) })),
+      ...v.buy.map((d) => ({ v: -3, h: row(`추천 · ${esc(d.name)} 엔진 사 오기`, '연구 없이 이 동력으로 개발', b('coopEng', '맺기', `data-t="${d.pt}" data-b="1"`, true)) }))].sort((x, y) => y.v - x.v);
+    const rec = !v.err && recs.length ? `<div class="co-rec">${recs[0].h}</div>` : '';
     const sum = v.sum && (v.sum.eng + v.sum.lic + v.sum.dev + v.sum.joint) > 0 ? `<p class="note">지금까지(모든 회사): 엔진 대금 ${money(v.sum.eng)} · 기술 사용료 ${money(v.sum.lic)} · 공동 개발로 아낀 개발비 ${money(Math.round(v.sum.dev))} · 공동 연구 환급 ${money(v.sum.joint)}</p>` : '';
-    return `<div class="card rv-card co-card"><h3>협력${ib('term:경쟁사 협력')}</h3>${v.err ? `<p class="hint neg">${esc(v.err)}</p>` : ''}
+    return `<div class="card rv-card co-card"><h3>협력${ib('term:경쟁사 협력')}</h3>${v.err ? `<p class="hint neg">${esc(v.err)}</p>` : ''}${rec}
       <p class="lbl">엔진 공급${ib('term:엔진 공급')}</p>${eng}<p class="lbl">차 공동 개발${ib('term:차 공동 개발')}</p>${dev}<p class="lbl">공동 연구·기술 빌려주기${ib('term:기술 빌려주기')}</p>${tech}${sum}</div>`;
   }
   /** 3.5.0 인수 창: 평가액·웃돈·값, 인수 뒤 예상 실적 */
@@ -1951,7 +1971,7 @@ export function startApp(): void {
     const planCard = canPlan() ? `<div class="card"><p class="lbl">다음 차</p><p class="hint">판매하는 동안 다음 차를 미리 개발할 수 있습니다. ${Q.hasFreeLine(s) ? `생산 라인이 ${lines - gens.length}개 비어 있어 새 차를 함께 팔 수 있습니다.` : `생산 라인 ${lines}개가 모두 차 있어, 새 차를 내려면 지금 차를 단종하거나 공장을 증설해야 합니다.`}</p><button class="go dark" data-act="plan">신차 기획</button></div>` : '';
     // 0.9.0 넓어진 패널은 두 칸: 왼쪽 가격 카드 + 판매 요인(접힘), 오른쪽 성적 + 이 차의 손익(접힘)·다음 단계(태블릿 가로에서 가격과 성적이 스크롤 없이 함께 보이게)
     const F = Q.salesFactors(s, g.id), P = Q.modelPnL(s, g.id);
-    const fac = F ? fold('fac', '판매 요인', esc(F.summary ?? '판매를 크게 깎거나 올리는 요인이 없습니다'), I.factorsCard(s, g.id)) : '';
+    const fac = competeCard(g) + (F ? fold('fac', '판매 요인', esc(F.summary ?? '판매를 크게 깎거나 올리는 요인이 없습니다'), I.factorsCard(s, g.id)) : '');
     const H = Q.pnlHistory(s, g.id), B = Q.genBuyers(g), pc = (x: number) => Math.round(x * 100);
     const buy = fold('buy', `구매층${ib('term:구매층')}`, B && B.last.length ? esc(B.last.slice(0, 3).map((x) => `${segName(x.seg)} ${pc(x.share)}%`).join(' · ')) : '7.7.0부터 기록',
       B && (B.last.length || B.tot.length) ? `<div class="card buyers-card">${B.last.length ? `<p class="lbl buy-h">지난달 <small class="hint">국내 ${num(g.sales.at(-1) ?? 0)}대</small></p>${buyBar(B.last)}` : ''}${B.tot.length ? `<p class="lbl" style="margin-top:10px">누적 <small class="hint">${esc(Q.monthLabel(B.since))}부터 국내 ${num(B.totalUnits)}대</small></p>${buyBar(B.tot)}` : ''}<p class="note">차는 모든 고객층에 팔립니다. 겨냥 고객층 ${esc(segName(g.segment))}${g.segment2 ? `, 보조 겨냥 ${esc(segName(g.segment2))}` : ''}에서는 더 잘 알려집니다.</p></div>`
@@ -3366,8 +3386,13 @@ export function startApp(): void {
     const s = game!.state, rows = mode === 'region' ? Q.strongByRegion(s) : Q.strongByBody(s);
     const modes = `<div class="row rv-mode" role="group" aria-label="보기">${([['co', '회사'], ['region', '권역별'], ['body', '차급별']] as const).map(([k, n]) => `<button class="btn sm${rvMode === k ? ' ink' : ''}" data-act="rvMode" data-v="${k}" aria-pressed="${rvMode === k}">${n}</button>`).join('')}</div>`;
     const who = (x: Q.StrongRow['rows'][number]) => x.mine ? `<b class="rv-me">${esc(x.name)}</b>` : `${logo(x.id, 16)}<span>${esc(x.name)}${x.maker ? ' <small class="hint">현지</small>' : ''}</span>`;
-    return `<div class="card rivals-card"><h3>${mode === 'region' ? '권역별' : '차급별'} 강자 <small class="hint">대략 점유</small></h3>${modes}<div class="rv-st">${rows.map((r) => `<div class="rv-sr"><b>${esc(r.name)}</b><span class="rv-top">${r.rows.length ? r.rows.map((x, i) => `<span class="rv-ti">${i + 1}. ${who(x)} <small>${(x.share * 100).toFixed(0)}%</small></span>`).join('') : '<small class="hint">아직 열리지 않은 시장</small>'}</span></div>`).join('')}</div>
-      <p class="note">${mode === 'region' ? '국내는 지난달 판매 어림, 해외는 권역 경쟁사 순위(현지 회사 포함)입니다. 진출하지 않은 권역도 보입니다.' : '국내 차급마다 지난달 점유 어림입니다. 경쟁사가 늘면 한 회사의 몫은 줄고, 시장 전체의 경쟁 세기는 그대로입니다.'}</p></div>`;
+    return `<div class="card rivals-card"><h3>${mode === 'region' ? '권역별' : '차급별'} 강자 <small class="hint">대략 점유</small></h3>${modes}<div class="rv-st">${rows.map((r) => `<div class="rv-sr"><b>${esc(r.name)}</b><span class="rv-top">${r.rows.length ? r.rows.map((x, i) => `<span class="rv-ti">${i + 1}. ${who(x)} <small>${(x.share * 100).toFixed(0)}%</small></span>`).join('') : '<small class="hint">아직 열리지 않은 시장</small>'}</span>${mode === 'body' ? trendHtml(r.id) : ''}</div>`).join('')}</div>
+      <p class="note">${mode === 'region' ? '국내는 지난달 판매 어림, 해외는 권역 경쟁사 순위(현지 회사 포함)입니다. 진출하지 않은 권역도 보입니다.' : `국내 차급마다 지난달 점유 어림입니다. 아래 작은 줄은 해마다 1월에 적은 내 몫 추이입니다(경쟁 세기 보통 이상). ${Q.competeLevel(s) === 'weak' ? '경쟁 세기 약함: 경쟁사가 늘면 한 회사의 몫은 줄고 시장 전체의 경쟁 세기는 그대로입니다.' : '경쟁사가 늘수록, 경쟁사 기세가 오를수록 내 몫을 가져갑니다.'}`}</p></div>`;
+  }
+  /** 7.13.0 차급별 보기의 내 몫 추이(최근 6해 + 지금) */
+  function trendHtml(body: string): string {
+    const s = game!.state, T = Q.shareTrend(s, body).slice(-6), pc = (x: number) => `${(x * 100).toFixed(0)}%`;
+    return T.length ? `<small class="rv-tr">내 몫 ${T.map((x) => `${String(x.year % 100).padStart(2, '0')}년 ${pc(x.share)}`).join(' → ')}</small>` : '';
   }
   let rvMode: 'co' | 'region' | 'body' = 'co';
   function rivalsView(): string {
@@ -4513,7 +4538,10 @@ export function startApp(): void {
       return `<div class="seg auto-pick" role="group" aria-label="${esc(k.name)}: 자동으로 고를 답">${opts.map(([v, l]) => `<button data-act="autoPick" data-k="${esc(k.id)}" data-v="${v}" aria-pressed="${ans === v}">${esc(l)}${v === init ? '<small>기본 선택</small>' : ''}</button>`).join('')}</div>`; };
     const log = autoLogHtml();
     const CI = Q.crisisInfo(s);
-    return `<p class="lbl">위기 사건 ${ib('term:위기 사건')}</p><div class="seg cr-mode" role="group" aria-label="위기 사건">${Q.CRISIS_MODES.map((k) => `<button data-act="crMode" data-v="${k}" aria-pressed="${CI.mode === k}">${Q.CRISIS_MODE_NAME[k]}</button>`).join('')}</div>
+    const CLv = Q.competeLevel(s); // 7.13.0 경쟁 세기
+    return `<p class="lbl">경쟁 세기 ${ib('term:경쟁 세기')}</p><div class="seg cp-level" role="group" aria-label="경쟁 세기">${Q.COMPETE_LEVELS.map((k) => `<button data-act="cpLevel" data-v="${k}" aria-pressed="${CLv === k}">${Q.COMPETE_NAME[k]}</button>`).join('')}</div>
+      <p class="note">${CLv === 'weak' ? '회사가 늘어도 경쟁 몫 합은 그대로입니다(7.12.0까지의 방식).' : `회사가 늘수록 경쟁 몫이 커지고, 경쟁사가 실적에 따라 세지거나 약해지며, 내가 장악한 차급에는 새 모델을 앞당겨 냅니다(1980년부터 서서히). ${CLv === 'strong' ? '강함은 이 효과가 더 큽니다.' : ''}`}</p>
+      <p class="lbl">위기 사건 ${ib('term:위기 사건')}</p><div class="seg cr-mode" role="group" aria-label="위기 사건">${Q.CRISIS_MODES.map((k) => `<button data-act="crMode" data-v="${k}" aria-pressed="${CI.mode === k}">${Q.CRISIS_MODE_NAME[k]}</button>`).join('')}</div>
       <p class="note">${CI.mode === 'off' ? '내 회사의 위기와 경쟁사 사건이 일어나지 않습니다.' : `창립 뒤 ${config.crisis.quietYears}년이 지나면 가끔 위기가 생깁니다(한 번에 하나). 잠깐 판매·현금이 줄지만 파산까지 가지 않게 비용에 상한이 있고, 효과는 기간이 끝나면 돌아옵니다. 대비 수단은 그룹 › 본사에 있습니다. 지금까지 ${CI.count}건.`}</p>
       <p class="lbl">결정 자동 승인 ${ib('term:결정 자동 승인')}</p><div class="row auto-all"><button class="btn" data-act="autoAll" data-v="1" ${all ? 'disabled' : ''}>모두 켜기</button><button class="btn" data-act="autoAll" data-v="0" ${none ? 'disabled' : ''}>모두 끄기</button></div>
       <div class="set-list auto-kinds">${KINDS.map((k) => `<div class="auto-kind">${onOff('autoKind', k.id, k.name, Q.autoOn(s, k.id), esc(rule(k)))}${pick(k)}</div>`).join('')}</div>
@@ -5244,6 +5272,8 @@ export function startApp(): void {
       }
       case 'crMode': if (game && Q.CRISIS_MODES.includes(v as never) && run(game.command({ type: 'setCrisisMode', mode: v as 'off' }))) { showSettings(); toast(`위기 사건: ${Q.CRISIS_MODE_NAME[v as 'off']}`); } return; // 6.1.0
       case 'crAck': if (game && run(game.command({ type: 'ackCrisis' }))) render(); return;
+      case 'cpAck': if (game && run(game.command({ type: 'ackCompete' }))) render(); return; // 7.13.0
+      case 'cpLevel': if (game && Q.COMPETE_LEVELS.includes(v as never) && run(game.command({ type: 'setCompete', level: v as 'weak' }))) { showSettings(); toast(`경쟁 세기: ${Q.COMPETE_NAME[v as 'weak']}`); } return;
       case 'trAck': if (game && run(game.command({ type: 'ackTrait' }))) render(); return; // 6.2.0
       case 'scGo': goCo('hq'); return;
       case 'trPick': { if (!game) return; const nm = v === 'none' ? '성향 없음' : config.trait.list[v as Exclude<TraitId, 'none'>].name; if (!(await ask(`회사 성향을 「${nm}」${josa(nm, '으로/로')} 정할까요? 정한 뒤에는 바꿀 수 없습니다.`, '정하기'))) return; if (run(game.command({ type: 'pickTrait', trait: v as TraitId }))) { toast(`회사 성향: ${nm}`); render(); } return; }

@@ -4,6 +4,7 @@ import { config } from '../config';
 import { RIVALS, bodyById } from '../data';
 import { addNews, eraNow, marketMult, rivalHitAdd } from './events';
 import { josa } from './josa';
+import { competeMonth } from './compete';
 import { basePriceOf, bodyKey, cellMonthly, hashFirst, rivalA, rivalBase, rivalCellA, rivalCycle, rivalNoise, subPull, updateRivals } from './market';
 import { hash01 } from './rng';
 import { monthOf, monthTime, yearOfMonth } from './time';
@@ -98,6 +99,7 @@ export const enterText = (r: { id: string; name: string; models: Record<string, 
 export function updateRivalsWithNews(s: CarState, ev: GameEvent[], m: number): void {
   const before = s.rivals.map((r) => Object.fromEntries(Object.entries(r.models).map(([b, md]) => [b, md.n])));
   const n0 = s.rivals.length;
+  competeMonth(s, ev, m); // 7.13.0 경쟁 현실화(약함이면 아무것도 하지 않는다)
   updateRivals(s.rivals, s.seed, m);
   for (const r of s.rivals.slice(n0)) addNews(s, ev, enterText(r), 'rival', 'news', undefined, 'rival'); // 4.0.0 새 경쟁사 등장
   const counter = s.rivalry ? rivalHooks.launch?.(s, ev, m) : undefined;

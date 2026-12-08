@@ -205,7 +205,7 @@ export function coopPlan(s: CarState): Command[] {
   }
   for (const pt of buyPts(s)) {
     const t = ptTech(pt)!;
-    if (t.year + 2 <= y && !s.research.active.some((a) => a.techId === t.id) && !st?.eng.some((d) => d.buy && d.pt === pt)) out.push({ type: 'coopEngine', rivalId: ok[0], pt, buy: true });
+    if (t.year <= y && !st?.eng.some((d) => d.buy && d.pt === pt)) out.push({ type: 'coopEngine', rivalId: ok[0], pt, buy: true }); // 7.13.0 나온 해부터(연구 중이어도: 직접 연구를 마치면 저절로 끝나므로 그동안 먼저 쓴다). 7.12.0은 2년 늦은 것만이라 봇이 0건
   }
   let devRoom = C.dev.max - s.projects.filter((p) => p.coop).length;
   for (const p of s.projects.filter((x) => devOk(x) && !x.coop && x.phase === 'design').sort((a, b) => a.id - b.id)) {

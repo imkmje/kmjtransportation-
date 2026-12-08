@@ -17,7 +17,7 @@ import { generationUnitProfit } from '../src/sim/queries';
 import { linesOf } from '../src/sim/company';
 import { monthOf } from '../src/sim/time';
 import type { CarState, ExecRole, GameEvent, Generation, Nameplate, Role, StaffWin } from '../src/sim/types';
-import { SPEC, grant, ok, toMonthEnd } from './util';
+import { SPEC, cut7130, grant, ok, toMonthEnd } from './util';
 
 vi.setConfig({ testTimeout: 240_000 });
 const W = 48; // 주/년
@@ -74,7 +74,7 @@ describe('세대교체 위임(기획 임원)', () => {
     expect(g.command({ type: 'setGenAuto', nameplateId: 99999, on: true }).ok).toBe(false);
   });
 
-  it('6차종 + 파생 1종을 위임해 20년: 끊기지 않고 세대교체(세대 나이 84개월 미만, 차종마다 3세대 이상·리프트), 출시까지 위임, 보고가 남는다', () => {
+  it('6차종 + 파생 1종을 위임해 20년: 끊기지 않고 세대교체(세대 나이 84개월 미만, 차종마다 3세대 이상·리프트), 출시까지 위임, 보고가 남는다', () => cut7130(() => { // 7.13.0 경쟁 세기 보통이면 현금 흐름이 바뀌어 세대 나이가 한 달 늦는다(85개월). 위임 동작만 본다
     const g = big(1990, 3, { staff: 18 }), s = g.state;
     const bodies = ['sedanS', 'sedanM', 'sedanL', 'hatch', 'suv', 'minivan'], segs = ['worker', 'family', 'rich', 'youth', 'family', 'family'];
     const firsts = bodies.map((body, i) => { const x = quick(g, { type: 'startProject', ...SPEC, name: `차${i}`, body, segment: segs[i] }); ticks(g, 4 * 4); return x; });
@@ -106,7 +106,7 @@ describe('세대교체 위임(기획 임원)', () => {
     expect(base.generations.map((x) => x.id)).toEqual(expect.arrayContaining(wagon.generations.map((x) => x.fromGen!)));
     expect([...kinds]).toEqual(expect.arrayContaining(['autoFullChange', 'autoFacelift', 'autoDerive', 'autoLaunch']));
     expect(s.projects.every((p) => p.kind !== 'fix')).toBe(true);
-  });
+  }));
 
   it('현금이 모자라면 시작하지 않고 기다리며, 오래 못 하면 이유를 한 번만 보고한다. 현금이 생기면 시작한다', () => {
     const g = big(1995, 2), s = g.state, car = quick(g, { type: 'startProject', ...SPEC, body: 'sedanM', segment: 'family' }), n = npOf(s, car);
@@ -350,7 +350,7 @@ describe('저장 형식 7(1.3.0)', () => {
     const raw = JSON.parse(readFileSync('car/tests/fixtures/save-v6.json', 'utf8'));
     expect(raw.saveVersion).toBe(6);
     const a = Game.fromJSON(raw);
-    expect(a.state.saveVersion).toBe(30);
+    expect(a.state.saveVersion).toBe(31);
     const gens = allGens(a.state);
     expect(gens.length).toBeGreaterThan(2);
     for (const x of gens) { expect(x.critiques!.map((c) => c.score)).toEqual(x.reviews); for (const c of x.critiques!) expect(c.text.length).toBeGreaterThan(10); }

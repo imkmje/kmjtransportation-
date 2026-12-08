@@ -169,7 +169,7 @@ describe('7.11.0 권역 규제(한 체계)·환율', () => {
 describe('7.11.0 옛 저장(형식 28)·봇·임원', () => {
   it('형식 28 → 29: 새 칸 없음, 왕복이 같고 이어서 돌아간다', () => {
     const d = raw(); expect(d.saveVersion).toBe(28);
-    const g = Game.fromJSON(raw()), s = g.state; expect(s.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(30);
+    const g = Game.fromJSON(raw()), s = g.state; expect(s.saveVersion).toBe(SAVE_VERSION); expect(SAVE_VERSION).toBe(31);
     expect(s.world!.regions.some((r) => r.jv || r.lab)).toBe(false);
     const back = Game.fromJSON(g.toJSON());
     for (let i = 0; i < 3; i++) { toMonthEnd(g); toMonthEnd(back); }

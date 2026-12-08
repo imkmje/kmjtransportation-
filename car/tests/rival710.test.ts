@@ -277,14 +277,14 @@ describe('7.1.0 기록과 저장', () => {
     const I = nemesisInfo(s)!; expect(I.id).toBe(b); expect(I.past[0].id).toBe(id); expect(I.past[0].rec.year).toEqual([1, 0, 0]); expect(I.past[0].total[0]).toBeGreaterThanOrEqual(1); expect(I.total).toEqual([0, 0, 0]);
   });
   it('형식 24 픽스처(7.0.0 코드): 켠 채로 열리고, 숙적 결정이 걸린 판의 저장 왕복 뒤 같은 결과', () => {
-    const r = raw(); expect(r.saveVersion).toBe(24); expect(SAVE_VERSION).toBe(30);
+    const r = raw(); expect(r.saveVersion).toBe(24); expect(SAVE_VERSION).toBe(31);
     const g = load(); withNem(g); startTalent(g.state, []);
     const back = clone(g); for (let i = 0; i < 6; i++) { toMonthEnd(g); toMonthEnd(back); }
     expect(JSON.stringify(back.toJSON())).toBe(JSON.stringify(g.toJSON()));
   });
   it('형식 8~24가 모두 열리고 1년 이어진다', () => {
     for (let v = 8; v <= 24; v++) {
-      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(30); expect(g.state.nemesis).toBeDefined();
+      const g = Game.fromJSON(raw(`car/tests/fixtures/save-v${v}.json`)); expect(g.state.saveVersion).toBe(31); expect(g.state.nemesis).toBeDefined();
       for (let i = 0; i < 12; i++) toMonthEnd(g); expect(g.state.status).toBe('playing');
     }
   });
